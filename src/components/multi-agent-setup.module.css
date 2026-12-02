@@ -17,6 +17,8 @@
 .sheetWrap { position: relative; margin-top: 8px; }
 
 /* Title and lede written on the sheet in black pen, in the same hand as the chart labels. */
+/* Embedded in a case study: keep the heading for screen readers, show the diagram first. */
+.visuallyHidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .sheetHeader { max-width: 70ch; margin: 18px 0 6px; padding: 0 clamp(6px, 1.6vw, 18px); }
 .sheetTitle {
   margin: 0;

@@ -112,7 +112,9 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <CaseVideo
           className="case__cover case__cover--video"
           src={project.coverVideo}
-          poster={project.cover}
+          poster={project.coverPoster ?? project.cover}
+          srcMobile={project.coverVideoMobile}
+          posterMobile={project.coverPosterMobile}
           caption={project.coverVideoCaption}
           label={`Cover video for ${project.title}, muted and looping. ${project.summary}`}
         />
