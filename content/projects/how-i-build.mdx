@@ -1,0 +1,139 @@
+---
+title: "How I Build"
+slug: "how-i-build"
+subtitle: "The seven-step loop I use to go from an idea to a merged pull request with my AI agents, shown through three real builds."
+summary: "My seven-step build loop with AI agents, from grilling the plan to merging the PR, shown through three real builds."
+category: "AI & Tech"
+contentType: "Project"
+role: "Lead"
+date: "2026-12-02"
+published: "Dec 2026"
+skills: ["AI Agent Orchestration", "Product Development", "QA and Testing"]
+tools: ["Grok Bot", "Claude Code", "Codex", "Cursor", "GitHub", "Vercel", "Slack"]
+featured: false
+order: 0
+cover: "/images/projects/how-i-build/cover.webp"
+coverVideo: "/videos/how-i-build/cover.mp4"
+coverVideoCaption: "The seven-step loop in 30 seconds."
+gallery: [{"src": "/images/projects/how-i-build/gallery/01.webp", "caption": "Before PR #90 on the IPN Member Portal: after a guest RSVPs, there is no confirmation pop-up, and the card still shows Join event and Add to Calendar. A still from the before-and-after video Forge attached to the PR."}, {"src": "/images/projects/how-i-build/gallery/02.webp", "caption": "After PR #90: a new confirmation pop-up with a close button, calendar options, and join steps by email. Same video, made so the change can be reviewed on the go."}, {"src": "/images/projects/how-i-build/gallery/03.webp", "caption": "I asked Cornbot for an update on the agent chart. Claude Code had finished the build, Cornbot opened the pull request, and Noah started an accuracy check against Notion before I merged it."}, {"src": "/images/projects/how-i-build/gallery/04.webp", "caption": "Fine-tuning on Nov 19: I asked Claude Code to open the deploy preview for PR #24 so I could point at a few spots and make the final edits myself."}, {"src": "/images/projects/how-i-build/gallery/05.webp", "caption": "An early design preview for my Neuronetics scenario model, which I built directly in Claude Code. The numbers are an illustrative example, not a forecast."}]
+status: "published"
+---
+
+## TL;DR
+
+**Problem:** AI coding agents can build almost anything, but without a process the results drift. Scope creeps, the design wanders off-brand, and I end up reviewing code on my laptop instead of reviewing the product from my phone.
+
+**Solution:** A seven-step loop that every build follows, whoever does the coding:
+
+1. **Planning:** grill the plan before any code.
+2. **Design:** pick the right brand guidelines.
+3. **Mock-up review:** I approve the look first.
+4. **Build:** preview link, PR, and a before-and-after video.
+5. **Review and testing:** the agents test the whole experience.
+6. **Fine-tuning:** I point at what to change.
+7. **Merge PR and ship:** my OK merges it, and it goes live.
+
+**Why it matters:** I can run several builds at once, review them from anywhere, and only step in where my judgment matters: the plan, the look, and the final OK.
+
+## The map
+
+This is my agent setup, the same live chart from my [last case study](/projects/ai-agents-working-together). Every step of the loop runs through it.
+
+<MultiAgentSetup caption="My Multi-AI Agent Setup. Scroll inside the box to see all of it." />
+
+- **Forge**, my product and engineering Grok Bot, runs most builds as the project manager.
+- **Designer** owns the brand guidelines and gives new visuals a taste check.
+- **Claude Code, Codex, and Cursor** are the coding agents. Forge reaches Claude Code and Codex on the shared virtual computer.
+- **Noah** keeps the skills and rules in Notion current, including the ones that define this loop.
+
+## The seven-step build loop
+
+### 1. Planning
+
+On complex projects, the plan gets grilled before anyone writes code. My grilling skill stress-tests the scope and the edge cases: who the page is for, what breaks on a phone, what happens when data is missing, and what's out of scope.
+
+It's much cheaper to find a hole in a plan than in a pull request (a proposed change to the code that I review before it goes live).
+
+### 2. Design
+
+Two sets of brand guidelines steer the visual direction:
+
+- **Personal and Beyond Approval:** this site and my Beyond Approval research share one set.
+- **IPN:** my nonprofit, the Intercollegiate Psychedelics Network, has its own.
+
+The agents read the right set before they design anything, so a new page looks like it belongs on day one.
+
+### 3. Mock-up review
+
+Before the build starts, I review a mock-up or an image of the page. It's the fastest way to confirm we see the same thing. Once I approve the look, the build begins.
+
+### 4. Build
+
+The build happens on its own branch, so nothing touches the live site.
+
+- **Preview and PR in chat:** Forge sends the deploy preview link (a private copy of the site with the change) and the PR link right in our chat.
+- **Before-and-after video:** Forge records a short video comparing the live site with the preview and attaches it to the PR, so I can review on the go.
+- **Projects:** one main chat thread holds the whole build, and it can spin off sub-agents for smaller features, using Cursor or Claude Code.
+
+### 5. Review and testing
+
+Before anything reaches me, the agents test the whole experience.
+
+- **Forge's procedure:** automated tests, screenshots at desktop and phone widths, an accessibility check, a design review that returns GO or NO-GO, and first-time visitor tests for new pages.
+- **Claude Code's procedure:** its own tests and visual QA (quality assurance) on the builds it runs.
+
+### 6. Fine-tuning
+
+For small changes, I skip the back-and-forth. I open the preview in the Claude Code or Codex desktop app, use its visual editing tool to point at a specific part of the page, and ask for the change right there.
+
+### 7. Merge PR and ship
+
+Nothing merges without my explicit OK. When I approve, the PR merges into the main branch, the site deploys to production, and the loop closes back at shipped.
+
+## Three real builds
+
+### 1. IPN Member Portal: event page RSVP pop-up (PR #90)
+
+**How it was built:** me through Forge, end to end.
+
+I sent Forge a few screenshots and notes in chat. Forge reviewed the code, brought me a decision card with the options, built the change on a branch, and wrote 15 Playwright tests (automated browser tests). Then it ran an accessibility pass, shared a Netlify deploy preview, and attached desktop and mobile before-and-after videos to [PR #90](https://github.com/justincornetta/IPN-Member-Portal/pull/90).
+
+<Video src="/videos/how-i-build/pr90-rsvp.mp4" poster="/images/projects/how-i-build/pr90-rsvp-poster.webp" caption="From the PR #90 before-and-after video: a guest RSVPs and gets the new confirmation pop-up." controls="true" />
+
+### 2. How My AI Agents Work Together: the agent chart
+
+**How it was built:** me through Forge, with Forge running Claude Code on the shared virtual computer.
+
+The agent chart in the map above came from a series of structured briefs. Claude Code built it across three PRs on this site (#23, #24, and #26), Codex made the artwork, and Noah checked every label against Notion. A fourth PR (#27) published the [case study](/projects/ai-agents-working-together). I made the final tweaks myself in Claude Code.
+
+### 3. Neuronetics scenario model
+
+**How it was built:** me directly in Claude Code, starting from an early Codex scaffold.
+
+This one is a full app: sign-in, a Supabase database, a backend function that pulls stock prices and analyst estimates, and a Community tab where members share their models.
+
+- **158 commits** so far, 136 of them co-authored by Claude Opus 5.5.
+- **A CHECKPOINT.md file** records where each session left off, so the next one picks up cleanly.
+- **Live:** [neuronetics-scenario-calculator.vercel.app](https://neuronetics-scenario-calculator.vercel.app) (sign-in required) and the [GitHub repo](https://github.com/justincornetta/neuronetics-scenario-calculator).
+
+## Closing the loop in Slack
+
+Shipping something only helps if the team knows about it. At IPN, a GitHub-to-Slack automation handles that:
+
+1. A PR merges into the Member Portal's main branch.
+2. A GitHub workflow asks Claude for a one or two sentence summary of the change in plain English.
+3. A post lands in our GitHub updates channel in Slack, with the summary, who shipped it, and a link back to the change on GitHub.
+
+The Member Portal PR #90 merge will be the showcase example here once I merge it.
+
+**Next up:** embedding the before-and-after video right in that Slack post. That isn't built yet.
+
+## Why it matters
+
+The loop puts my time where it counts. I make three calls (the plan, the look, and the merge), and the agents handle the rest in between.
+
+- **Fewer surprises:** grilling and mock-ups catch problems before code exists.
+- **Review from anywhere:** a preview link and a short video are enough to approve most changes from my phone.
+- **Same loop, any builder:** it works whether Forge runs the build, Forge runs Claude Code for me, or I'm in Claude Code myself.
+
+It also means one person can build like a small team.

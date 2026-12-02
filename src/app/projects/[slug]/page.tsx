@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
+import { CaseVideo } from "@/components/case-video";
 import { GalleryCarousel } from "@/components/gallery-carousel";
 import { mdxComponents } from "@/components/mdx-components";
 import { MultiAgentSetup } from "@/components/multi-agent-setup";
@@ -107,6 +108,14 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         <div className="case__cover case__cover--chart" tabIndex={0} role="region" aria-label="My Multi-AI Agent Setup chart. Scroll inside to see all of it.">
           <MultiAgentSetup />
         </div>
+      ) : !embed && project.coverVideo ? (
+        <CaseVideo
+          className="case__cover case__cover--video"
+          src={project.coverVideo}
+          poster={project.cover}
+          caption={project.coverVideoCaption}
+          label={`Cover video for ${project.title}, muted and looping. ${project.summary}`}
+        />
       ) : !embed && project.cover ? (
         <figure className="case__cover">
           {/* eslint-disable-next-line @next/next/no-img-element */}

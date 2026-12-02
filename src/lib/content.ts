@@ -42,6 +42,9 @@ export type ProjectMeta = {
   externalUrl?: string;
   video?: string;
   cover?: string;
+  /** Optional muted, looping MP4 shown as the case-study cover. Index cards keep using `cover`. */
+  coverVideo?: string;
+  coverVideoCaption?: string;
   coverChart?: "multi-ai-agent-setup";
   gallery: GalleryItem[];
 };
@@ -136,6 +139,8 @@ function normalizeProject(data: matter.GrayMatterFile<string>["data"]): ProjectM
     externalUrl: data.externalUrl ? String(data.externalUrl) : undefined,
     video: data.video ? String(data.video) : undefined,
     cover: data.cover ? String(data.cover) : undefined,
+    coverVideo: data.coverVideo ? String(data.coverVideo) : undefined,
+    coverVideoCaption: data.coverVideoCaption ? String(data.coverVideoCaption) : undefined,
     coverChart: data.coverChart === "multi-ai-agent-setup" ? "multi-ai-agent-setup" : undefined,
     gallery: asGallery(data.gallery),
   };
