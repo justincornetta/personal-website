@@ -374,7 +374,7 @@ function useWiring(ref: React.RefObject<HTMLDivElement | null>, measure: (tree: 
   return wiring;
 }
 
-export function MultiAgentSetup() {
+export function MultiAgentSetup({ embedded = false }: { embedded?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -539,7 +539,7 @@ export function MultiAgentSetup() {
       <span className={styles.tape} aria-hidden="true" />
       <div className={styles.sheet} inert={open ? true : undefined}>
         {/* The title and lede are written on the sheet itself, in pen. */}
-        <header className={styles.sheetHeader}>
+        <header className={`${styles.sheetHeader}${embedded ? ` ${styles.visuallyHidden}` : ""}`}>
           <h2 id="multi-ai-agent-setup-title" className={styles.sheetTitle}>{sectionTitle}</h2>
           <p className={styles.sheetLede}>{lede}</p>
         </header>

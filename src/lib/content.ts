@@ -42,6 +42,14 @@ export type ProjectMeta = {
   externalUrl?: string;
   video?: string;
   cover?: string;
+  /** Optional muted, looping MP4 shown as the case-study cover. Index cards keep using `cover`. */
+  coverVideo?: string;
+  coverVideoCaption?: string;
+  /** Poster for the desktop cover video. Falls back to `cover`. */
+  coverPoster?: string;
+  /** 4:5 video and poster for phones (max-width: 720px). Both are needed. */
+  coverVideoMobile?: string;
+  coverPosterMobile?: string;
   coverChart?: "multi-ai-agent-setup";
   gallery: GalleryItem[];
 };
@@ -136,6 +144,11 @@ function normalizeProject(data: matter.GrayMatterFile<string>["data"]): ProjectM
     externalUrl: data.externalUrl ? String(data.externalUrl) : undefined,
     video: data.video ? String(data.video) : undefined,
     cover: data.cover ? String(data.cover) : undefined,
+    coverVideo: data.coverVideo ? String(data.coverVideo) : undefined,
+    coverVideoCaption: data.coverVideoCaption ? String(data.coverVideoCaption) : undefined,
+    coverPoster: data.coverPoster ? String(data.coverPoster) : undefined,
+    coverVideoMobile: data.coverVideoMobile ? String(data.coverVideoMobile) : undefined,
+    coverPosterMobile: data.coverPosterMobile ? String(data.coverPosterMobile) : undefined,
     coverChart: data.coverChart === "multi-ai-agent-setup" ? "multi-ai-agent-setup" : undefined,
     gallery: asGallery(data.gallery),
   };
