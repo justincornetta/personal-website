@@ -15,50 +15,35 @@
   .nw { border-radius: 3px; transition: background-color .15s, box-shadow .15s; }
   .nw.hl { background: #F3D27A; box-shadow: 0 0 0 2px #F3D27A; }
   .cover .nw.hl { background: rgba(243,210,122,.35); box-shadow: 0 0 0 3px rgba(243,210,122,.35); }
-  .rd-wrap { display: flex; gap: 8px; align-items: center; }
-  .rd-btn { font: 600 15px/1 "Fraunces", Georgia, serif; border: 0; border-radius: 999px; padding: 10px 16px;
-    background: #1F4D3A; color: #FBF6EC; cursor: pointer; display: inline-flex; gap: 8px; align-items: center;
-    box-shadow: 0 2px 8px rgba(0,0,0,.15); }
-  .rd-btn:focus-visible, .rd-auto:focus-within { outline: 3px solid #E9B949; outline-offset: 2px; }
-  .rd-auto { font: 14px/1.2 "Fraunces", Georgia, serif; color: #4a4239; display: inline-flex; gap: 6px; align-items: center;
-    cursor: pointer; user-select: none; border-radius: 6px; }
-  .rd-auto input { width: 16px; height: 16px; accent-color: #1F4D3A; margin: 0; }
-  .single .controls { gap: 8px; }
-  .single .count { min-width: 0; font-size: 13px; }
-  .single .nav { padding: 8px 14px; }
-  .single #rd-play { width: 42px; height: 42px; padding: 0; justify-content: center; }
-  .single #rd-play .rd-t { display: none; }
-  .single .rd-auto { font-size: 12px; flex-direction: column; gap: 2px; }
-  .cover .btn.rd-cover { bottom: 18px; padding: 8px 24px; font-size: 15px; background: #FBF6EC; color: #1F4D3A; box-shadow: 0 3px 0 #C9B98F; white-space: nowrap; z-index: 2; }
+  .rd-play { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(251,246,236,.35); background: rgba(251,246,236,.10);
+    color: #FBF6EC; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+    transition: background .2s, border-color .2s, transform .2s; }
+  .rd-play:hover { background: rgba(251,246,236,.22); border-color: rgba(251,246,236,.6); }
+  .rd-play:active { transform: scale(.94); }
+  .rd-play:focus-visible { outline: 2px solid #E9B949; outline-offset: 3px; }
+  .rd-play svg { width: 16px; height: 16px; fill: currentColor; }
   `;
   document.head.appendChild(css);
 
-  // ---- controls: Read to me / Pause in the bottom bar, auto-turn switch, and a button on the cover
+  // ---- controls: one small play / pause button beside the page count; the narrator turns the pages
   const bar = document.querySelector(".controls");
-  const wrap = document.createElement("div"); wrap.className = "rd-wrap";
-  wrap.innerHTML = `<button class="rd-btn" id="rd-play" type="button" aria-pressed="false"></button>
-    <label class="rd-auto" title="Turn the page when the narrator finishes"><input type="checkbox" id="rd-auto" checked><span>Auto-turn</span></label>`;
-  bar.appendChild(wrap);
-  const playBtn = wrap.querySelector("#rd-play"), autoBox = wrap.querySelector("#rd-auto");
+  const playBtn = document.createElement("button");
+  playBtn.className = "rd-play"; playBtn.id = "rd-play"; playBtn.type = "button"; playBtn.setAttribute("aria-pressed", "false");
+  bar.appendChild(playBtn);
+  const wrap = playBtn;
 
   const au = new Audio(); au.preload = "auto";
   let playing = false, queue = [], qi = 0, faceKey = "", timer = 0, times = null, spans = [], lastHl = -1, waitingReveal = false;
 
+  const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>';
   function label() {
-    playBtn.innerHTML = playing ? "&#10074;&#10074;<span class=rd-t>&nbsp;Pause</span>" : "&#9654;<span class=rd-t>&nbsp;Read to me</span>";
+    playBtn.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
     playBtn.setAttribute("aria-label", playing ? "Pause the narrator" : "Read the book aloud");
+    playBtn.title = playing ? "Pause" : "Read it to me";
     playBtn.setAttribute("aria-pressed", playing);
-    book.querySelectorAll(".rd-cover").forEach(b => b.innerHTML = playing ? "&#10074;&#10074;&nbsp;Pause" : "&#9654;&nbsp;Read it to me");
   }
-  function coverButton() {
-    book.querySelectorAll(".cover").forEach(c => {
-      if (c.querySelector(".rd-cover")) return;
-      const b = document.createElement("button"); b.type = "button"; b.className = "btn rd-cover";
-      b.addEventListener("click", e => { e.stopPropagation(); toggle(); });
-      c.querySelector(".btn").after(b);
-    });
-    label();
-  }
+  function coverButton() { label(); }
 
   // ---- words: split the page's lines into word spans the first time they are read
   function targetsFor(id) {
@@ -120,7 +105,6 @@
   function finishedFaces() {
     if (!playing) return;
     if (SB.revealShowing() && !SB.revealDone()) { waitingReveal = true; return; }  // wait for the taps
-    if (!autoBox.checked) return;
     timer = setTimeout(() => {
       if (!playing) return;
       if (!SB.go(1)) { playing = false; label(); }   // nothing left to turn to: the end

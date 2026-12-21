@@ -27,9 +27,22 @@ html, body { height: 100%; }
 body {
   margin: 0; overflow: hidden; color: var(--ink);
   font-family: "Fredoka", system-ui, sans-serif;
-  background: radial-gradient(ellipse at 50% 40%, #EFE7D8 0%, #DCCFB9 70%, #CFC0A6 100%);
+  background:
+    radial-gradient(ellipse 55% 42% at 50% 56%, rgba(255,205,120,.16), transparent 70%),
+    radial-gradient(ellipse at 50% 35%, #1E4B38 0%, #143A2C 42%, #0B231A 100%);
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
+/* Festive background: blurred lights, a string of bulbs, falling snow */
+.bg { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.bg .bokeh { position: absolute; border-radius: 50%; filter: blur(14px); animation: glow ease-in-out infinite alternate; }
+@keyframes glow { from { opacity: .08; } to { opacity: .26; } }
+.bg .flake { position: absolute; top: -12px; border-radius: 50%; background: #FBF6EC; animation: bgfall linear infinite; }
+@keyframes bgfall { to { transform: translate3d(var(--dx), 106vh, 0); } }
+.bg svg.lights { position: absolute; left: 0; top: 0; width: 100%; height: 90px; overflow: visible; }
+.bg .bulb { animation: twinkle 2.4s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: 1; } 60% { opacity: .95; } to { opacity: .45; } }
+.stage { z-index: 1; }
+.stage { padding-top: 46px; }
 .stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
 .scaler { transform-origin: center center; }
 .book { position: relative; width: calc(var(--pw) * 2); height: var(--ph); perspective: 2600px; transition: transform .8s cubic-bezier(.45,.05,.25,1); }
@@ -52,7 +65,7 @@ body {
 .face.left::before  { right: 0; background: linear-gradient(to left, rgba(80,55,25,.20), rgba(80,55,25,0)); }
 .single .face { border-radius: 14px; box-shadow: none; }
 .single .face::before { display: none; }
-.base { position: absolute; top: 0; width: var(--pw); height: var(--ph); box-shadow: 0 2px 0 #E3D7C1, 0 4px 0 #D9CBB2, 0 18px 36px rgba(60,40,20,.25); transition: opacity .3s; }
+.base { position: absolute; top: 0; width: var(--pw); height: var(--ph); box-shadow: 0 2px 0 #E3D7C1, 0 4px 0 #D9CBB2, 0 22px 50px rgba(0,0,0,.45), 0 0 80px rgba(255,205,120,.12); transition: opacity .3s; }
 .base.r { left: 50%; border-radius: 4px 14px 14px 4px; }
 .base.l { left: 0; border-radius: 14px 4px 4px 14px; }
 .single .base.r { left: 0; border-radius: 14px; }
@@ -128,24 +141,39 @@ body {
 .snow i { position: absolute; top: -10px; border-radius: 50%; background: var(--paper); opacity: .8; animation: fall linear infinite; }
 @keyframes fall { to { transform: translateY(780px); } }
 
+/* Page corners: the bottom corners curl up; tap them to turn the page */
+.corner { position: absolute; bottom: 0; width: 64px; height: 64px; z-index: 900; border: 0; padding: 0; background: none; cursor: pointer; }
+.corner.next { right: 0; } .corner.prev { left: 0; }
+.corner.off { display: none; }
+.corner i { position: absolute; bottom: 0; width: 30px; height: 30px; transition: width .35s cubic-bezier(.3,.7,.3,1), height .35s cubic-bezier(.3,.7,.3,1), filter .35s ease; }
+.corner.next i { right: 0; } .corner.prev i { left: 0; }
+.corner i::before, .corner i::after { content: ""; position: absolute; inset: 0; }
+.corner.next i::before { clip-path: polygon(100% 0, 100% 100%, 0 100%); background: #12352A; }
+.corner.next i::after  { clip-path: polygon(0 0, 100% 0, 0 100%); background: linear-gradient(to bottom right, #FFFDF6 0%, #F1E6CF 62%, #CDB993 100%); }
+.corner.prev i::before { clip-path: polygon(0 0, 100% 100%, 0 100%); background: #12352A; }
+.corner.prev i::after  { clip-path: polygon(0 0, 100% 0, 100% 100%); background: linear-gradient(to bottom left, #FFFDF6 0%, #F1E6CF 62%, #CDB993 100%); }
+.corner i { filter: drop-shadow(0 0 3px rgba(0,0,0,.25)); }
+/* hovering lifts the corner, like starting to turn the page; a click turns it */
+.corner:hover i, .corner:focus-visible i { width: 50px; height: 50px; animation: none !important; filter: drop-shadow(-3px -3px 6px rgba(0,0,0,.32)); }
+.corner:focus-visible { outline: none; }
+.corner.next.peek i { animation: peek 4.5s ease-in-out 1.5s infinite; }
+@keyframes peek { 0%, 78%, 100% { width: 30px; height: 30px; } 86% { width: 44px; height: 44px; } }
+
 /* Controls */
-.controls { display: flex; align-items: center; gap: 16px; font-size: 15px; color: #5E554C; }
-.nav { font-family: "Fredoka"; font-weight: 600; font-size: 16px; color: var(--evergreen); background: rgba(251,246,236,.85); border: 2px solid rgba(31,77,58,.25); border-radius: 999px; padding: 8px 20px; cursor: pointer; }
-.nav:disabled { opacity: .35; cursor: default; }
-.count { min-width: 140px; text-align: center; font-weight: 500; }
+.controls { display: flex; align-items: center; gap: 14px; font-size: 14px; color: rgba(251,246,236,.62); min-height: 40px; }
+.count { min-width: 120px; text-align: center; font-weight: 500; letter-spacing: .02em; }
 @media (prefers-reduced-motion: reduce) {
   .leaf, .book, .single .leaf { transition-duration: .01s; }
-  .snow i, .unwrap { animation: none; }
+  .snow i, .unwrap, .bg .flake, .bg .bulb, .bg .bokeh, .corner i { animation: none !important; }
 }
 </style>
 </head>
 <body>
+<div class="bg" id="bg" aria-hidden="true"></div>
 <div class="stage" id="stage">
   <div class="scaler" id="scaler"><div class="book" id="book"></div></div>
   <div class="controls">
-    <button class="nav" id="prev" aria-label="Previous page">&lsaquo; Back</button>
     <span class="count" id="count" aria-live="polite"></span>
-    <button class="nav" id="next" aria-label="Next page">Next &rsaquo;</button>
   </div>
 </div>
 
@@ -265,8 +293,7 @@ const BOW = `<svg class="bow" width="150" height="96" viewBox="-6 -10 132 84" ar
   <circle cx="60" cy="36" r="9" fill="#D4A53A"/></svg>`;
 
 const coverHTML = () => `<div class="cover">${snow(22)}<h1>For Ashley</h1>
-  <div class="tagline">A Secret Santa story.<br>Based on true events. Mostly.</div>${GIFT}
-  <button class="btn" data-go="next">Open</button></div>`;
+  <div class="tagline">A Secret Santa story.<br>How Cornbot saved Christmas.</div>${GIFT}</div>`;
 const endHTML = () => `<div class="end">${snow(22)}${BOW}<h2>The End</h2>
   <button class="btn" data-go="start">Read it again</button></div>`;
 const backHTML = () => `<div class="backc"></div>`;
@@ -302,6 +329,7 @@ let single = false, turned = 0, leaves = [], stageNo = 0, busy = false;
 
 function build() {
   book.innerHTML = '<div class="base l"></div><div class="base r"></div>'; leaves = [];
+  book.insertAdjacentHTML("beforeend", '<button class="corner prev" type="button" data-go="prev" aria-label="Previous page"><i></i></button><button class="corner next peek" type="button" data-go="next" aria-label="Next page"><i></i></button>');
   if (!single) {
     for (let i = 0; i < FACES.length / 2; i++) {
       const leaf = document.createElement("div"); leaf.className = "leaf";
@@ -342,8 +370,8 @@ function render() {
   leaves.forEach((l, i) => { const t = i < turned; l.classList.toggle("turned", t); l.style.zIndex = t ? i + 1 : n - i; });
   if (!single) book.style.transform = `translateX(${turned === 0 ? -25 : 0}%)`;
   book.querySelector(".base.l").classList.toggle("off", !single && turned === 0);
-  document.getElementById("prev").disabled = turned === 0;
-  document.getElementById("next").disabled = turned >= maxTurn();
+  book.querySelector(".corner.prev").classList.toggle("off", turned === 0);
+  book.querySelector(".corner.next").classList.toggle("off", turned >= maxTurn() || (revealShowing() && !revealDone()));
   document.getElementById("count").textContent = label();
   document.dispatchEvent(new CustomEvent("book:page", { detail: { faces: visibleFaces(), pages: visibleFaces().filter(f => f >= 1 && f <= N) } }));
 }
@@ -465,24 +493,20 @@ function unwrap() {
   stageNo++; showStage(stageNo, true);
   try { Sfx.unwrapSound(stageNo); } catch (e) {}
   document.dispatchEvent(new CustomEvent("book:unwrap", { detail: { stage: stageNo, done: revealDone() } }));
-  if (revealDone()) { busy = true; setTimeout(() => { busy = false; go(1); }, 3800); }
+  if (revealDone()) { render(); busy = true; setTimeout(() => { busy = false; go(1); }, 3800); }
 }
 function toStart() {
-  const step = () => { if (turned > 0) { go(-1); setTimeout(step, 160); } else { stageNo = 0; showStage(0, false); } };
+  const step = () => { if (turned > 0) { go(-1); setTimeout(step, 160); } else { stageNo = 0; showStage(0, false); render(); } };
   step();
 }
 book.addEventListener("click", e => {
   const b = e.target.closest("[data-go]");
   if (b) {
     e.stopPropagation();
-    if (b.dataset.go === "start") toStart(); else if (b.dataset.go === "unwrap") unwrap(); else go(1);
-    return;
+    const g = b.dataset.go;
+    if (g === "start") toStart(); else if (g === "unwrap") unwrap(); else if (g === "prev") go(-1); else go(1);
   }
-  const r = book.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-  go(x < (single ? .35 : .5) ? -1 : 1);
 });
-document.getElementById("prev").onclick = () => go(-1);
-document.getElementById("next").onclick = () => go(1);
 document.addEventListener("keydown", e => {
   if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); revealShowing() && !revealDone() ? unwrap() : go(1); }
   if (e.key === "ArrowLeft") go(-1);
@@ -495,7 +519,40 @@ stage.addEventListener("pointerup", e => {
 });
 book.addEventListener("click", e => { if (stage.dataset.swiped) e.stopImmediatePropagation(); }, true);
 
+// ---- festive background: blurred lights, a swagged string of bulbs, snow
+function buildBg() {
+  const bg = document.getElementById("bg"), W = window.innerWidth, H = window.innerHeight;
+  const cols = ["#E5484D", "#F5C451", "#3FB37F", "#5BA8F0", "#F59E5B", "#FBF6EC"];
+  let h = "";
+  for (let i = 0; i < 14; i++) {
+    const d = 60 + Math.random() * 120, c = cols[i % 5];
+    h += `<i class="bokeh" style="left:${Math.random() * 100}%;top:${10 + Math.random() * 85}%;width:${d}px;height:${d}px;background:${c};animation-duration:${3 + Math.random() * 4}s;animation-delay:${-Math.random() * 6}s"></i>`;
+  }
+  const flakes = Math.round(Math.min(70, W / 18));
+  for (let i = 0; i < flakes; i++) {
+    const d = 2 + Math.random() * 4;
+    h += `<i class="flake" style="left:${Math.random() * 100}%;width:${d}px;height:${d}px;opacity:${.25 + Math.random() * .5};--dx:${(Math.random() * 60 - 30).toFixed(0)}px;animation-duration:${9 + Math.random() * 12}s;animation-delay:${-Math.random() * 20}s"></i>`;
+  }
+  // string lights: swags across the top, a bulb every ~46px along the wire
+  const swag = Math.max(160, Math.min(260, W / 5)), n = Math.ceil(W / swag), sag = 34;
+  let path = "M 0 8", bulbs = "";
+  for (let k = 0; k < n; k++) {
+    const x0 = k * swag, x1 = x0 + swag;
+    path += ` Q ${x0 + swag / 2} ${8 + sag * 2} ${x1} 8`;
+    const per = Math.round(swag / 46);
+    for (let j = 1; j < per; j++) {
+      const t = j / per, x = x0 + swag * t, y = 8 + 4 * sag * t * (1 - t);   // the curve of the wire
+      const c = cols[(k * per + j) % 5];
+      bulbs += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="-2.5" y="-1" width="5" height="5" rx="1" fill="#2B3B33"/>` +
+        `<ellipse class="bulb" cx="0" cy="10" rx="5" ry="8" fill="${c}" style="animation-delay:${-Math.random() * 2.4}s;filter:drop-shadow(0 0 6px ${c})"/></g>`;
+    }
+  }
+  h += `<svg class="lights" viewBox="0 0 ${W} 90" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="#2B3B33" stroke-width="2"/>${bulbs}</svg>`;
+  bg.innerHTML = h;
+}
+let bgW = 0;
 function fit() {
+  if (Math.abs(window.innerWidth - bgW) > 40) { bgW = window.innerWidth; buildBg(); }
   const vw = window.innerWidth, vh = window.innerHeight;
   const wantSingle = vw < 820 && vw < vh * 1.15;
   if (wantSingle !== single || !leaves.length) {
@@ -506,7 +563,7 @@ function fit() {
     build();
   }
   const bw = single ? 400 : 1040, bh = single ? 760 : 720;
-  const s = Math.min((vw - 24) / bw, (vh - 90) / bh, 1.4);
+  const s = Math.min((vw - 24) / bw, (vh - 150) / bh, 1.4);   // leave room for the lights above and the controls below
   scaler.style.transform = `scale(${s})`;
   scaler.style.width = bw + "px"; scaler.style.height = bh + "px";
   scaler.style.margin = `${(bh * s - bh) / 2}px ${(bw * s - bw) / 2}px`;
