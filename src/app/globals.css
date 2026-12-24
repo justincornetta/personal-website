@@ -374,3 +374,6 @@ a { color: inherit; text-decoration: none; }
   .rail-head { align-items: flex-start; flex-wrap: wrap; }
   .rail-head__lead { flex-basis: 100%; }
 }
+
+/* The investment workflow diagram is shown in full, so the page scrolls instead of a box inside it. */
+.case__cover--fit { aspect-ratio: auto; overflow: visible; }

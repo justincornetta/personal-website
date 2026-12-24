@@ -110,7 +110,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         </div>
       ) : !embed && project.coverChart === "ai-investment-research-team" ? (
         // The interactive workflow diagram, in a box the size of a normal cover. It scrolls inside.
-        <div className="case__cover case__cover--chart" tabIndex={0} role="region" aria-label="Building My AI Investment Research Team workflow. Scroll inside to see all of it.">
+        <div className="case__cover case__cover--chart case__cover--fit" role="region" aria-label="Building My AI Investment Research Team workflow.">
           <InvestmentResearchTeam />
         </div>
       ) : !embed && project.cover ? (

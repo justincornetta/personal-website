@@ -1,0 +1,153 @@
+---
+title: "Building My AI Investment Research Team"
+slug: "ai-investment-research-team"
+subtitle: "How I set up AI agents that test company and market events against my written investment thesis and track key catalysts, risks, deals, and suppliers."
+summary: "How I set up AI agents that test company and market events against my written investment thesis and track key catalysts, risks, deals, and suppliers."
+category: "Research & Analysis"
+contentType: "Project"
+role: "Lead"
+date: "2026-12-24"
+published: "Dec 2026"
+skills: ["AI Workflows", "Systems Design", "Investment Analysis"]
+tools: ["Grok Bot", "Notion"]
+featured: true
+order: 2
+status: "draft"
+coverChart: "ai-investment-research-team"
+gallery: [{"src": "/images/projects/ai-investment-research-team/gallery/01.webp", "caption": "S&P downgrades NVIDIA to AA-/Negative (Neoclouds, Dec 23): A daily scan decision card asking whether to include S&P's one-notch downgrade of NVIDIA to AA- with a Negative outlook in the Research Log. It tags IREN-H3, WULF-H3, and CIFR-H3 (Manageable financing) as challenged and recommends Include."}, {"src": "/images/projects/ai-investment-research-team/gallery/02.webp", "caption": "NSW Tender 9 lithium-ion results (Eos Mafia, Dec 10): A daily scan decision card flagging 12.3 GWh of long-duration storage awarded in Australia, with every battery winner lithium-ion at about 10 hours. It marks EOSE-T2 (Product Differentiation) as challenged and EOSE-T1 (LDES Demand) as supported, and recommends Include. Below it, I ask which projects and suppliers won and whether Eos or other non-lithium technologies bid."}, {"src": "/images/projects/ai-investment-research-team/gallery/03.webp", "caption": "NUAI 180 MW powered land lease (Neoclouds, Dec 23): A decision card asking whether to include NUAI's 180 MW powered land lease (\\$5.20B, 15 years) and an unconfirmed Cipher Odessa substation angle in the Research Log. It notes the item touches H1, H3, H5, and H6 for IREN, WULF, and CIFR, calls it mixed, and recommends Include."}, {"src": "/images/projects/ai-investment-research-team/gallery/04.webp", "caption": "Section 45X tax credit sale (Eos Mafia, Dec 22): A real-time IR alert reporting that a buyer committed to purchase \\$150 million to \\$165 million of Eos's Section 45X production tax credits, expected to generate \\$135 million to \\$148.5 million in non-dilutive net cash. It lists the claims touched (EOSE-T5, EOSE-T4, EOSE-T2) and marks the direction as Supports, with caveats."}, {"src": "/images/projects/ai-investment-research-team/gallery/05.webp", "caption": "FDA approves Hikma's first generic Spravato (STIM, Dec 22): A daily scan summary flagging FDA's approval of Hikma's first generic of Spravato. It tags STIM-G1, STIM-G2, STIM-G3, and STIM-G6 as Mixed, separates what FDA established from third-party views, and explains why it matters."}]
+---
+
+## TL;DR
+
+**Problem:** I invest in individual companies, and with a full slate of other work, tracking them closely on the side is hard. With constant filings, news, and noise across my feeds and inboxes, it was even harder to separate what actually mattered from everything else.
+
+**Solution:** I wrote a thesis page for each company, laying out my core thesis points, key risks, and the catalysts and data that would validate or disprove them. A small team of AI agents (Grok Bots) tests daily news and real-time filings against those points and logs material updates, catalysts, tracked metrics, suppliers, and industry deals into a structured Notion database.
+
+**Why it matters:** AI is speeding up how fast companies build and ship, making markets harder to follow day to day. Writing down clear points that can be proven or disproven gives both you and your agents a concrete filter for what matters. The same setup works beyond investing too, including for my [Beyond Approval research](https://beyondapprovalpsychedelics.substack.com/).
+
+## Overview & Problem Statement
+
+Outside of index funds and crypto, I invest in five public companies: Eos Energy (EOSE), three AI infrastructure/neocloud companies (IREN, WULF, CIFR), and Neuronetics (STIM).
+
+Investing in individual companies, especially small- to mid-cap names, carries more risk, demands closer attention, and often gets less analyst coverage. I prefer keeping a concentrated portfolio of names I know well, a philosophy Stanley Druckenmiller summed up in his 2015 Lost Tree Club talk:
+
+> *"The mistake I'd say 98 percent of money managers and individuals make is they feel like they got to be playing in a bunch of stuff. And if you really see it, put all your eggs in one basket and then watch the basket very carefully."*
+>
+> - Stanley Druckenmiller, Founder of Duquesne Capital Management, at the Lost Tree Club, January 18, 2015
+
+But watching a concentrated portfolio closely is hard when investing isn't your full-time job, especially with markets and news moving faster than ever as AI and technology advance. That is why I set up dedicated Grok Bots for each holding.
+
+Still, a bot that just tracks general news only gets you so far. The real value comes when it is trained on the specific factors that would make or break the investment, and deciding what to watch comes from your own intuition and understanding of the company and its market.
+
+Before setting up any agents, I organized my thesis for each company around four questions:
+
+1. **Thesis points:** What are the specific reasons I believe the company is undervalued?
+2. **Metrics:** Which numbers would validate or challenge those points over time?
+3. **Risks:** What developments could weaken or break the thesis?
+4. **Catalysts:** What dated events, such as earnings calls, regulatory decisions, or project milestones, could meaningfully shift the story and earnings?
+
+## How it works
+
+Each company has a central thesis page covering its overview, history, market landscape, thesis points, risks, and financial model.
+
+Everything else lives in separate Notion databases linked to each company:
+
+- **Research Log:** one row per material news item, filing, or earnings call, tagged to the thesis points it touches.
+- **Catalysts:** dated events (earnings calls, filings, orders, policy decisions), each marked Upcoming, Happened, Slipped, or Cancelled.
+- **Watch List and Watch Log:** metrics and signals tracked over time, with each check logged as a dated reading.
+- **Daily Scans:** one row per bot per scan.
+
+Some investment bots will track other important elements related to the investment thesis, such as the customer pipeline, supply chain, and recent market deals.
+
+**The agent team:** I set up a small team of Grok Bot agents:
+
+- **JMJ Capital:** The lead investment bot. It reviews each ticker bot's daily scan for accuracy and rule compliance, routes real-time SEC filing and press release alerts to the right bot, and runs a weekly sweep to share useful learnings across the team.
+- **Eos Mafia:** Covers Eos Energy (EOSE), a zinc-based energy storage company. It runs the weekday news and filing scan, tracks Eos's customer pipeline and supply chain, and logs catalysts and watch metrics against the EOSE thesis.
+- **Neoclouds:** Covers my AI data center and infrastructure holdings (IREN, TeraWulf, and Cipher Digital). It runs the weekday scan across filings, power and permitting news, and industry deals, and tracks peer sites, financings, and GPU pricing.
+- **STIM:** Covers Neuronetics (STIM), a medical device and behavioral health company that owns Greenbrook TMS. It runs the weekday scan on filings, reimbursement policy, clinical competitors, and clinic operations against the STIM thesis.
+- **Noah - Notion Organizer:** Owns the Notion workspace structure across all of my bots. He manages database schemas, views, templates, and shared skills, and audits the investment databases each weekday so the records stay clean and consistent.
+
+**The daily scan:**
+
+- **When:** Weekdays around 7 AM ET. Monday's scan covers the weekend, and each scan picks up where the last one ended. For real-time SEC filings and press releases, JMJ Capital subscribes to each company's Investor Relations alerts using its own email inbox and immediately routes new filings and releases to the right ticker bot for analysis.
+- **What it reads:** A curated, locked source list for each company that I expand over time as new sources prove useful. It covers SEC filings (EDGAR), company press releases, industry trade press, regulatory and grid-operator sites, YouTube channels, podcasts, Substack, X accounts, group chats, and bookmarks.
+- **How it filters:** Each item is tested against my materiality rule (whether it could meaningfully move a thesis point, risk, catalyst, or financial assumption) and tagged to the specific thesis points it touches. Every item is labeled by source type (established fact, company claim, third-party view, or inference), and items that cut against the thesis go through a thesis-challenger skill that argues the strongest counterpoint.
+- **What I get:** The top 3 to 5 material items as Include/Dismiss decision cards with a suggested pick, reason, thesis tags, and primary link, plus one-line near-misses. On quiet days, the bot sends a short note confirming nothing material turned up instead of padding with weak items. New Catalysts, Watch List items, or peer deals worth tracking come on separate Add/Skip cards, and numeric Watch List trends are recapped on Mondays only to keep weekday scans focused.
+- **What gets saved:** Only items I click Include on become Research Log rows (after verifying the primary filing or release and checking for duplicates), with earnings previews as the one automatic exception. Each scan also logs a row in Daily Scans, updates existing Catalysts, Watch Log readings, and tracked suppliers or customers, and adds new tracking rows only after I approve them on an Add/Skip card.
+
+## Worked examples
+
+Here are four examples of how the system works in practice, covering catalysts, supplier risks, thesis challenges, and weekly metric tracking.
+
+### 1. Tracking a thesis catalyst ahead of the company: NeuroStar Accelerated TMS (STIM)
+
+**Context:** On its Q3 2026 earnings call, Neuronetics noted it had submitted an FDA 510(k) medical-device application for an accelerated transcranial magnetic stimulation (TMS) protocol. Shorter treatment courses tied directly to my NeuroStar thesis (`STIM-N4`, Accelerated TMS widens demand and chair use), so I added it to the Watch List and the STIM bot began checking FDA's 510(k) database every weekday.
+
+**What it found:** On December 15, the bot spotted [FDA 510(k) K262796](https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfpmn/pmn.cfm?ID=K262796), cleared two days earlier on December 13. Neuronetics had not issued a press release yet, and FDA's public summary was not posted, so the bot matched the August 7 submission date and flagged it as the likely accelerated-protocol clearance.
+
+**Significance:** I [posted the unconfirmed catch on X](https://x.com/jmjcapital/status/2132871896135782457) and emailed Investor Relations that day. The next morning, Neuronetics [issued a press release](https://ir.neuronetics.com/news-releases/news-release-details/neurostar-receives-fda-clearance-accelerated-tms-protocols) announcing the clearance, and CFO Nir Naor replied within 30 minutes, answering my questions and confirming that the protocols cover 2 to 10 sessions per day ([follow-up X post](https://x.com/jmjcapital/status/2133207065149493354)).
+
+<ScreenshotCarousel title="Screenshots" items="[{&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex1-01.webp&quot;, &quot;caption&quot;: &quot;Nov 4: I asked the STIM bot to add the FDA submission for the accelerated TMS protocol to the Watch List.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex1-02.webp&quot;, &quot;caption&quot;: &quot;Nov 4: The bot confirmed the accelerated 510(k) was added as a new Watch List row with a first check logged.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex1-03.webp&quot;, &quot;caption&quot;: &quot;Dec 15: The daily scan flagged FDA 510(k) K262796, I included it, and I asked what milestone the clearance represented.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex1-04.webp&quot;, &quot;caption&quot;: &quot;Dec 15: I asked for details on the accelerated protocol, and the bot checked Neuronetics&#x27; filings, releases, and call transcripts.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex1-05.webp&quot;, &quot;caption&quot;: &quot;Dec 16: The bot&#x27;s IR alert reported Neuronetics&#x27; press release announcing the accelerated TMS clearance.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex1-06.webp&quot;, &quot;caption&quot;: &quot;Dec 16: The Research Log row the bot wrote for the clearance announcement, with the primary source and thesis claims.&quot;}]" />
+
+### 2. Monitoring a supplier to surface and size a new risk: AdvancedMD outage (STIM)
+
+**Context:** Across each investment, the bots also monitor key suppliers. For Neuronetics, the Supply Chain database tracks AdvancedMD, which Greenbrook clinics use for electronic health records and billing.
+
+**What it found:** After AdvancedMD went offline on December 17 due to unauthorized activity, the Monday, December 21 scan caught the outage on AdvancedMD's status and security pages. Early restoration left claims submission, eligibility checks, and e-prescribing down, pointing to a potential year-end billing and cash-collection risk.
+
+**Significance:** I [posted on X](https://x.com/jmjcapital/status/2135013260042621199) that the operational impact looked limited based on my own intuition and research, and emailed Investor Relations to confirm. That afternoon, CEO Dan Reuvers confirmed Greenbrook's TMS treatments ran on Neuronetics' TrakStar system without relying on AdvancedMD, Spravato (an esketamine nasal spray for depression) saw limited disruptions, and management expected no meaningful business impact ([update on X](https://x.com/jmjcapital/status/2135126510126112958)). The system caught a real operational risk early and helped confirm the impact was negligible.
+
+<ScreenshotCarousel title="Screenshots" items="[{&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex2-01.webp&quot;, &quot;caption&quot;: &quot;Nov 1: The Supply Chain row mapping AdvancedMD to Neuronetics as Greenbrook&#x27;s EHR and billing provider, verified before the outage.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex2-02.webp&quot;, &quot;caption&quot;: &quot;Dec 21: The Monday scan flagged the AdvancedMD shutdown, and I included it and asked the bot to estimate the financial impact.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex2-03.webp&quot;, &quot;caption&quot;: &quot;Dec 21: I asked whether TrakStar also handles billing, and the bot explained what was disrupted.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex2-04.webp&quot;, &quot;caption&quot;: &quot;Dec 23: The bot&#x27;s live alert reported AdvancedMD&#x27;s third-party APIs returning to operational.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex2-05.webp&quot;, &quot;caption&quot;: &quot;Dec 21 to 22: The Research Log row tracking the multi-day AdvancedMD outage and its impact.&quot;}]" />
+
+### 3. A tracked catalyst that did not materialize: UK Cap and Floor (EOSE)
+
+**Context:** In June 2026, UK developer Frontier Power stated that two projects in Ofgem's Window 1 Long Duration Electricity Storage (LDES) cap-and-floor process, Ayr (200 MW, 8h) and Busby (150 MW, 8h), were expected to use Eos Z3 batteries. Eos Mafia tracked Ofgem's final decision as a key catalyst tied to three of my Eos thesis points: (`EOSE-T1`, demand for 4-to-16+ hour storage will keep expanding), (`EOSE-T2`, Eos's zinc-based Z3 battery offers meaningful differentiation on safety, duration, and domestic supply), and (`EOSE-T3`, backlog and memorandums of understanding (MOUs) will convert into diversified, arm's-length revenue). If these projects were selected, this would be a material validation of the investment thesis.
+
+**What it found:** On December 4, 2026, [Ofgem's Window 1 Final Decision](https://www.ofgem.gov.uk/press-release/ofgem-gives-green-light-first-wave-long-duration-electricity-storage-projects) approved 16 projects totaling 7,645 MW, and neither Ayr nor Busby was selected. Only one Frontier project won (Legacy, 65 MW / 520 MWh, planned as a roughly 50/50 split between Invinity vanadium flow and an unnamed zinc-halide battery). Reviewing Ofgem's scoring appendices, the bot found Ayr (#41) and Busby (#45) ranked near the bottom, primarily due to worse modeled project economics. Nine of the 16 winners were 8-to-18-hour lithium-ion systems.
+
+**Significance:** The catalyst did not materialize for the 2.8 GWh of named Z3 sites, delaying pipeline conversion (`EOSE-T3`, Backlog conversion). More importantly, seeing 8-to-18-hour lithium-ion win 9 of 16 slots and outscore zinc-hybrid bids on economics directly challenged my thesis on Z3's product differentiation (`EOSE-T2`, Product differentiation).
+
+<ScreenshotCarousel title="Screenshots" items="[{&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex3-01.webp&quot;, &quot;caption&quot;: &quot;Oct 29: Eos Mafia asked whether to add Ofgem&#x27;s final award for Frontier UK to the Catalysts database, and confirmed both catalysts were added.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex3-02.webp&quot;, &quot;caption&quot;: &quot;Dec 4: The daily scan flagged that only Frontier Legacy won and Ayr and Busby were left out of Ofgem&#x27;s Window 1 decision.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex3-03.webp&quot;, &quot;caption&quot;: &quot;Dec 4: I asked for the winner list, Frontier Legacy&#x27;s technology split, and the cap and floor mechanism.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex3-04.webp&quot;, &quot;caption&quot;: &quot;Dec 4: I asked why lithium-ion was chosen over zinc-halide, and the bot broke down Ofgem&#x27;s scoring.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex3-05.webp&quot;, &quot;caption&quot;: &quot;Dec 4: The Research Log row for Ofgem&#x27;s Window 1 final decision, with the primary source and thesis claims.&quot;}]" />
+
+### 4. Weekly metric tracking over time: Spot compute pricing (Neoclouds)
+
+**Context:** A core part of my Neoclouds thesis is whether GPU pricing power (`IREN-H5`, Pricing power) and hardware useful life (`IREN-I2`, GPU useful life) hold up as new supply comes online. Every week, the Neoclouds bot tracks rental pricing across NVIDIA's current- and prior-generation AI GPUs (B300, B200, H200, and H100) using three third-party sources on separate measurement bases: [Ornn Compute Price Index](https://data.ornn.com/) (executed trades), [GetDeploying](https://getdeploying.com/dataset/gpu-prices) (advertised on-demand medians), and [Polymarket compute forwards](https://polymarket.com/compute) (prediction-market forward contracts settled on Ornn's monthly average).
+
+**What it found:**
+
+- **Ornn executed trades (latest Dec 20 vs. 1 week / 1 month / 3 months ago):**
+  - **B300:** `$10.36/GPU-hr` (`-3.3%` vs. `$10.71` last week; `-9.6%` vs. `$11.46` last month; `-10.1%` vs. `$11.53` 3 months ago)
+  - **B200:** `$7.87/GPU-hr` (`-7.7%` vs. `$8.53` last week; `-13.3%` vs. `$9.08` last month; `+2.1%` vs. `$7.71` 3 months ago)
+  - **H200:** `$5.21/GPU-hr` (`-9.1%` vs. `$5.73` last week; `-10.0%` vs. `$5.79` last month; `-0.2%` vs. `$5.22` 3 months ago)
+  - **H100 SXM:** `$2.63/GPU-hr` (`-7.7%` vs. `$2.85` last week; `-9.6%` vs. `$2.91` last month; `-0.8%` vs. `$2.65` 3 months ago)
+- **GetDeploying advertised on-demand medians (latest week of Dec 14 vs. 1 week / 1 month / 3 months ago):**
+  - **B300:** `$9.90/GPU-hr` (`+4.2%` vs. `$9.50` last week; `+4.2%` vs. `$9.50` last month; `+25.5%` vs. `$7.89` 3 months ago)
+  - **B200:** `$8.625/GPU-hr` (`+5.7%` vs. `$8.1625` last week; `+6.2%` vs. `$8.12` last month; `+27.0%` vs. `$6.79` 3 months ago)
+  - **H200:** `$5.00/GPU-hr` (`+7.1%` vs. `$4.67` last week; `+2.1%` vs. `$4.895` last month; `+18.0%` vs. `$4.2374` 3 months ago)
+  - **H100:** `$4.10/GPU-hr` (`0.0%` vs. `$4.1013` last week; `+1.0%` vs. `$4.0575` last month; `+30.2%` vs. `$3.15` 3 months ago)
+- **Polymarket compute forwards (Dec 14 full curve; Dec 21 H100 update):**
+  - Near-term December 2026 H100 forwards slipped to `$2.77/GPU-hr` on Dec 21 (`-3.8%` vs. `$2.88` on Dec 14, on `$4.8M` volume), confirming the recent pullback in executed spot trades.
+  - Across every chip, the forward curve slopes downward through Dec 2028: on Dec 14, markets priced **B300** moving from `$10.70` (Dec 2026) to `$8.65` (Dec 2028), **B200** from `$8.56` to `$6.05`, **H200** from `$6.00` to `$3.94`, and **H100** from `$2.88` to `$1.98`.
+
+**Significance:** Consistent weekly logging helps me keep a pulse on industry pricing and can turn a noisy market into a directional signal. Advertised list prices held near their highs, while executed spot trades pulled back 9.6% to 13.3% over the past month, and forward contracts showed gradual price compression through 2028. That tempers the near-term read on pricing power (`IREN-H5`, Pricing power), while outer-year forward pricing for older Hopper chips (`$1.98/GPU-hr` for H100 and `$3.94/GPU-hr` for H200 in Dec 2028) still points to multi-year residual value in support of hardware longevity (`IREN-I2`, GPU useful life).
+
+<ScreenshotCarousel title="Screenshots" items="[{&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex4-01.webp&quot;, &quot;caption&quot;: &quot;Oct 26 onward: The GPU rental prices Watch List row, with its logged readings in the Watch Log.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex4-02.webp&quot;, &quot;caption&quot;: &quot;Dec 21: The Monday scan&#x27;s Watch List summary for GPU rental prices.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex4-03.webp&quot;, &quot;caption&quot;: &quot;Dec 21: The Watch Log rows with the GPU rental price readings logged that day.&quot;}, {&quot;src&quot;: &quot;/images/projects/ai-investment-research-team/examples/ex4-04.webp&quot;, &quot;caption&quot;: &quot;The GPU spot pricing chart built from the logged readings.&quot;}]" />
+
+## Other use cases
+
+In addition to daily scans, these bots also perform the following duties:
+
+- **Earnings calls:** Seven days before each call, the ticker bot writes a Research Log preview with a test plan for each thesis point: what would support it and what would challenge it, then logs a post-call review within 24 hours.
+- **Scan review and weekly learnings sweep:** The lead bot, JMJ Capital, reviews every ticker bot's scan each weekday at 10 AM ET and runs a Sunday sweep to suggest process improvements that can be shared across the investment team.
+
+## How to apply this
+
+The same setup translates directly to running a business. Any team can define its core assumptions, curate a trusted source list, and use agents to monitor what could validate or threaten its strategy:
+
+- **Competitive intelligence:** Track competitor product launches, pricing changes, partnerships, and executive moves against your own positioning and roadmap assumptions.
+- **Supply chain and vendor risk:** Monitor critical suppliers and software vendors for outages, security incidents, or capacity bottlenecks before they disrupt operations.
+- **Market and pricing research:** Log recurring market rates, demand signals, and customer sentiment into a structured time series instead of relying on one-off checks.
+- **Industry deals and fundraising:** Track peer fundraises, M&A, and commercial contracts to benchmark deal terms and see where capital is moving in your space.
+- **Regulatory and policy monitoring:** Watch agency decisions, rulemaking, reimbursement updates, or permitting milestones that could open or constrain your market.
+
+Overall, these bots give me a repeatable system to track my positions and test whether each thesis is holding up or showing signs of weakness. That gives me a clearer signal for how to manage my portfolio.

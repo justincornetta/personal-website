@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { InvestmentResearchTeam } from "@/components/investment-research-team";
 import { PortfolioCard } from "@/components/portfolio-card";
 import { ResearchFeature } from "@/components/research-feature";
 import { FeaturedXResearch } from "@/components/featured-x-research";
@@ -257,7 +258,7 @@ export function HomepageRedesign({ projects, writing }: { projects: ProjectMeta[
                 <p>{initiatives.description}</p>
               </div>
               <div className="portfolio-grid">
-                {projects.map((project, index) => <PortfolioCard key={project.slug} title={project.title} summary={project.summary} cover={project.cover} href={`/projects/${project.slug}`} className={`reveal reveal-${Math.min(index + 2, 6)}`} />)}
+                {projects.map((project, index) => <PortfolioCard key={project.slug} title={project.title} summary={project.summary} cover={project.cover} coverChart={project.coverChart === "ai-investment-research-team" ? <InvestmentResearchTeam variant="card" /> : undefined} href={`/projects/${project.slug}`} className={`reveal reveal-${Math.min(index + 2, 6)}`} />)}
               </div>
               <div className="projects-footer reveal reveal-5">
                 <Link className="button button--primary" href="/projects">

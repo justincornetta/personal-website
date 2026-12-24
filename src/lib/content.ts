@@ -178,7 +178,8 @@ export function getPublishedProjects() {
 }
 
 export function getFeaturedProjects() {
-  return getPublishedProjects().filter((project) => project.featured);
+  // Same visibility rule as the project pages: drafts show on Vercel preview deployments only.
+  return getViewableProjects().filter((project) => project.featured);
 }
 
 // Draft projects render on Vercel preview deployments only, so a case study can be
