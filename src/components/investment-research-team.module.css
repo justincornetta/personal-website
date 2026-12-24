@@ -51,7 +51,7 @@
   overflow: hidden;
 }
 
-.sheetHeader { max-width: 70ch; margin: 18px auto 6px; padding: 0 clamp(6px, 1.6vw, 18px); text-align: center; }
+.sheetHeader { max-width: 960px; margin: 18px auto 6px; padding: 0 clamp(6px, 1.6vw, 18px); text-align: center; }
 .sheetTitle {
   margin: 0;
   font-family: var(--hand);
@@ -78,6 +78,7 @@
 
 /* Steps: four columns on desktop and tablet, a vertical stack on phones. */
 .steps {
+  --art: clamp(84px, 10vw, 124px);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 26px 0 0;
@@ -93,7 +94,8 @@
 /* Arrow from the previous step, centred in the gap between the two icons. */
 .arrowRight {
   position: absolute;
-  top: calc(var(--art) / 2 - 8px);
+  /* Node padding-top (4px) plus half the icon, minus half the arrow height. */
+  top: calc(4px + var(--art) / 2 - 8px);
   left: -20px;
   width: 40px;
   height: 16px;
@@ -122,7 +124,6 @@
 .node[aria-expanded="true"] .art { transform: rotate(-3deg) scale(1.05); }
 
 .art {
-  --art: clamp(84px, 10vw, 124px);
   position: relative;
   display: block;
   width: var(--art);
@@ -218,6 +219,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 8px 28px;
   min-height: 44px;
   padding: 6px 10px;
@@ -229,6 +231,15 @@
   cursor: pointer;
 }
 .loopButton:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 3px; }
+/* The dashed return line runs behind the loop button; the bridge redraws it in the gap between the pills. */
+.loopBridge {
+  align-self: center;
+  flex: none;
+  width: 56px;
+  margin: 0 -14px;
+  border-top: 2.6px dashed var(--loop-blue);
+  opacity: 0.9;
+}
 .loopChip {
   display: inline-block;
   padding: 1px 12px 2px;
@@ -252,13 +263,21 @@
   padding: 16px;
   background: rgba(23, 23, 22, 0.5);
 }
-.card {
+/* Wrapper holds the scrolling card, the close button, and the scroll cue, so they stay put while content scrolls. */
+.dialog {
   position: relative;
   width: min(520px, 100%);
   max-height: calc(100dvh - 32px);
+  display: flex;
+  border-radius: 14px 18px 14px 20px;
+}
+.card {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 26px 24px 22px;
+  padding: 26px 24px 44px;
   border-radius: 14px 18px 14px 20px;
   border: 1px solid #e0d5b8;
   background: var(--paper-cream);
@@ -280,8 +299,22 @@
 .card ul { margin: 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.55; color: #33407f; }
 .card li { margin: 0 0 8px; padding-left: 2px; }
 .card li::marker { color: var(--ink-blue); }
+.scrollCue {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 56px;
+  border-radius: 0 0 14px 20px;
+  background: linear-gradient(to bottom, rgba(251, 245, 228, 0), var(--paper-cream) 85%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.dialog[data-more-below] .scrollCue { opacity: 1; }
 .close {
   position: absolute;
+  z-index: 2;
   top: 10px; right: 10px;
   display: grid;
   place-items: center;
@@ -303,15 +336,16 @@
 .cardVariant .sheet { padding: 8px 10px 10px; }
 .cardVariant .sheetHeader { margin: 12px 0 0; }
 .cardVariant .sheetTitle { font-size: clamp(15px, 2.4vw, 22px); }
-.cardVariant .steps { margin-top: 14px; }
-.cardVariant .art { --art: clamp(44px, 7vw, 72px); }
-.cardVariant .badge { width: 20px; height: 20px; font-size: 11px; top: -5px; left: -7px; }
-.cardVariant .label { margin-top: 6px; padding: 0 7px 1px; font-size: clamp(10px, 1.4vw, 13px); }
-.cardVariant .arrowRight { left: -14px; width: 28px; }
+.cardVariant .steps { margin-top: 14px; --art: clamp(44px, 7vw, 72px); }
+.cardVariant .node { padding: 4px 2px 6px; }
+/* Card mode hides the circled step numbers: the arrows already show the order, and the numbers crowded the arrows. */
+.cardVariant .badge { display: none; }
+.cardVariant .label { margin-top: 6px; padding: 0 6px 1px; font-size: 11px; white-space: nowrap; }
+.cardVariant .steps { --art: clamp(40px, 6vw, 58px); }
+.cardVariant .arrowRight { left: -11px; width: 22px; }
 .cardVariant .loop { height: 78px; }
 .cardVariant .loopButton { cursor: default; }
-.cardVariant .loopChip { font-size: clamp(10px, 1.3vw, 13px); padding: 0 7px 1px; }
-.cardVariant .label { padding: 0 4px 1px; }
+.cardVariant .loopChip { font-size: 11px; padding: 0 8px 1px; white-space: nowrap; }
 .cardVariant .loopButton { flex-wrap: nowrap; gap: 6px 12px; }
 .cardVariant .node { cursor: default; }
 
@@ -332,7 +366,7 @@
     transform-origin: center;
   }
   .node { max-width: 260px; }
-  .art { --art: 92px; }
+  .steps { --art: 92px; }
   .tip { display: none; }
   .loop { height: auto; margin-top: 18px; padding-top: 26px; }
   .loopSvg { display: none; }
@@ -353,7 +387,29 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .art, .loopChip, .tip { transition: none; }
+  .art, .loopChip, .tip, .scrollCue { transition: none; }
   .node:hover .art, .node:focus-visible .art, .node[aria-expanded="true"] .art { transform: none; }
   .loopButton:hover .loopChip, .loopButton:focus-visible .loopChip { transform: none; }
+}
+
+/* Card mode stays in the compact horizontal layout at every width, including phones. */
+@media (max-width: 719px) {
+  .cardVariant .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 0; margin-top: 14px; --art: 54px; }
+  .cardVariant .stepItem { flex-direction: row; justify-content: center; }
+  .cardVariant .arrowRight { display: block; left: -11px; width: 22px; }
+  .cardVariant .arrowDown { display: none; }
+  .cardVariant .node { max-width: 220px; }
+  .cardVariant .loop { height: 70px; margin-top: 4px; padding-top: 0; }
+  .cardVariant .loopSvg { display: block; }
+  .cardVariant .loopMobile { display: none; }
+  .cardVariant .loopButton {
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    transform: translateX(-50%);
+    width: auto;
+  }
+  .cardVariant .loopNote { display: none; }
+  .dialog { width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; }
+  .scrollCue { border-radius: 0; }
 }

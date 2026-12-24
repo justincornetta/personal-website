@@ -13,6 +13,8 @@ export type ResearchStep = {
   step: number;
   /** Short hand-lettered label under the icon. */
   label: string;
+  /** Even shorter label for compact card mode, so it fits on one line. Defaults to the main label. */
+  cardLabel?: string;
   /** Full step name, used as the detail card title. */
   title: string;
   /** One sentence shown in the hover preview and at the top of the detail card. */
@@ -38,6 +40,7 @@ export const steps: ResearchStep[] = [
     id: "thesis",
     step: 1,
     label: "Thesis page",
+    cardLabel: "Thesis",
     title: "1. Building out the thesis points, risks, catalysts, and watch metrics",
     oneLiner: "Before setting up any agents, I wrote a thesis page for each company I hold.",
     details: [
@@ -57,6 +60,7 @@ export const steps: ResearchStep[] = [
     id: "database",
     step: 2,
     label: "Tracking databases",
+    cardLabel: "Databases",
     title: "2. Building the database to track them all",
     oneLiner: "Everything else lives in separate Notion databases linked to each company.",
     details: [

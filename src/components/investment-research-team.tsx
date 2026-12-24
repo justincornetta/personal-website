@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   diagramHint,
   diagramLede,
@@ -109,6 +109,27 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
 
   const close = () => setOpenId(null);
 
+  // Scroll cue: when the detail card has more content below, fade its bottom edge. Hidden once scrolled to the end.
+  const [moreBelow, setMoreBelow] = useState(false);
+  const updateScrollCue = useCallback(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 4);
+  }, []);
+  useEffect(() => {
+    if (!openId) return;
+    const el = cardRef.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    const frame = requestAnimationFrame(updateScrollCue);
+    const observer = new ResizeObserver(updateScrollCue);
+    observer.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [openId, updateScrollCue]);
+
   // Dialog behaviour, same as the agent chart: focus in, Escape, focus trap, scroll lock, restore focus.
   useEffect(() => {
     if (!openId) return;
@@ -167,7 +188,7 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
         </span>
         <span className={styles.label}>
           <span className="sr-only">{"Step " + s.step + ": "}</span>
-          {s.label}
+          {isCard && s.cardLabel ? s.cardLabel : s.label}
         </span>
         {!isCard ? (
           <span className={styles.tip} aria-hidden="true">
@@ -222,8 +243,16 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
             tabIndex={isCard ? -1 : undefined}
             onClick={(event) => openFrom(event, reviewLoop.id)}
           >
-            <span className={styles.loopChip}>Weekday review</span>
-            <span className={styles.loopChip}>Sunday sweep</span>
+            {isCard ? (
+              <span className={styles.loopChip}>Weekday review + Sunday sweep</span>
+            ) : (
+              <>
+                <span className={styles.loopChip}>Weekday review</span>
+                {/* Dashed bridge so the return line reads as one continuous loop between the two pills. */}
+                <span className={styles.loopBridge} aria-hidden="true" />
+                <span className={styles.loopChip}>Sunday sweep</span>
+              </>
+            )}
             <span className={styles.loopNote} aria-hidden="true">Loops back to step 1, the thesis page</span>
             <span className="sr-only">{": " + reviewLoop.label + ". Loops from the Research Log back to the thesis page."}</span>
           </button>
@@ -251,7 +280,8 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
             if (event.target === event.currentTarget) close();
           }}
         >
-          <div ref={cardRef} className={styles.card} role="dialog" aria-modal="true" aria-labelledby={cardTitleId} data-detail={open.id}>
+          <div className={styles.dialog} data-more-below={moreBelow ? "" : undefined}>
+          <div ref={cardRef} className={styles.card} role="dialog" aria-modal="true" aria-labelledby={cardTitleId} data-detail={open.id} onScroll={updateScrollCue}>
             <button ref={closeRef} type="button" className={styles.close} aria-label={"Close " + open.label + " details"} onClick={close}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />
@@ -278,6 +308,8 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
                 </ul>
               </>
             ) : null}
+          </div>
+          <span className={styles.scrollCue} aria-hidden="true" />
           </div>
         </div>
       ) : null}
