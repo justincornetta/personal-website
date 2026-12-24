@@ -565,3 +565,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .research-feature__animate { animation: none; }
 }
+
+/* Compact diagram as a project card cover. The diagram is drawn for a ~365px card, so it is scaled to the cover width. */
+.portfolio-card__cover--chart { background: #f7f4ed; container-type: size; }
+/* Scaled to fit the cover's width and height, and centered, so the bottom loop is never cropped. */
+.portfolio-card__cover--chart > * { position: absolute; top: 50%; left: 50%; width: 365px; transform: translate(-50%, -50%) scale(min(100cqw / 365px, 100cqh / 266px)); pointer-events: none; }

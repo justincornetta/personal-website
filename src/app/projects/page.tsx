@@ -1,3 +1,4 @@
+import { InvestmentResearchTeam } from "@/components/investment-research-team";
 import type { Metadata } from "next";
 import { ClosingContact, RevealMotion } from "@/components/site-redesign-shared";
 import { MultiAgentSetup } from "@/components/multi-agent-setup";
@@ -30,7 +31,7 @@ export default function ProjectsPage() {
             <p>{initiatives.description}</p>
           </header>
           <div className="portfolio-grid">
-            {projects.map((project, index) => <PortfolioCard eager={index < 3} key={project.slug} title={project.title} summary={project.summary} cover={project.cover} href={`/projects/${project.slug}`} className={`reveal reveal-${Math.min(index + 2, 6)}`} />)}
+            {projects.map((project, index) => <PortfolioCard eager={index < 3} key={project.slug} title={project.title} summary={project.summary} cover={project.cover} coverChart={project.coverChart === "ai-investment-research-team" ? <InvestmentResearchTeam variant="card" /> : undefined} href={`/projects/${project.slug}`} className={`reveal reveal-${Math.min(index + 2, 6)}`} />)}
           </div>
         </section>
         {writing.length > 0 && <section className="portfolio-section" id="research" aria-labelledby="research-title">

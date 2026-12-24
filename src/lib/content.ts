@@ -42,7 +42,7 @@ export type ProjectMeta = {
   externalUrl?: string;
   video?: string;
   cover?: string;
-  coverChart?: "multi-ai-agent-setup";
+  coverChart?: "multi-ai-agent-setup" | "ai-investment-research-team";
   gallery: GalleryItem[];
 };
 
@@ -136,7 +136,10 @@ function normalizeProject(data: matter.GrayMatterFile<string>["data"]): ProjectM
     externalUrl: data.externalUrl ? String(data.externalUrl) : undefined,
     video: data.video ? String(data.video) : undefined,
     cover: data.cover ? String(data.cover) : undefined,
-    coverChart: data.coverChart === "multi-ai-agent-setup" ? "multi-ai-agent-setup" : undefined,
+    coverChart:
+      data.coverChart === "multi-ai-agent-setup" || data.coverChart === "ai-investment-research-team"
+        ? data.coverChart
+        : undefined,
     gallery: asGallery(data.gallery),
   };
 }
@@ -175,7 +178,8 @@ export function getPublishedProjects() {
 }
 
 export function getFeaturedProjects() {
-  return getPublishedProjects().filter((project) => project.featured);
+  // Same visibility rule as the project pages: drafts show on Vercel preview deployments only.
+  return getViewableProjects().filter((project) => project.featured);
 }
 
 // Draft projects render on Vercel preview deployments only, so a case study can be

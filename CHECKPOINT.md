@@ -14,7 +14,11 @@
 - Accuracy pass (2026-11-19, brief `claude-code-accuracy-pass-brief.md`): Noah is the default Notion editor and a few bots have narrow, audited write lanes; Cornbot hands work off and the specialist reports back in its own chat; the retired change-request file is gone (local agents message Cornbot over Agent Tincan, Cornbot routes Notion edits to Noah); only Forge runs Claude Code and Codex on Grok Bot's computer, plus Cornbot when asked. Added: two Notion workspaces (sub-lines under the Personal and IPN headings, which now share one style), the Skills registry count on the Notion card (54 skills: 41 personal, 20 IPN, 7 shared), "Bots draft, I send." on the Me card, GitHub's CHECKPOINT file as the source of truth for code status, and a hand-lettered note under the scan bots that the chart shows part of the team.
 - Vercel Analytics renders only when `VERCEL` is set at build, so local and non-Vercel runs no longer 404 on `/_vercel/insights/script.js`.
 
+- AI investment research team case study (`content/projects/ai-investment-research-team.mdx`, last session 2026-12-24): its interactive diagram (`src/components/investment-research-team.tsx`, copy in `src/data/ai-investment-research-team.ts`) is the cover on the page, the homepage and `/projects`. The dashed connectors are measured from `data-*` markers in the diagram (`measureDesktop`), so removing a marked element also removes its line.
+- Homepage features, in order: How My AI Agents Work Together, Building My AI Investment Research Team, IPN Analytics & Data Infrastructure. AI Agent Avengers is on `/projects` only.
+
 ## Git
+- PR #35 (`feat/ai-investment-research-team-diagram`): the investment case study plus Justin's 2026-12-24 live edits (diagram, block quotes, carousel counters, typos, homepage order).
 - PR #24 (`feature/ipn-leadership-agents`, Cornbot's IPN area and accuracy pass plus Justin's 2026-11-19 edits: lede, transparent art, Grok Bot sphere, IPN skills bullet, Tincan link) merged to main at Justin's request, no review.
 - PR #23 (`feature/multi-ai-agent-setup`) merged to main at Justin's request, no review. Earlier commits: first build `7fc7ed0`, approved copy `7f0464d`, layout rebuild `894e7ad`, lockfile `f9abf14`, another session's follow-ups `3a2a9b8` / `1760da0` / `998eb61` (its computer note and tools-column centring were superseded by the live pass; its v3 transparent art is kept). Live design pass: `5a920de` plus the merge commit.
 
@@ -22,3 +26,4 @@
 1. The AI Agent Avengers case study (`content/projects/ai-agent-avengers.mdx`) still describes Noah as the only editor and the Markdown change-request file. It was left as written (a dated case study with screenshots of that flow); update it if Justin wants it current.
 2. Cornbot review of the rewritten card copy is still open (the Tin Can relay was offline during the pass). The Google Drive use cases are a guess.
 3. The Canva copy of the diagram ("My Multi-AI Agent Setup – website diagram" in Justin's Beyond Approval Research folder) predates this pass.
+4. Investment case study: the Dec 16 Research Log screenshot (`examples/ex1-06.webp`) shows only STIM-N1; the Notion row now also has STIM-N4. Swap in a new screenshot when Justin sends one.

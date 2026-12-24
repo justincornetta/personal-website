@@ -1,0 +1,649 @@
+/* "Building My AI Investment Research Team" workflow (Option B). Same sketchbook look as
+   multi-agent-setup.module.css: cream paper, blue ink, ruled lines, masking tape, hand-lettered labels,
+   painted round bot avatars, sans body text on the detail card. */
+
+.section {
+  --ink-blue: #2a3fb5;
+  --ink-blue-soft: #5d70d6;
+  --ink-blue-text: #4659c4;
+  --loop-blue: #1d5fd1;
+  --paper-cream: #fbf5e4;
+  --pen-black: #1c1b1f;
+  --highlight: #cfe3fb;
+  --read: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Marker Felt", "Comic Neue", "Comic Sans MS", cursive;
+}
+
+.sheetWrap { position: relative; margin-top: 8px; }
+
+.tape {
+  position: absolute;
+  z-index: 2;
+  top: -22px;
+  left: 50%;
+  width: clamp(150px, 26vw, 340px);
+  height: 44px;
+  transform: translateX(-50%) rotate(-2.5deg);
+  background:
+    repeating-linear-gradient(91deg, rgba(150, 125, 80, 0.05) 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 30% 35%, rgba(255, 253, 244, 0.5), transparent 60%),
+    radial-gradient(ellipse at 78% 75%, rgba(196, 176, 132, 0.18), transparent 55%),
+    linear-gradient(180deg, #efe6cc 0%, #e8ddbe 55%, #e2d5b3 100%);
+  box-shadow: 0 1px 2px rgba(31, 27, 20, 0.16), 0 3px 8px -4px rgba(31, 27, 20, 0.2);
+  opacity: 0.94;
+  clip-path: polygon(
+    1.5% 0, 98.5% 0, 100% 10%, 98% 22%, 99.5% 35%, 97.5% 49%, 99.5% 63%, 97.5% 77%, 100% 90%, 98.5% 100%,
+    1.5% 100%, 0 90%, 2% 77%, 0.5% 63%, 2.5% 49%, 0.5% 35%, 2% 22%, 0 10%
+  );
+  pointer-events: none;
+}
+
+.sheet {
+  padding: clamp(10px, 2vw, 22px);
+  border-radius: 10px 14px 12px 16px;
+  border: 1px solid #e0d5b8;
+  background-color: var(--paper-cream);
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 31px, rgba(93, 112, 214, 0.12) 31px 32px),
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.7), transparent 60%);
+  box-shadow: 0 1px 0 #fff inset, 0 18px 40px -26px rgba(31, 27, 20, 0.45), 3px 3px 0 -1px #efe6cc;
+  color: var(--ink-blue);
+  font-family: var(--hand);
+  overflow: hidden;
+}
+
+.sheetHeader { max-width: 960px; margin: 18px auto 6px; padding: 0 clamp(6px, 1.6vw, 18px); text-align: center; }
+.sheetTitle {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: clamp(26px, 3.6vw, 40px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: var(--ink-blue);
+}
+.sheetLede {
+  margin: 10px auto 0;
+  max-width: 66ch;
+  font-family: var(--hand);
+  font-size: clamp(14px, 1.5vw, 17px);
+  line-height: 1.55;
+  color: var(--pen-black);
+}
+.hint {
+  margin: 8px 0 0;
+  font-family: var(--hand);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-blue-text);
+}
+
+/* Board: one grid shared by JMJ Capital (above step 3), the four steps, and the review loop. */
+.board {
+  --art: clamp(76px, 8.6vw, 112px);
+  --bot: clamp(58px, 6.6vw, 86px);
+  --lead: clamp(60px, 6.4vw, 80px);
+  --cols: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.5fr) minmax(0, 1fr);
+  --gap: clamp(14px, 3vw, 34px);
+  --arrow: 30px;
+  --box-top: 12.2px; /* step 3 box: top border plus padding, above the bot avatars */
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: var(--gap);
+  margin-top: 8px;
+}
+.lines { position: absolute; inset: 0; z-index: 0; overflow: visible; pointer-events: none; }
+.loopPath { fill: none; stroke: var(--loop-blue); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 10 9; opacity: 0.9; }
+.leadLine { fill: none; stroke: var(--ink-blue); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 7 6; }
+.ink { fill: none; stroke: var(--ink-blue); stroke-linecap: round; }
+
+/* JMJ Capital */
+.leadSlot {
+  position: relative;
+  z-index: 1;
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 50px;
+}
+.lead {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 8px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.lead:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 3px; }
+.leadAvatar { display: block; width: var(--lead); height: var(--lead); transition: transform 0.2s ease; }
+.lead:hover .leadAvatar, .lead:focus-visible .leadAvatar, .lead[aria-expanded="true"] .leadAvatar { transform: rotate(-3deg) scale(1.05); }
+.lead .label { margin-top: 6px; }
+.leadSub {
+  margin-top: 3px;
+  font-family: var(--hand);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-blue-text);
+}
+.leadArrowLabel {
+  position: absolute;
+  left: calc(50% + 12px);
+  bottom: 14px;
+  font-family: var(--hand);
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 700;
+  color: var(--ink-blue);
+  white-space: nowrap;
+}
+.leadMobileArrow { display: none; }
+
+/* Steps: four columns on desktop and tablet, a vertical stack on phones. Step 3 is wider (three bots). */
+.steps {
+  z-index: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: var(--gap);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stepItem {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+/* The icons and bot avatars share one centre line (icon centre = 4px node padding + half the icon), whatever the
+   label length below them. */
+.s3 { margin-top: calc(4px + (var(--art) - var(--bot)) / 2 - var(--box-top)); }
+/* Arrow from the previous step, on that centre line and centred in the visible gap between the two drawings.
+   The art fractions are the blank margins inside each 120-unit icon; 2.5 is step 3's column ratio in --cols. */
+.arrowRight {
+  --shift: 0px;
+  position: absolute;
+  top: calc(4px + var(--art) / 2 - var(--arrow) * 0.2);
+  left: calc((var(--gap) + var(--arrow)) / -2 + var(--shift));
+  width: var(--arrow);
+  height: calc(var(--arrow) * 0.4);
+  color: var(--ink-blue);
+}
+.s2 .arrowRight { --shift: calc(var(--art) * -0.033); }
+.s3 .arrowRight { --shift: calc(var(--art) * 0.204 - 10%); top: calc(var(--box-top) + var(--bot) / 2 - var(--arrow) * 0.2); }
+.s4 .arrowRight { --shift: calc(25% - var(--art) * 0.1625); }
+.arrowDown { display: none; }
+
+.node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 220px;
+  min-height: 44px;
+  padding: 4px 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.node:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 3px; }
+.node[aria-expanded="true"] .art { transform: rotate(-3deg) scale(1.05); }
+
+.art {
+  position: relative;
+  display: block;
+  width: var(--art);
+  height: var(--art);
+  color: var(--ink-blue);
+  transition: transform 0.2s ease;
+}
+.artSvg { display: block; width: 100%; height: 100%; overflow: visible; }
+.node:hover .art, .node:focus-visible .art { transform: rotate(-3deg) scale(1.05); }
+
+.badge {
+  position: absolute;
+  /* All four numbers sit on the line of the step 3 box's top border, each on its drawing's top-left corner. */
+  top: calc((var(--art) - var(--bot)) / 2 - var(--box-top) - 12.9px);
+  left: calc(var(--art) * 0.18 - 14px);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ink-blue);
+  border-radius: 50% 46% 52% 48%;
+  background: var(--highlight);
+  color: var(--ink-blue);
+  font-family: var(--hand);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Highlighter-stroke label, like the labels on Designer's cover draft. */
+.label {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 1px 12px 2px;
+  border-radius: 3px 6px 4px 5px;
+  background: var(--highlight);
+  font-family: var(--hand);
+  font-size: clamp(15px, 1.7vw, 20px);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink-blue);
+  transform: rotate(-0.6deg);
+}
+
+/* Which tool holds a record or runs a bot. */
+.toolNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-family: var(--hand);
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--ink-blue-text);
+  white-space: nowrap;
+}
+.toolNote svg { flex: none; width: 17px; height: 17px; }
+/* Clears the Daily scan pill, which hangs off the bottom of the box. */
+.scanGroup .toolNote { margin-top: 18px; }
+
+/* Step 3: dashed rounded box holding the three scan bots, with the Daily scan pill on its bottom border. */
+.scanGroup { width: 100%; display: flex; flex-direction: column; align-items: center; }
+.scanBox {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  padding: 10px 8px 22px;
+  border: 2.2px dashed var(--ink-blue-soft);
+  border-radius: 22px 26px 20px 24px;
+  background: rgba(255, 253, 244, 0.35);
+}
+.s2 .badge { left: calc(var(--art) * 0.1 - 14px); }
+.badge.boxBadge { top: -15.1px; left: -15.1px; }
+.bots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.bot:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 3px; }
+.botAvatar { display: block; width: var(--bot); height: var(--bot); transition: transform 0.2s ease; }
+.bot:hover .botAvatar, .bot:focus-visible .botAvatar, .bot[aria-expanded="true"] .botAvatar { transform: rotate(-3deg) scale(1.05); }
+.botName {
+  margin-top: 6px;
+  font-family: var(--hand);
+  font-size: clamp(13px, 1.4vw, 17px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-blue);
+  white-space: nowrap;
+}
+.botTickers {
+  font-family: var(--hand);
+  font-size: clamp(11px, 1.2vw, 14px);
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ink-blue-text);
+  white-space: nowrap;
+}
+.scanLabel {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* The pill itself; the button around it keeps a 44px touch target. */
+.scanLabel::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  z-index: -1;
+  border-radius: 3px 6px 4px 5px;
+  background: var(--paper-cream);
+}
+.scanLabel > :not(.tip):not(:global(.sr-only)) { position: relative; }
+.scanLabel {
+  display: inline-flex;
+  align-items: center;
+  isolation: isolate;
+}
+.scanLabel {
+  font-family: var(--hand);
+  font-size: clamp(15px, 1.7vw, 20px);
+  font-weight: 700;
+}
+.scanLabel:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 2px; }
+/* Highlighter behind the words only. */
+.scanLabel { color: var(--ink-blue); }
+.scanLabel > span:not(:global(.sr-only)):not(.tip) {
+  padding: 1px 12px 2px;
+  border-radius: 3px 6px 4px 5px;
+  background: var(--highlight);
+}
+
+/* Hover/focus preview bubble under a bot or step. */
+.tip {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: 50%;
+  width: max-content;
+  max-width: min(230px, 80vw);
+  padding: 8px 10px;
+  border: 1.5px solid var(--ink-blue-soft);
+  border-radius: 10px 12px 10px 12px;
+  background: var(--paper-cream);
+  box-shadow: 0 10px 24px -14px rgba(31, 27, 20, 0.5);
+  color: var(--ink-blue);
+  font-family: var(--read);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(var(--tip-x, -50%), -4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+  pointer-events: none;
+}
+.tipMore { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--ink-blue-text); }
+@media (hover: hover) {
+  .node:hover .tip, .bot:hover .tip, .lead:hover .tip, .scanLabel:hover .tip { opacity: 1; visibility: visible; transform: translate(var(--tip-x, -50%), 0); }
+}
+.node:focus-visible .tip, .bot:focus-visible .tip, .lead:focus-visible .tip, .scanLabel:focus-visible .tip { opacity: 1; visibility: visible; transform: translate(var(--tip-x, -50%), 0); }
+/* The outer steps sit near the paper's edges, which clip, so their previews open inward. */
+.s1 .tip { left: 0; --tip-x: 0%; }
+.s4 .tip { left: auto; right: 0; --tip-x: 0%; }
+/* The Daily scan button is taller than its pill, so pull its preview up to clear the paper's bottom edge. */
+.scanLabel .tip { top: calc(100% - 4px); }
+
+/* Lift the row being pointed at above its neighbours, so its preview covers the bots and pills below it. */
+.leadSlot:focus-within, .steps:focus-within { z-index: 2; }
+.leadSlot:hover, .steps:hover { z-index: 3; }
+
+/* Review loop under the steps. */
+.loop {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: var(--gap);
+  align-items: end;
+  height: 112px;
+  padding-top: 34px;
+}
+.loopMobile { display: none; }
+.loopNote { display: none; }
+.loopButton {
+  grid-column: 1 / -1;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-blue);
+  font: inherit;
+  cursor: pointer;
+}
+.loopButton:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 3px; }
+.loopChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 12px 2px;
+  border-radius: 3px 6px 4px 5px;
+  background: var(--highlight);
+  font-family: var(--hand);
+  font-size: clamp(13px, 1.5vw, 17px);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: transform 0.2s ease;
+}
+.loopButton:hover .loopChip, .loopButton:focus-visible .loopChip { transform: rotate(-1.5deg); }
+/* JMJ Capital's picture sits in the label and overhangs it slightly. */
+.loopAvatar { flex: none; width: 40px; height: 40px; margin: -8px 0 -8px -6px; }
+.loopBy { margin-top: 8px; font-family: var(--hand); font-size: 13px; font-style: italic; line-height: 1.2; color: var(--ink-blue-text); }
+
+/* Detail card: a sheet over the diagram, same as the agent chart's card. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(23, 23, 22, 0.5);
+}
+.dialog {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  border-radius: 14px 18px 14px 20px;
+}
+.card {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 26px 24px 44px;
+  border-radius: 14px 18px 14px 20px;
+  border: 1px solid #e0d5b8;
+  background: var(--paper-cream);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.5);
+  color: var(--ink-blue);
+  font-family: var(--read);
+}
+.card h3 { margin: 0; padding-right: 48px; font-family: var(--hand); font-size: 24px; line-height: 1.2; }
+.oneLiner { margin: 14px 0 6px; font-size: 16px; font-weight: 500; line-height: 1.5; color: #1f2a6b; }
+.cardHeading {
+  margin: 16px 0 6px;
+  font-family: var(--read);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-blue-text);
+}
+.card ul { margin: 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.55; color: #33407f; }
+.card li { margin: 0 0 8px; padding-left: 2px; }
+.card li::marker { color: var(--ink-blue); }
+.scrollCue {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 56px;
+  border-radius: 0 0 14px 20px;
+  background: linear-gradient(to bottom, rgba(251, 245, 228, 0), var(--paper-cream) 85%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.dialog[data-more-below] .scrollCue { opacity: 1; }
+.close {
+  position: absolute;
+  z-index: 2;
+  top: 10px; right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px; height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-blue);
+  cursor: pointer;
+}
+.close:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 2px; }
+.close svg { width: 22px; height: 22px; }
+.close:hover { background: rgba(93, 112, 214, 0.14); }
+
+/* Compact card mode: smaller, not interactive. */
+.cardVariant { pointer-events: none; }
+.cardVariant .sheetWrap { margin-top: 14px; }
+.cardVariant .tape { height: 30px; top: -15px; width: 34%; }
+.cardVariant .sheet { padding: 8px 10px 8px; }
+.cardVariant .sheetHeader { margin: 10px 0 0; }
+.cardVariant .sheetTitle { font-size: clamp(14px, 2.3vw, 21px); white-space: nowrap; }
+.cardVariant .board { --art: clamp(34px, 5.6vw, 54px); --bot: clamp(26px, 4.4vw, 42px); --lead: clamp(26px, 4.2vw, 40px); --gap: 16px; --arrow: 16px; --box-top: 9.6px; margin-top: 2px; }
+.cardVariant .leadSlot { padding-bottom: 18px; }
+.cardVariant .lead { padding: 2px 4px 0; }
+.cardVariant .lead .label { margin-top: 3px; }
+.cardVariant .node { padding: 4px 2px 6px; cursor: default; }
+.cardVariant .badge { display: none; }
+.cardVariant .label { margin-top: 6px; padding: 0 6px 1px; font-size: 11px; white-space: nowrap; }
+.cardVariant .scanBox { padding: 8px 4px 12px; border-width: 1.6px; border-radius: 14px; }
+.cardVariant .bots { gap: 2px; }
+.cardVariant .botName { margin-top: 3px; font-size: 8px; letter-spacing: -0.2px; }
+.cardVariant .scanLabel { white-space: nowrap; }
+.cardVariant .botTickers { font-size: 8px; }
+.cardVariant .scanLabel { min-height: 0; padding: 3px 6px; font-size: 10px; }
+.cardVariant .scanLabel::before { inset: 2px 0; }
+.cardVariant .scanLabel > span:not(:global(.sr-only)):not(.tip) { padding: 0 6px 1px; }
+.cardVariant .loop { height: 52px; padding-top: 16px; }
+.cardVariant .loopButton { cursor: default; }
+.cardVariant .loopChip { font-size: 11px; padding: 0 8px 1px; }
+
+/* Phones: stack the steps top to bottom, with JMJ Capital just above the daily scan box. */
+@media (max-width: 719px) {
+  .board { display: flex; flex-direction: column; align-items: stretch; --art: 92px; --bot: 64px; --lead: 64px; margin-top: 14px; }
+  .lines { display: none; }
+  .steps { display: contents; }
+  .stepItem { flex-direction: column; align-items: center; margin-top: 34px; }
+  .s1 { margin-top: 0; }
+  .arrowRight { display: none; }
+  .arrowDown {
+    display: block;
+    position: absolute;
+    top: -28px;
+    left: 50%;
+    width: 16px;
+    height: 24px;
+    color: var(--ink-blue);
+    transform: translateX(-50%) rotate(90deg);
+    transform-origin: center;
+  }
+  .node { max-width: 260px; }
+  .tip { display: none; }
+  .s1 { order: 1; }
+  .s2 { order: 2; }
+  .leadSlot { order: 3; padding-bottom: 0; margin-top: 30px; }
+  .s3 { order: 4; margin-top: 40px; }
+  .leadMobileArrow {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: -34px;
+    height: 26px;
+    border-left: 2.4px dashed var(--ink-blue);
+  }
+  .s3 .arrowDown { display: none; }
+  .leadArrowLabel { position: static; margin-top: 6px; }
+  .s4 { order: 5; }
+  .loop { order: 6; display: block; height: auto; margin-top: 18px; padding-top: 22px; }
+  .loopMobile {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 22px;
+    border-left: 2.6px dashed var(--loop-blue);
+    opacity: 0.9;
+  }
+  .loopButton { margin: 0 auto; }
+  .loopNote { display: block; margin-top: 8px; text-align: center; font-family: var(--hand); font-size: 12px; color: var(--loop-blue); }
+  .scanBox { max-width: 340px; }
+  .badge.boxBadge { left: -8px; } /* keeps the number inside the paper */
+  .overlay { align-items: end; padding: 0; }
+  .card { width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; }
+  .dialog { width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; }
+  .scrollCue { border-radius: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art, .botAvatar, .leadAvatar, .loopChip, .tip, .scrollCue { transition: none; }
+  .node:hover .art, .node:focus-visible .art, .node[aria-expanded="true"] .art,
+  .bot:hover .botAvatar, .bot:focus-visible .botAvatar, .bot[aria-expanded="true"] .botAvatar,
+  .lead:hover .leadAvatar, .lead:focus-visible .leadAvatar, .lead[aria-expanded="true"] .leadAvatar { transform: none; }
+  .loopButton:hover .loopChip, .loopButton:focus-visible .loopChip { transform: none; }
+}
+
+/* Card mode stays horizontal at every width, including phones. */
+@media (max-width: 719px) {
+  .cardVariant .board { display: grid; grid-template-columns: var(--cols); margin-top: 2px; }
+  .cardVariant .lines { display: block; }
+  .cardVariant .steps { display: grid; }
+  .cardVariant .stepItem { flex-direction: row; justify-content: center; margin-top: 0; }
+  .cardVariant .arrowRight { display: block; }
+  .cardVariant .arrowDown { display: none; }
+  .cardVariant .leadSlot { order: 0; margin-top: 0; padding-bottom: 18px; }
+  .cardVariant .leadMobileArrow { display: none; }
+  .cardVariant .s3 .arrowDown { display: none; }
+  .cardVariant .loop { order: 0; display: grid; height: 52px; margin-top: 0; padding-top: 16px; }
+  .cardVariant .loopMobile { display: none; }
+  .cardVariant .loopNote { display: none; }
+}
+.cardVariant .sheetTitle { font-size: clamp(12px, 4.2vw, 16px); }
+.cardVariant .botTickers { display: none; }
+
+/* Card mode: slim the step 3 box and the Research Log pill, so the arrows and pills beside them keep clear whitespace. */
+.cardVariant .scanBox { padding-left: 1px; padding-right: 1px; }
+.cardVariant [data-step="research-log"] .label { padding: 0 3px 1px; font-size: 10px; }
+.cardVariant .s3 { margin-top: calc(4px + (var(--art) - var(--bot)) / 2 - var(--box-top)); }
