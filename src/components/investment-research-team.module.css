@@ -315,7 +315,7 @@
   border-radius: 3px 6px 4px 5px;
   background: var(--paper-cream);
 }
-.scanLabel > :not(.tip) { position: relative; }
+.scanLabel > :not(.tip):not(:global(.sr-only)) { position: relative; }
 .scanLabel {
   display: inline-flex;
   align-items: center;
@@ -329,7 +329,7 @@
 .scanLabel:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 2px; }
 /* Highlighter behind the words only. */
 .scanLabel { color: var(--ink-blue); }
-.scanLabel > span:not(.sr-only):not(.tip) {
+.scanLabel > span:not(:global(.sr-only)):not(.tip) {
   padding: 1px 12px 2px;
   border-radius: 3px 6px 4px 5px;
   background: var(--highlight);
@@ -516,11 +516,12 @@
 .cardVariant .label { margin-top: 6px; padding: 0 6px 1px; font-size: 11px; white-space: nowrap; }
 .cardVariant .scanBox { padding: 8px 4px 12px; border-width: 1.6px; border-radius: 14px; }
 .cardVariant .bots { gap: 2px; }
-.cardVariant .botName { margin-top: 3px; font-size: 9px; }
+.cardVariant .botName { margin-top: 3px; font-size: 8px; letter-spacing: -0.2px; }
+.cardVariant .scanLabel { white-space: nowrap; }
 .cardVariant .botTickers { font-size: 8px; }
 .cardVariant .scanLabel { min-height: 0; padding: 3px 6px; font-size: 10px; }
 .cardVariant .scanLabel::before { inset: 2px 0; }
-.cardVariant .scanLabel > span:not(.sr-only):not(.tip) { padding: 0 6px 1px; }
+.cardVariant .scanLabel > span:not(:global(.sr-only)):not(.tip) { padding: 0 6px 1px; }
 .cardVariant .arrowRight { left: -11px; width: 22px; }
 .cardVariant .loop { height: 52px; padding-top: 16px; }
 .cardVariant .loopButton { cursor: default; }
@@ -550,14 +551,6 @@
   .s1 { order: 1; }
   .s2 { order: 2; }
   .leadSlot { order: 3; padding-bottom: 0; margin-top: 30px; }
-  .leadSlot::before {
-    content: "";
-    position: absolute;
-    top: -26px;
-    left: 50%;
-    height: 18px;
-    border-left: 2.4px solid var(--ink-blue);
-  }
   .s3 { order: 4; margin-top: 40px; }
   .leadMobileArrow {
     display: block;
@@ -611,7 +604,6 @@
   .cardVariant .arrowRight { display: block; }
   .cardVariant .arrowDown { display: none; }
   .cardVariant .leadSlot { order: 0; margin-top: 0; padding-bottom: 18px; }
-  .cardVariant .leadSlot::before { display: none; }
   .cardVariant .leadMobileArrow { display: none; }
   .cardVariant .s3 .arrowDown { display: none; }
   .cardVariant .loop { order: 0; display: grid; height: 52px; margin-top: 0; padding-top: 16px; }
@@ -622,3 +614,12 @@
 .cardVariant .sheetTitle { font-size: clamp(12px, 4.2vw, 16px); }
 .cardVariant .botTickers { display: none; }
 .cardVariant .loopButton > .loopChip { grid-column: 1 / -1; }
+
+/* Card mode: pull the Step 3 dashed box in from its column edges, and slim the Research Log pill,
+   so the arrows and pills beside it keep clear whitespace. */
+.cardVariant .scanGroup { padding: 0; }
+.cardVariant .scanBox { width: calc(100% - 18px); padding-left: 1px; padding-right: 1px; }
+.cardVariant [data-step="research-log"] .label { padding: 0 3px 1px; font-size: 10px; }
+.cardVariant .arrowRight { left: -12px; }
+/* The arrow into Step 3 sits further left so its tip clears the dashed box. */
+.cardVariant .s3 .arrowRight { left: -16px; }

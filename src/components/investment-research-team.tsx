@@ -175,7 +175,7 @@ function measureDesktop(board: HTMLElement): Lines {
     const radius = 14;
     // Step 4 label down, round the corner, along the bottom to the Sunday sweep pill.
     if (step4Label && sunday) {
-      paths.push({ d: "M" + f(step4Label.cx) + " " + f(step4Label.b + 6) + " L" + f(step4Label.cx) + " " + f(y - radius) + " Q" + f(step4Label.cx) + " " + f(y) + " " + f(step4Label.cx - radius) + " " + f(y) + " L" + f(sunday.r + 12) + " " + f(y) });
+      paths.push({ d: "M" + f(step4Label.cx) + " " + f(step4Label.b + 6) + " L" + f(step4Label.cx) + " " + f(y - radius) + " Q" + f(step4Label.cx) + " " + f(y) + " " + f(step4Label.cx - radius) + " " + f(y) + " L" + f(sunday.cx) + " " + f(y) });
     }
     // Bridges between the pills, with a gap on each side, so the bottom line reads as one loop.
     if (weekday && center) paths.push({ d: "M" + f(weekday.r + 12) + " " + f(y) + " L" + f(center.l - 12) + " " + f(y) });
@@ -186,7 +186,7 @@ function measureDesktop(board: HTMLElement): Lines {
     }
     // Bottom line up into the step 1 label.
     if (step1Label && weekday) {
-      paths.push({ d: "M" + f(weekday.l - 12) + " " + f(y) + " L" + f(step1Label.cx + radius) + " " + f(y) + " Q" + f(step1Label.cx) + " " + f(y) + " " + f(step1Label.cx) + " " + f(y - radius) + " L" + f(step1Label.cx) + " " + f(step1Label.b + 9), arrow: true });
+      paths.push({ d: "M" + f(weekday.cx) + " " + f(y) + " L" + f(step1Label.cx + radius) + " " + f(y) + " Q" + f(step1Label.cx) + " " + f(y) + " " + f(step1Label.cx) + " " + f(y - radius) + " L" + f(step1Label.cx) + " " + f(step1Label.b + 9), arrow: true });
     }
   }
   return { w: o.width, h: o.height, paths };
