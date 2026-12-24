@@ -21,10 +21,6 @@ export type DetailCopy = {
   oneLiner: string;
   /** What happens. */
   details: string[];
-  /** Tools, bots, and databases involved. */
-  involves: string[];
-  /** Concrete examples from the case study. */
-  examples: string[];
 };
 
 export type ResearchStep = DetailCopy & {
@@ -55,11 +51,17 @@ export const diagramHint = "Click a bot or step to see how it works";
 
 export const leadArrowLabel = "routes IR alerts";
 
+/** Small notes saying which tool holds the records and which one runs the bots. */
+export const toolNotes = {
+  notion: "in Notion",
+  grok: "run by Grok Bot",
+};
+/** Same painted Grok Bot as "My Multi-AI Agent Setup". */
+export const grokBotArt = "/images/multi-ai-agent-setup/v3/raster/grok-bot.webp";
+
 export const loopLabels = {
-  weekday: "Weekday review",
-  center: "run by JMJ Capital",
-  sunday: "Sunday sweep",
-  card: "Weekday review + Sunday sweep",
+  reviews: "Weekday review + Sunday sweep",
+  by: "by JMJ Capital",
 };
 
 export const steps: ResearchStep[] = [
@@ -74,12 +76,6 @@ export const steps: ResearchStep[] = [
       "Each company has a central thesis page covering its overview, history, market landscape, thesis points, risks, and financial model.",
       "I organized each thesis around four questions: the thesis points (why I believe the company is undervalued), the metrics that would validate or challenge those points, the risks that could weaken or break them, and the dated catalysts that could shift the story.",
       "Writing down points that can be proven or disproven gives both me and my agents a concrete filter for what matters.",
-    ],
-    involves: ["Me (Justin)", "Notion thesis page for each company"],
-    examples: [
-      "Eos thesis point EOSE-T2: Eos's zinc-based Z3 battery offers meaningful differentiation on safety, duration, and domestic supply.",
-      "Neuronetics thesis point STIM-N4: Accelerated TMS widens demand and chair use.",
-      "Neoclouds thesis points IREN-H5 (pricing power) and IREN-I2 (GPU useful life).",
     ],
     icon: "thesis",
   },
@@ -97,14 +93,6 @@ export const steps: ResearchStep[] = [
       "Daily Scans: one row per bot per scan.",
       "Some investment bots also track other parts of the thesis, such as the customer pipeline, supply chain, and recent market deals.",
     ],
-    involves: [
-      "Notion databases: Research Log, Catalysts, Watch List, Watch Log, Daily Scans",
-      "Noah, Notion Organizer: manages database schemas, views, and templates, and audits the investment databases each weekday",
-    ],
-    examples: [
-      "For Neuronetics, the Supply Chain database tracks AdvancedMD, which Greenbrook clinics use for electronic health records and billing.",
-      "After Neuronetics said on its Q3 2026 call that it had submitted an FDA 510(k) for an accelerated TMS protocol, I added it to the Watch List.",
-    ],
     icon: "database",
   },
   {
@@ -119,18 +107,6 @@ export const steps: ResearchStep[] = [
       "Each item is tested against my materiality rule and tagged to the thesis points it touches. Every item is labeled by source type (established fact, company claim, third-party view, or inference), and items that cut against the thesis go through a thesis-challenger skill.",
       "I get the top 3 to 5 material items as Include/Dismiss decision cards with a suggested pick, reason, thesis tags, and primary link. New Catalysts, Watch List items, or peer deals come on separate Add/Skip cards. On quiet days, the bot sends a short note instead of padding with weak items.",
     ],
-    involves: [
-      "Grok Bot",
-      "Eos Mafia (Eos Energy, EOSE)",
-      "Neoclouds (IREN, TeraWulf, Cipher Digital)",
-      "STIM (Neuronetics)",
-      "JMJ Capital, the lead investment bot",
-    ],
-    examples: [
-      "On December 15, the STIM bot spotted FDA 510(k) K262796, cleared two days earlier, before Neuronetics announced it.",
-      "The Monday, December 21 STIM scan caught the December 17 AdvancedMD outage, a supplier tracked in the Supply Chain database.",
-      "On December 4, Eos Mafia found that neither Ayr nor Busby, two UK projects expected to use Eos Z3 batteries, was selected in Ofgem's Window 1 decision.",
-    ],
   },
   {
     id: "research-log",
@@ -143,10 +119,6 @@ export const steps: ResearchStep[] = [
       "Each scan also logs a row in Daily Scans and updates existing Catalysts, Watch Log readings, and tracked suppliers or customers.",
       "New tracking rows are added only after I approve them on an Add/Skip card.",
       "Around earnings, the ticker bot writes a Research Log preview seven days before each call, with a test plan for each thesis point, then logs a post-call review within 24 hours.",
-    ],
-    involves: ["Notion: Research Log, Daily Scans, Catalysts, Watch Log", "My Include/Dismiss and Add/Skip decisions"],
-    examples: [
-      "Weekly GPU spot pricing readings from the Neoclouds bot are logged over time, so a noisy market can turn into a directional signal.",
     ],
     icon: "log",
   },
@@ -164,10 +136,6 @@ export const leadBot: ResearchBot = {
     "Each weekday at 10 AM ET, it reviews every ticker bot's scan.",
     "On Sunday, it runs a sweep to suggest process improvements that can be shared across the investment team.",
   ],
-  involves: ["Grok Bot", "Eos Mafia, Neoclouds, and STIM", "Company Investor Relations alerts"],
-  examples: [
-    "A real-time IR alert from Eos Mafia on December 22 reported that a buyer committed to purchase $150 million to $165 million of Eos's Section 45X production tax credits, marked Supports with caveats.",
-  ],
   avatar: AVATARS + "/jmj-capital.webp",
 };
 
@@ -183,11 +151,6 @@ export const scanBots: ResearchBot[] = [
       "It tracks Eos's customer pipeline and supply chain.",
       "It logs catalysts and watch metrics against the EOSE thesis.",
     ],
-    involves: ["Grok Bot", "Notion: Research Log, Catalysts, Watch List, Watch Log"],
-    examples: [
-      "On December 4, it found that neither Ayr nor Busby, two UK projects expected to use Eos Z3 batteries, was selected in Ofgem's Window 1 decision, which challenged EOSE-T2 (product differentiation).",
-      "Its December 10 decision card flagged 12.3 GWh of long-duration storage awarded in Australia, with every battery winner lithium-ion at about 10 hours.",
-    ],
     avatar: AVATARS + "/eos-mafia.webp",
   },
   {
@@ -200,11 +163,6 @@ export const scanBots: ResearchBot[] = [
       "It runs the weekday scan across filings, power and permitting news, and industry deals.",
       "It tracks peer sites, financings, and GPU pricing.",
     ],
-    involves: ["Grok Bot", "Notion: Research Log, Watch List, Watch Log"],
-    examples: [
-      "Every week, it tracks rental pricing across NVIDIA's B300, B200, H200, and H100 GPUs using the Ornn Compute Price Index, GetDeploying, and Polymarket compute forwards.",
-      "A December 23 decision card asked whether to include NUAI's 180 MW powered land lease ($5.20B, 15 years) in the Research Log.",
-    ],
     avatar: AVATARS + "/neoclouds.webp",
   },
   {
@@ -215,11 +173,6 @@ export const scanBots: ResearchBot[] = [
     oneLiner: "Covers Neuronetics (STIM), a medical device and behavioral health company that owns Greenbrook TMS.",
     details: [
       "It runs the weekday scan on filings, reimbursement policy, clinical competitors, and clinic operations against the STIM thesis.",
-    ],
-    involves: ["Grok Bot", "Notion: Research Log, Catalysts, Watch List, Supply Chain"],
-    examples: [
-      "On December 15, it spotted FDA 510(k) K262796, cleared two days earlier, before Neuronetics announced the accelerated TMS clearance.",
-      "The Monday, December 21 scan caught the December 17 AdvancedMD outage. AdvancedMD is tracked in the Supply Chain database as the provider Greenbrook clinics use for electronic health records and billing.",
     ],
     avatar: AVATARS + "/neuronetics.webp",
   },
@@ -235,6 +188,4 @@ export const reviewLoop: ResearchLoop = {
     "Each weekday at 10 AM ET, it reviews every ticker bot's scan.",
     "On Sunday, it runs a sweep to suggest process improvements that can be shared across the investment team.",
   ],
-  involves: ["JMJ Capital, the lead investment bot", "Eos Mafia, Neoclouds, and STIM"],
-  examples: [],
 };

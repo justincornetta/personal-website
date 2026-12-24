@@ -5,12 +5,14 @@ import {
   diagramHint,
   diagramLede,
   diagramTitle,
+  grokBotArt,
   leadArrowLabel,
   leadBot,
   loopLabels,
   reviewLoop,
   scanBots,
   steps,
+  toolNotes,
 } from "@/data/ai-investment-research-team";
 import type { DetailCopy, ResearchBot, ResearchStep, StepIcon } from "@/data/ai-investment-research-team";
 import styles from "./investment-research-team.module.css";
@@ -96,6 +98,25 @@ function BotAvatar({ bot, uid }: { bot: ResearchBot; uid: string }) {
   );
 }
 
+// "in Notion" / "run by Grok Bot" note under a step or bot, with a small sketched icon.
+function ToolNote({ tool }: { tool: keyof typeof toolNotes }) {
+  return (
+    <span className={styles.toolNote} data-note="">
+      {tool === "notion" ? (
+        <svg viewBox="0 0 32 32" fill="none" stroke="#1c1b1f" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M4 5 C12 3.6 21 3.4 27.5 4.2 C28.4 12 28.4 20 27.8 27.6 C20 28.6 11 28.6 4.6 27.8 C3.8 20 3.7 12 4 5 Z" fill="#fffdf8" strokeWidth="2.4" />
+          <path d="M10.6 22.6 L10.8 9.8 L21.2 22.4 L21.4 9.6" strokeWidth="3.2" />
+        </svg>
+      ) : (
+        <svg viewBox="58 63 387 387" aria-hidden="true" focusable="false">
+          <image href={grokBotArt} width="512" height="512" />
+        </svg>
+      )}
+      {toolNotes[tool]}
+    </span>
+  );
+}
+
 function Arrow({ vertical = false }: { vertical?: boolean }) {
   return (
     <svg className={vertical ? styles.arrowDown : styles.arrowRight} viewBox="0 0 40 16" aria-hidden="true" focusable="false">
@@ -138,25 +159,27 @@ const f = (n: number) => n.toFixed(1);
 function measureDesktop(board: HTMLElement): Lines {
   if (window.matchMedia("(max-width: 719px)").matches && !board.closest("[data-card-mode]")) return { w: 0, h: 0, paths: [] };
   const o = board.getBoundingClientRect();
+  // Project cards shrink the diagram with a CSS transform. Measured boxes include that scale but the SVG is drawn
+  // inside it, so divide it back out or the lines get scaled twice.
+  const k = o.width / board.offsetWidth || 1;
   const box = (sel: string) => {
     const el = board.querySelector<HTMLElement>(sel);
     if (!el) return null;
     const r = el.getBoundingClientRect();
     if (!r.width) return null;
-    return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top, cx: r.left - o.left + r.width / 2, cy: r.top - o.top + r.height / 2 };
+    const l = (r.left - o.left) / k, t = (r.top - o.top) / k, w = r.width / k, h = r.height / k;
+    return { l, r: l + w, t, b: t + h, cx: l + w / 2, cy: t + h / 2 };
   };
   const paths: Lines["paths"] = [];
   const card = Boolean(board.closest("[data-card-mode]"));
   const scanBox = box("[data-scan-box]");
   const lead = box("[data-lead-avatar]");
   const step1Label = box('[data-step="thesis"] [data-label]');
-  const step3Label = box('[data-step="daily-scan"]');
   const step4Label = box('[data-step="research-log"] [data-label]');
-  const loopBtn = box("[data-loop-button]");
-  const loop = box("[data-loop]");
-  const weekday = box("[data-loop-chip='weekday']");
-  const center = box("[data-loop-chip='center']");
-  const sunday = box("[data-loop-chip='sunday']");
+  const chip = box("[data-loop-chip]");
+  // The loop starts and ends under the "in Notion" notes (cards have no notes, so under the labels).
+  const step1End = box('[data-step="thesis"] [data-note]') ?? step1Label;
+  const step4End = box('[data-step="research-log"] [data-note]') ?? step4Label;
 
   // JMJ Capital down into the top of the step 3 box.
   const leadEnd = lead && (card ? lead : box("[data-lead-sub]"));
@@ -164,32 +187,15 @@ function measureDesktop(board: HTMLElement): Lines {
     paths.push({ d: "M" + f(scanBox.cx) + " " + f(leadEnd.b + 4) + " L" + f(scanBox.cx) + " " + f(scanBox.t - 7), arrow: true });
   }
 
-  const cardChip = card ? box("[data-loop-button] > span") : null;
-  if (loop && loopBtn && cardChip && step4Label && step1Label) {
-    const y = cardChip.cy;
-    const radius = 8;
-    paths.push({ d: "M" + f(step4Label.cx) + " " + f(step4Label.b + 4) + " L" + f(step4Label.cx) + " " + f(y - radius) + " Q" + f(step4Label.cx) + " " + f(y) + " " + f(step4Label.cx - radius) + " " + f(y) + " L" + f(cardChip.r + 6) + " " + f(y) });
-    paths.push({ d: "M" + f(cardChip.l - 6) + " " + f(y) + " L" + f(step1Label.cx + radius) + " " + f(y) + " Q" + f(step1Label.cx) + " " + f(y) + " " + f(step1Label.cx) + " " + f(y - radius) + " L" + f(step1Label.cx) + " " + f(step1Label.b + 6), arrow: true });
-  } else if (loop && loopBtn) {
-    const y = loopBtn.cy;
-    const radius = 14;
-    // Step 4 label down, round the corner, along the bottom to the Sunday sweep pill.
-    if (step4Label && sunday) {
-      paths.push({ d: "M" + f(step4Label.cx) + " " + f(step4Label.b + 6) + " L" + f(step4Label.cx) + " " + f(y - radius) + " Q" + f(step4Label.cx) + " " + f(y) + " " + f(step4Label.cx - radius) + " " + f(y) + " L" + f(sunday.cx) + " " + f(y) });
-    }
-    // Bridges between the pills, with a gap on each side, so the bottom line reads as one loop.
-    if (weekday && center) paths.push({ d: "M" + f(weekday.r + 12) + " " + f(y) + " L" + f(center.l - 12) + " " + f(y) });
-    if (center && sunday) paths.push({ d: "M" + f(center.r + 12) + " " + f(y) + " L" + f(sunday.l - 12) + " " + f(y) });
-    // Daily scan pill down into the centre pill.
-    if (step3Label && center && !card) {
-      paths.push({ d: "M" + f(step3Label.cx) + " " + f(step3Label.b + 4) + " L" + f(step3Label.cx) + " " + f(center.t - 3) });
-    }
-    // Bottom line up into the step 1 label.
-    if (step1Label && weekday) {
-      paths.push({ d: "M" + f(weekday.cx) + " " + f(y) + " L" + f(step1Label.cx + radius) + " " + f(y) + " Q" + f(step1Label.cx) + " " + f(y) + " " + f(step1Label.cx) + " " + f(y - radius) + " L" + f(step1Label.cx) + " " + f(step1Label.b + 9), arrow: true });
-    }
+  // Research Log down and along the bottom to the review label, then on and up into the thesis page.
+  if (chip && step4Label && step1Label && step1End && step4End) {
+    const y = chip.cy;
+    const radius = card ? 8 : 14;
+    const gap = card ? 6 : 12;
+    paths.push({ d: "M" + f(step4Label.cx) + " " + f(step4End.b + (card ? 4 : 6)) + " L" + f(step4Label.cx) + " " + f(y - radius) + " Q" + f(step4Label.cx) + " " + f(y) + " " + f(step4Label.cx - radius) + " " + f(y) + " L" + f(chip.r + gap) + " " + f(y) });
+    paths.push({ d: "M" + f(chip.l - gap) + " " + f(y) + " L" + f(step1Label.cx + radius) + " " + f(y) + " Q" + f(step1Label.cx) + " " + f(y) + " " + f(step1Label.cx) + " " + f(y - radius) + " L" + f(step1Label.cx) + " " + f(step1End.b + (card ? 6 : 9)), arrow: true });
   }
-  return { w: o.width, h: o.height, paths };
+  return { w: o.width / k, h: o.height / k, paths };
 }
 
 export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" | "card" }) {
@@ -311,6 +317,7 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
               {tip(s.oneLiner)}
             </button>
           </div>
+          {!isCard ? <ToolNote tool="grok" /> : null}
         </div>
       ) : (
         <button type="button" className={styles.node} onClick={(event) => openFrom(event, s.id)} {...buttonProps(s.id)}>
@@ -322,6 +329,8 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
             <span className="sr-only">{"Step " + s.step + ": "}</span>
             {isCard && s.cardLabel ? s.cardLabel : s.label}
           </span>
+          {" "}
+          {!isCard ? <ToolNote tool="notion" /> : null}
           {tip(s.oneLiner)}
         </button>
       )}
@@ -363,13 +372,14 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
           </svg>
 
           {/* JMJ Capital, centred above step 3. */}
-          <div className={styles.leadSlot}>
+          <div className={styles.leadSlot} data-lead="">
             <button type="button" className={styles.lead} onClick={(event) => openFrom(event, leadBot.id)} {...buttonProps(leadBot.id)}>
               <span className={styles.leadAvatar} data-lead-avatar="">
                 <BotAvatar bot={leadBot} uid={uid + "-lead" + (isCard ? "-c" : "")} />
               </span>
               <span className={styles.label}>{leadBot.label}</span>
               {!isCard ? <span className={styles.leadSub} data-lead-sub="">{leadBot.subLabel}</span> : null}
+              {" "}
               {tip(leadBot.oneLiner)}
             </button>
             {!isCard ? <span className={styles.leadArrowLabel}>{leadArrowLabel}</span> : null}
@@ -380,23 +390,22 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
             {steps.map(renderStep)}
           </ol>
 
-          {/* Feedback loop: Research Log and Daily scan down to the review pills, then back to the thesis page. */}
-          <div className={styles.loop} data-loop="">
+          {/* Feedback loop: Research Log down to the review label, then back to the thesis page. */}
+          <div className={styles.loop}>
             <span className={styles.loopMobile} aria-hidden="true" />
-            <button type="button" className={styles.loopButton} data-loop-button="" onClick={(event) => openFrom(event, reviewLoop.id)} {...buttonProps(reviewLoop.id)}>
-              {isCard ? (
-                <span className={styles.loopChip}>{loopLabels.card}</span>
-              ) : (
-                <>
-                  <span className={styles.loopChip} data-loop-chip="weekday">{loopLabels.weekday}</span>
-                  <span className={styles.loopBridge} aria-hidden="true" />
-                  <span className={styles.loopChip} data-loop-chip="center">{loopLabels.center}</span>
-                  <span className={styles.loopBridge} aria-hidden="true" />
-                  <span className={styles.loopChip} data-loop-chip="sunday">{loopLabels.sunday}</span>
-                </>
-              )}
+            <button type="button" className={styles.loopButton} onClick={(event) => openFrom(event, reviewLoop.id)} {...buttonProps(reviewLoop.id)}>
+              <span className={styles.loopChip} data-loop-chip="">
+                {!isCard ? (
+                  <span className={styles.loopAvatar}>
+                    <BotAvatar bot={leadBot} uid={uid + "-loop"} />
+                  </span>
+                ) : null}
+                {loopLabels.reviews}
+              </span>
+              {" "}
+              {!isCard ? <span className={styles.loopBy}>{loopLabels.by}</span> : null}
               <span className={styles.loopNote} aria-hidden="true">Loops back to step 1, the thesis page</span>
-              <span className="sr-only">{": " + reviewLoop.label + ". Loops from the Research Log and the daily scan back to the thesis page."}</span>
+              <span className="sr-only">. Loops from the Research Log back to the thesis page.</span>
             </button>
           </div>
         </div>
@@ -437,20 +446,6 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
             <ul>
               {open.details.map((d) => <li key={d}>{d}</li>)}
             </ul>
-
-            <h4 className={styles.cardHeading}>Who and what is involved</h4>
-            <ul>
-              {open.involves.map((d) => <li key={d}>{d}</li>)}
-            </ul>
-
-            {open.examples.length > 0 ? (
-              <>
-                <h4 className={styles.cardHeading}>Examples</h4>
-                <ul>
-                  {open.examples.map((d) => <li key={d}>{d}</li>)}
-                </ul>
-              </>
-            ) : null}
           </div>
           <span className={styles.scrollCue} aria-hidden="true" />
           </div>
