@@ -1,39 +1,66 @@
-// "Building My AI Investment Research Team": the 4-step workflow diagram and its feedback loop.
+// "Building My AI Investment Research Team": the Option B workflow diagram (4 steps, the 4 investment bots,
+// and the review loop).
 //
 // Every word shown in the diagram lives in this file, so final copy from JMJ Capital can be dropped in
 // with a single-file edit. Source: the personal Notion case study page
 // "Building My AI Investment Research Team" (4152386c-248f-818f-a3d9-d83fb2f32219), read Dec 24, 2026.
 // Keep copy grounded in that page: no invented numbers or facts, and no em dashes.
+//
+// Bot pictures are the painted profile avatars from "My Multi-AI Agent Setup"
+// (public/images/multi-ai-agent-setup/avatars/*.webp), shown in the same sketched circle.
 
-export type StepIcon = "thesis" | "database" | "scan" | "log";
+export type StepIcon = "thesis" | "database" | "log";
 
-export type ResearchStep = {
+export type DetailCopy = {
   id: string;
-  /** Step number shown in the badge (1 to 4). */
-  step: number;
-  /** Short hand-lettered label under the icon. */
+  /** Short label used in the close button's accessible name. */
   label: string;
-  /** Even shorter label for compact card mode, so it fits on one line. Defaults to the main label. */
-  cardLabel?: string;
-  /** Full step name, used as the detail card title. */
+  /** Detail card title. */
   title: string;
   /** One sentence shown in the hover preview and at the top of the detail card. */
   oneLiner: string;
-  /** What happens in this step. */
+  /** What happens. */
   details: string[];
   /** Tools, bots, and databases involved. */
   involves: string[];
   /** Concrete examples from the case study. */
   examples: string[];
-  icon: StepIcon;
 };
 
-export type ResearchLoop = Omit<ResearchStep, "step" | "icon">;
+export type ResearchStep = DetailCopy & {
+  /** Step number shown in the badge (1 to 4). */
+  step: number;
+  /** Even shorter label for compact card mode, so it fits on one line. Defaults to the main label. */
+  cardLabel?: string;
+  /** Step icon. Step 3 shows the three scan bots instead. */
+  icon?: StepIcon;
+};
+
+export type ResearchBot = DetailCopy & {
+  /** Tickers under the bot name, for the three scan bots. */
+  tickers?: string;
+  /** Italic sub-label under the name, for the lead bot. */
+  subLabel?: string;
+  avatar: string;
+};
+
+export type ResearchLoop = DetailCopy;
+
+const AVATARS = "/images/multi-ai-agent-setup/avatars";
 
 export const diagramTitle = "Building My AI Investment Research Team";
 export const diagramLede =
   "How I set up AI agents that test company and market events against my written investment thesis and track key catalysts, risks, deals, and suppliers.";
-export const diagramHint = "Click a step to see how it works.";
+export const diagramHint = "Click a bot or step to see how it works";
+
+export const leadArrowLabel = "routes IR alerts";
+
+export const loopLabels = {
+  weekday: "Weekday review",
+  center: "run by JMJ Capital",
+  sunday: "Sunday sweep",
+  card: "Weekday review + Sunday sweep",
+};
 
 export const steps: ResearchStep[] = [
   {
@@ -104,7 +131,6 @@ export const steps: ResearchStep[] = [
       "The Monday, December 21 STIM scan caught the December 17 AdvancedMD outage, a supplier tracked in the Supply Chain database.",
       "On December 4, Eos Mafia found that neither Ayr nor Busby, two UK projects expected to use Eos Z3 batteries, was selected in Ofgem's Window 1 decision.",
     ],
-    icon: "scan",
   },
   {
     id: "research-log",
@@ -123,6 +149,79 @@ export const steps: ResearchStep[] = [
       "Weekly GPU spot pricing readings from the Neoclouds bot are logged over time, so a noisy market can turn into a directional signal.",
     ],
     icon: "log",
+  },
+];
+
+export const leadBot: ResearchBot = {
+  id: "jmj-capital",
+  label: "JMJ Capital",
+  subLabel: "Lead investment bot",
+  title: "JMJ Capital: lead investment bot",
+  oneLiner: "The lead investment bot. It reviews each ticker bot's daily scan, routes real-time alerts, and runs the weekly sweep.",
+  details: [
+    "It reviews each ticker bot's daily scan for accuracy and rule compliance.",
+    "It subscribes to each company's Investor Relations alerts using its own email inbox and immediately routes new SEC filings and press releases to the right ticker bot for analysis.",
+    "Each weekday at 10 AM ET, it reviews every ticker bot's scan.",
+    "On Sunday, it runs a sweep to suggest process improvements that can be shared across the investment team.",
+  ],
+  involves: ["Grok Bot", "Eos Mafia, Neoclouds, and STIM", "Company Investor Relations alerts"],
+  examples: [
+    "A real-time IR alert from Eos Mafia on December 22 reported that a buyer committed to purchase $150 million to $165 million of Eos's Section 45X production tax credits, marked Supports with caveats.",
+  ],
+  avatar: AVATARS + "/jmj-capital.webp",
+};
+
+export const scanBots: ResearchBot[] = [
+  {
+    id: "eos-mafia",
+    label: "Eos Mafia",
+    tickers: "EOSE",
+    title: "Eos Mafia: Eos Energy (EOSE)",
+    oneLiner: "Covers Eos Energy (EOSE), a zinc-based energy storage company.",
+    details: [
+      "It runs the weekday news and filing scan.",
+      "It tracks Eos's customer pipeline and supply chain.",
+      "It logs catalysts and watch metrics against the EOSE thesis.",
+    ],
+    involves: ["Grok Bot", "Notion: Research Log, Catalysts, Watch List, Watch Log"],
+    examples: [
+      "On December 4, it found that neither Ayr nor Busby, two UK projects expected to use Eos Z3 batteries, was selected in Ofgem's Window 1 decision, which challenged EOSE-T2 (product differentiation).",
+      "Its December 10 decision card flagged 12.3 GWh of long-duration storage awarded in Australia, with every battery winner lithium-ion at about 10 hours.",
+    ],
+    avatar: AVATARS + "/eos-mafia.webp",
+  },
+  {
+    id: "neoclouds",
+    label: "Neoclouds",
+    tickers: "IREN, WULF, CIFR",
+    title: "Neoclouds: IREN, TeraWulf, and Cipher Digital",
+    oneLiner: "Covers my AI data center and infrastructure holdings (IREN, TeraWulf, and Cipher Digital).",
+    details: [
+      "It runs the weekday scan across filings, power and permitting news, and industry deals.",
+      "It tracks peer sites, financings, and GPU pricing.",
+    ],
+    involves: ["Grok Bot", "Notion: Research Log, Watch List, Watch Log"],
+    examples: [
+      "Every week, it tracks rental pricing across NVIDIA's B300, B200, H200, and H100 GPUs using the Ornn Compute Price Index, GetDeploying, and Polymarket compute forwards.",
+      "A December 23 decision card asked whether to include NUAI's 180 MW powered land lease ($5.20B, 15 years) in the Research Log.",
+    ],
+    avatar: AVATARS + "/neoclouds.webp",
+  },
+  {
+    id: "neuronetics",
+    label: "Neuronetics",
+    tickers: "STIM",
+    title: "STIM: Neuronetics (STIM)",
+    oneLiner: "Covers Neuronetics (STIM), a medical device and behavioral health company that owns Greenbrook TMS.",
+    details: [
+      "It runs the weekday scan on filings, reimbursement policy, clinical competitors, and clinic operations against the STIM thesis.",
+    ],
+    involves: ["Grok Bot", "Notion: Research Log, Catalysts, Watch List, Supply Chain"],
+    examples: [
+      "On December 15, it spotted FDA 510(k) K262796, cleared two days earlier, before Neuronetics announced the accelerated TMS clearance.",
+      "The Monday, December 21 scan caught the December 17 AdvancedMD outage. AdvancedMD is tracked in the Supply Chain database as the provider Greenbrook clinics use for electronic health records and billing.",
+    ],
+    avatar: AVATARS + "/neuronetics.webp",
   },
 ];
 
