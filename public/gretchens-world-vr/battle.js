@@ -6,6 +6,7 @@ import { canvasPlane } from "./fx.js";
 import { Gibs, Splats } from "./gore.js";
 import { Arsenal, bombBlock } from "./arms.js";
 import { Foe, roster, shapes } from "./foes.js";
+import { PLACES } from "./world.js";
 import { Sound } from "./sound.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
@@ -117,29 +118,42 @@ class Shots {
 
 /* ---------------------------------------------------------------- the fight */
 export class Battle {
-  constructor(ctx) {
-    Object.assign(this, ctx); // g, rig, camera, hands, buzz, sticks, hopTo, done, page
-    const g = this.g; this.scene = g.scene; this.world = g.world; this.fx = g.fx; this.head = g.head; this.gaze = g.gaze;
-    Object.assign(this, { on: false, over: null, time: 0, hp: 100, max: 100, last: -9, grace: 0, red: 0, slow: 1, meshed: 0, main: "right", bombs: 3, live: [], heads: [], mugs: [], timers: [], blocks: 0 });
+  constructor({ g, rig, camera, hands, buzz, sticks, hopTo, track, put, lock, breathe, warm, exit, leave }) {
+    Object.assign(this, { g, rig, camera, hands, buzz, sticks, hopTo, track, put, lock, breathe, warm, exit, leave });
+    this.scene = new THREE.Group(); this.eyes = new THREE.Group(); this.scene.visible = this.eyes.visible = false; g.scene.add(this.scene); camera.add(this.eyes);
+    this.world = g.world; this.fx = g.fx; this.head = g.head; this.gaze = g.gaze;
+    Object.assign(this, { on: false, over: null, time: 0, hp: 100, max: 100, last: -9, grace: 0, red: 0, slow: 1, meshed: 0, main: "right", bombs: 3, live: [], heads: [], mugs: [], timers: [], foes: [], blocks: 0 });
     this.me = { you: true, name: "your own bomb", x: 0, z: 0 };
+  }
+  // Built a piece at a time while the loading screen is up
+  async load(progress) {
+    progress(0.02, "Drawing a map of the town");
     this.nav = new Nav(this.world); this.navAt = 0; this.next = {};
     this.gibs = new Gibs(this.scene, this.world); this.splats = new Splats(this.scene);
     this.gibs.onLand = (p) => { if (Math.random() < p.wet) this.splats.put(p.x, p.z, rnd(0.05, 0.13), p.c > 0xffffff ? p.c & 0xffffff : p.c); };
-    this.shapes = shapes(); this.shots = new Shots(this); this.arms = new Arsenal(this);
-    this.foes = roster(this.shapes).map((o, i) => new Foe(this, o, i)); this.total = this.foes.length;
+    await this.breathe();
+    progress(0.06, "Sharpening the axes"); this.shapes = shapes(); this.shots = new Shots(this); await this.breathe();
+    progress(0.1, "Loading the guns"); this.arms = new Arsenal(this); await this.breathe();
     const bb = bombBlock(); this.bombGeo = bb.v.mesh({ s: bb.s, oy: 5 });
     const mug = new Vox(11, 12, 8); mug.cyl(4, 4, 0, 7, 3.6, 3.6, 0xd8343e).cyl(4, 4, 3, 7, 2.7, 2.7, 0x5a3018).box(8, 2, 3, 9, 2, 4, 0xd8343e).box(9, 3, 3, 9, 4, 4, 0xd8343e).box(8, 5, 3, 9, 5, 4, 0xd8343e).box(1, 4, 1, 6, 4, 6, (x, y, z) => (mug.at(x, y, z) ? undefined : 0x5a3018)).box(2, 8, 3, 3, 9, 4, LAMP + 0xffffff).box(4, 8, 2, 5, 8, 3, LAMP + 0xffffff); this.mugGeo = mug.mesh({ s: 0.034 });
     // warning rings on the ground
     this.rings = Array.from({ length: 10 }, () => { const mk = (a, b, o) => { const q = new THREE.RingGeometry(a, b, 36); q.rotateX(-Math.PI / 2); const m = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: o, depthWrite: false })); m.renderOrder = 8; m.visible = false; this.scene.add(m); return m; }; return { a: mk(0.93, 1, 0.9), b: mk(0, 0.93, 0.28), t: 0 }; });
     this.visor(); this.panels();
     this.light0 = 0; this.lightR = 5; this.lightP = V(0, -50, 0);
+    await this.breathe();
+    const cast = roster(this.shapes); this.total = cast.length;
+    for (const [i, o] of cast.entries()) { progress(0.14 + (0.72 * i) / cast.length, `Making ${o.name} angry`); this.foes.push(new Foe(this, o, i)); await this.breathe(); }
+    progress(0.86, "Turning everyone against you");
+    const crate = new THREE.Group(); for (const q of [...Object.values(this.shapes), this.bombGeo, this.mugGeo]) crate.add(new THREE.Mesh(q, this.shots.mat)); // things that aren't in the scene yet
+    await this.warm(this.scene, this.eyes, crate);
+    progress(1, "They're ready for you");
   }
 
   /* ------------------------------------------------------------ what you see on your eyes and arms */
   visor() {
     const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 18, 64, 64, 64);
     gr.addColorStop(0, "rgba(150,0,8,0)"); gr.addColorStop(0.55, "rgba(150,0,8,.28)"); gr.addColorStop(1, "rgba(120,0,6,.95)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-    const quad = (geo, mat, z, order) => { const m = new THREE.Mesh(geo, mat); m.position.z = z; m.renderOrder = order; m.frustumCulled = false; m.visible = false; this.camera.add(m); return m; };
+    const quad = (geo, mat, z, order) => { const m = new THREE.Mesh(geo, mat); m.position.z = z; m.renderOrder = order; m.frustumCulled = false; m.visible = false; this.eyes.add(m); return m; };
     const soft = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, opacity: 0, ...o });
     this.hurtQ = quad(new THREE.PlaneGeometry(1.9, 1.9), soft({ map: new THREE.CanvasTexture(c) }), -0.5, 990);
     this.dirQ = quad(new THREE.RingGeometry(0.15, 0.172, 10, 1, Math.PI / 2 - 0.32, 0.64), soft({ color: 0xff3b2a }), -0.5, 995);
@@ -182,10 +196,10 @@ export class Battle {
 
   /* ------------------------------------------------------------ start and stop */
   start(vr) {
-    this.vr = vr; this.clean();
+    this.vr = vr; this.clean(); this.scene.visible = this.eyes.visible = true; this.put(PLACES.spawn[0], PLACES.spawn[1] - 1.4);
     Object.assign(this, { on: true, over: null, time: 0, hp: this.max, last: -9, grace: 0, red: 0, slow: 1, bombs: 3, wave: -1, waveT: 0, rest: 2.6, queue: [], left: this.total, kills: 0, heads0: 0, blocks: 0, took: 0, killer: null, hush: 0, next: {}, paused: false, hopAt: 0, used: new Set(), timers: [] });
     this.g.snowman.visible = true; this.g.party = 0;
-    this.g.mode = "battle"; this.g.night = 0; this.g.nightGoal = 0; this.arms.reset(); this.arms.show(true); this.nav.scan(this.world); this.nav.flood(this.head.x, this.head.z);
+    this.g.dusk(0); this.arms.reset(); this.arms.show(true); this.nav.scan(this.world); this.nav.flood(this.head.x, this.head.z);
     this.announce("Something's wrong...", "The whole town is staring at you.", 3.2, "#ff6b5a"); Sound.tune("carol"); Sound.play("bell3", V(2.7, 2.1, -5.2)); this.hud(); this.brief = false;
     if (vr && !this.told) this.briefing();
   }
@@ -200,7 +214,7 @@ export class Battle {
     this.hurtQ.visible = this.dirQ.visible = this.sign.m.visible = false; this.g.marker.visible = false;
     for (const h of this.hands) { h.bomb = null; h.hop = false; }
   }
-  stop() { this.on = false; this.over = null; this.clean(); this.arms.show(false); this.g.mode = "visit"; Sound.tune("wish"); this.peace(); }
+  stop() { this.on = false; this.over = null; this.clean(); this.arms.show(false); this.scene.visible = this.eyes.visible = false; this.exit(); }
 
   /* ------------------------------------------------------------ waves */
   director(dt) {
@@ -356,14 +370,11 @@ export class Battle {
     else if (now[1] && !was[1] && !h.bomb) { this.main = this.main === "right" ? "left" : "right"; this.arms.down = false; Sound.play("cock"); }
   }
   vrHands(dt) {
-    const _q = new THREE.Quaternion();
+    this.track();
     for (const h of this.hands) {
       if (!h.src) continue;
-      h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(_q); h.d.set(0, 0, -1).applyQuaternion(_q); h.rq = _q.clone();
-      const gr = h.grip.visible ? h.grip : h.ray; gr.getWorldPosition(h.p); h.gq = gr.getWorldQuaternion(new THREE.Quaternion());
-      h.hist.push({ t: this.g.time, p: h.p.clone().sub(this.rig.position) }); if (h.hist.length > 6) h.hist.shift();
       h.beam.visible = !!this.over; h.dot.visible = false; if (this.over) h.beam.scale.set(0.004, 0.004, 3);
-      this.sticks(h, dt); if (!this.over) this.buttons(h);
+      this.sticks(h, dt, 2.6); if (!this.over) this.buttons(h);
       if (h.bomb) { const p = h.p.clone().addScaledVector(h.d, 0.05); h.bomb.x = p.x; h.bomb.y = p.y + 0.04; h.bomb.z = p.z; h.bomb.mesh.position.set(p.x, p.y + 0.04, p.z); h.bomb.mesh.quaternion.copy(h.rq); }
       if (h.hop) { const o = h.o, d = h.d, k = d.y < -0.03 ? -o.y / d.y : 99, x = o.x + d.x * k, z = o.z + d.z * k, ok = k < 8.5 && k < this.world.ray(o, d, 9) + 0.25 && !this.world.blocked(x, z); h.goal = ok ? V(x, 0, z) : null; const m = this.g.marker; m.visible = ok; if (ok) { m.position.set(x, 0.03, z); m.rotation.y = this.g.time; } }
     }
@@ -388,7 +399,7 @@ export class Battle {
     this.endT = 2.6;
   }
   win() {
-    this.over = "won"; this.arms.down = false; this.g.nightGoal = 1; Sound.tune("jingle"); Sound.play("win"); this.announce("The town is yours.", "All 32 down. Merry Christmas.", 4, "#9dff7a"); this.endT = 3; this.g.party = 40;
+    this.over = "won"; this.arms.down = false; this.g.nightGoal = 1; Sound.tune("jingle"); Sound.play("win"); this.announce("The town is yours.", `All ${this.total} down. Merry Christmas.`, 4, "#9dff7a"); this.endT = 3; this.g.party = 40;
     try { const best = Number(localStorage.getItem("gw-battle-best") || 0); this.record = !best || this.time < best; if (this.record) localStorage.setItem("gw-battle-best", String(this.time)); } catch { this.record = false; }
   }
   stats() { const s = Math.round(this.time), a = this.arms; return [["Time", `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}${this.over === "won" && this.record ? " (best)" : ""}`], ["Down", `${this.kills} of ${this.total}`], ["Accuracy", `${a.shots ? Math.round((100 * a.hits) / a.shots) : 0}%`], ["Heads popped", String(this.heads0)], ["Shield blocks", String(this.blocks)]]; }
@@ -417,7 +428,7 @@ export class Battle {
   ending() {
     this.done(this.over, this.stats());
     if (!this.vr) return;
-    const draw = { again: ["Fight again", "#b3202a"], peace: ["Visit in peace", "#3e8f3a"] };
+    const draw = { again: ["Fight again", "#b3202a"], peace: ["Back to town", "#3e8f3a"] };
     for (const p of this.menu) {
       if (p.id === "score") this.board(this.over === "won" ? "The town is yours." : pick(DIED), this.over === "won" ? "#9dff7a" : "#ff6b5a", this.stats());
       else { const { g, c, tex } = p, [t, col] = draw[p.id]; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#1a1a1a"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = col; g.fillRect(8, 8, c.width - 16, c.height - 16); g.fillStyle = "#fff"; g.font = "50px Monocraft, monospace"; g.fillText(t, c.width / 2, c.height / 2 + 2); tex.needsUpdate = true; }
@@ -425,7 +436,7 @@ export class Battle {
     }
   }
   choose(o, d) {
-    for (const p of this.menu) { if (!p.m.visible || p.id === "score") continue; const n = V(0, 0, 1).transformDirection(p.m.matrixWorld), c = p.m.position, k = ((c.x - o.x) * n.x + (c.y - o.y) * n.y + (c.z - o.z) * n.z) / (d.x * n.x + d.y * n.y + d.z * n.z || 1e-6); if (k < 0) continue; const q = p.m.worldToLocal(V(o.x + d.x * k, o.y + d.y * k, o.z + d.z * k)); if (Math.abs(q.x) < 0.62 && Math.abs(q.y) < 0.21) { Sound.play("ding"); if (p.id === "again") this.start(this.vr); else this.stop(); return; } }
+    for (const p of this.menu) { if (!p.m.visible || p.id === "score") continue; const n = V(0, 0, 1).transformDirection(p.m.matrixWorld), c = p.m.position, k = ((c.x - o.x) * n.x + (c.y - o.y) * n.y + (c.z - o.z) * n.z) / (d.x * n.x + d.y * n.y + d.z * n.z || 1e-6); if (k < 0) continue; const q = p.m.worldToLocal(V(o.x + d.x * k, o.y + d.y * k, o.z + d.z * k)); if (Math.abs(q.x) < 0.62 && Math.abs(q.y) < 0.21) { Sound.play("ding"); if (p.id === "again") this.start(this.vr); else this.leave("town"); return; } }
   }
 
   /* ------------------------------------------------------------ every frame */

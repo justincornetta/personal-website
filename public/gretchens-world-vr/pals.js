@@ -36,6 +36,17 @@ export class Pal {
   say(text, secs, sub = this.sub) { this.sub = ""; this.g.bubbles.say(this, text, (secs || 1.6 + text.length * 0.05) + (sub ? 0.8 : 0), sub); Sound.talk(this.pitch, Math.min(9, 2 + (text.length / 5) | 0), this.mid()); }
   sfx(n) { Sound.play(n, this.mid()); }
   run(gen) { this.script = gen; this.tw = null; this.wait = 0; }
+  // Drop whatever this was in the middle of and just stand there.
+  calm() {
+    this.script = this.tw = null; this.wait = 0; this.t = rnd(1.5, 5); this.sub = "";
+    this.busy = this.moving = this.flat = this.hover = false;
+    this.y = this.y0 || 0; this.spin = this.squash = this.flash = 0;
+    this.body.rotation.set(0, 0, 0); this.mesh.visible = true;
+    if (this.pieces) this.pieces.hide();
+    if (this.gone) { this.gone = false; [this.x, this.z] = this.home; }
+    if (this.settle) this.settle();
+    this.place();
+  }
   poke(how) {
     this.flash = 1;
     const news = this.g.meet(this.id);
@@ -129,7 +140,7 @@ export function makePals(g) {
       p.sfx("quack");
       yield [0.7, (k) => { p.spin = k * 6.283; p.y = Math.sin(k * 3.14) * 0.45; }];
       p.spin = p.y = 0;
-      g.ducks.forEach((d, i) => setTimeout(() => d.hop(), 60 * i));
+      g.ducks.forEach((d, i) => g.later(0.06 * i, () => d.hop()));
       yield 1.2;
     },
   });
@@ -256,6 +267,7 @@ export function makePals(g) {
       p.sfx("ding"); look(p, g.head.x, g.head.z); p.say("Please rate 5 stars.", 2.4);
       yield 1.8;
     },
+    settle() { this.lid.rotation.x = 0; },
   });
   robot.lid = robot.part(rm.lid, rm.s, 0, 14 * rm.s, -11.5 * rm.s, { oz: 0 }); robot.part(rm.flag, rm.s, 0.3, 12 * rm.s, -0.4);
 
@@ -300,7 +312,7 @@ export function makePals(g) {
       g.fx.burst(p.x, 0.8, p.z, 130, { speed: 5, up: 3.2, colors: CONFETTI, size: 0.055, life: 2.4, drag: 1.9, g: -3 });
       g.fx.burst(p.x, 0.7, p.z, 26, { speed: 2.4, up: 0.6, colors: [0xfff3c4, 0xffd23f, 0xffa42e], size: 0.16, life: 0.4, g: 0, drag: 3, glow: true });
       if (g.snowmanUp && Math.hypot(p.x - sx, p.z - sz) < 1.9) g.blowSnowman();
-      for (let i = 0; i < 6; i++) setTimeout(() => g.rainPresent(p.x + rnd(-1.5, 1.5), p.z + rnd(-0.5, 1.8)), 250 + i * 170);
+      for (let i = 0; i < 6; i++) g.later(0.25 + i * 0.17, () => g.rainPresent(p.x + rnd(-1.5, 1.5), p.z + rnd(-0.5, 1.8)));
       g.shout(p, ["PRESENTS!", "...my snowman!", "Best. Christmas. Ever.", "WHOA!"]);
       yield 3.4;
       p.x = p.home[0]; p.z = p.home[1]; p.mesh.visible = true; p.gone = false;
@@ -336,6 +348,7 @@ export function makePals(g) {
       yield 1.6;
       yield [0.8, (k) => { p.reach = 1 - k; }];
     },
+    settle() { this.reach = 0; },
     tick() { this.arm.rotation.x = 1.35 - (this.reach || 0) * 1.45 + Math.sin(this.phase * 0.3) * 0.03; },
   });
   yeti.arm = yeti.part(ym.arm, ym.s, 0.52, 1.36, 0.02, { oz: 3, oy: 4.5 });

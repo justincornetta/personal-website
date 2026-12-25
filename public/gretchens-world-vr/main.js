@@ -8,7 +8,7 @@ import * as M from "./models.js";
 import { Particles, Pieces, Bubbles, Shadows, Sign, canvasPlane } from "./fx.js";
 import { makePals, Ducks, CAST } from "./pals.js";
 import { Sound } from "./sound.js";
-import { Battle, DIAL } from "./battle.js";
+import { GAMES, Host } from "./modes.js";
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
@@ -26,6 +26,8 @@ rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1]);
 camera.position.y = 1.6;
 rig.add(camera);
 scene.add(rig);
+const village = new THREE.Group(); // everything in town, so it can all step aside at once
+scene.add(village);
 function resize() { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 82 : 68; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize);
 resize();
@@ -36,17 +38,19 @@ camera.add(blinkQuad);
 
 /* ---------------------------------------------------------------- the game */
 const g = {
-  scene, mode: "visit", time: 0, night: 0, nightGoal: 0, met: new Set(), done: false, menorahLit: false, snowmanUp: true,
+  scene: village, time: 0, night: 0, nightGoal: 0, met: new Set(), done: false, menorahLit: false, snowmanUp: true,
   head: new THREE.Vector3(0, 1.6, 5.4), gaze: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0), presents: [], balls: [],
 };
 const V = () => new THREE.Vector3();
+let timers = []; // little things the town still has to do; forgotten when you leave
+g.later = (secs, fn) => timers.push({ t: secs, fn });
 
 function build() {
   setNight(0);
-  g.world = new World(scene);
+  g.world = new World(village);
   g.fx = new Particles(scene);
   g.bubbles = new Bubbles(scene);
-  g.shadows = new Shadows(scene);
+  g.shadows = new Shadows(village);
   makePals(g);
   g.ducks = null;
   const ducks = new Ducks(g);
@@ -54,20 +58,20 @@ function build() {
 
   // the bell
   const b = M.bell(), bell = (g.bell = new THREE.Group()), bm = new THREE.Mesh(b.v.mesh({ s: b.s, oy: 17 }), voxMat());
-  bell.add(bm); bell.position.set(PLACES.bell[0], 2.5, PLACES.bell[1]); scene.add(bell);
+  bell.add(bm); bell.position.set(PLACES.bell[0], 2.5, PLACES.bell[1]); village.add(bell);
   Object.assign(bell, { swing: 0, cool: 0, r: 0.62, mat: bm.material, mid: () => new THREE.Vector3(PLACES.bell[0], 2.08, PLACES.bell[1]), poke: ringBell, top: () => new THREE.Vector3(PLACES.bell[0], 2.95, PLACES.bell[1]) });
   // the snowman
   const sm = M.snowman(), man = (g.snowman = new THREE.Group()), mm = new THREE.Mesh(sm.v.mesh({ s: sm.s }), voxMat());
-  man.add(mm); man.position.set(PLACES.snowman[0], 0, PLACES.snowman[1]); man.rotation.y = 0.35; scene.add(man);
+  man.add(mm); man.position.set(PLACES.snowman[0], 0, PLACES.snowman[1]); man.rotation.y = 0.35; village.add(man);
   Object.assign(man, { body: mm, mat: mm.material, pieces: new Pieces(man, sm, 2), r: 0.8, rad: 0.38, h: 1.6, wob: 0, mid: () => new THREE.Vector3(PLACES.snowman[0], 0.8, PLACES.snowman[1]), top: () => new THREE.Vector3(PLACES.snowman[0], 1.72, PLACES.snowman[1]), poke() { this.wob = 1; g.bubbles.say(this, pick(["Brr.", "Do you smell carrots?", "Is Popper behind me?"]), 2.4); Sound.talk(330, 5, this.mid()); } });
   // the menorah, and the star that waits for everyone
   const me = M.menorah(), mt = new THREE.Mesh(me.v.mesh({ s: me.s }), voxMat());
-  mt.position.set(PLACES.menorah[0], 1.0, PLACES.menorah[1]); scene.add(mt);
-  g.flames = new THREE.Mesh(me.flames.mesh({ s: me.s }), voxMat()); g.flames.position.copy(mt.position); g.flames.visible = false; scene.add(g.flames);
-  const st = M.star(); g.star = new THREE.Mesh(st.v.mesh({ s: st.s }), voxMat()); g.star.position.copy(g.world.starAt); g.star.material.uniforms.uGlow.value = 0.45; scene.add(g.star);
+  mt.position.set(PLACES.menorah[0], 1.0, PLACES.menorah[1]); village.add(mt);
+  g.flames = new THREE.Mesh(me.flames.mesh({ s: me.s }), voxMat()); g.flames.position.copy(mt.position); g.flames.visible = false; village.add(g.flames);
+  const st = M.star(); g.star = new THREE.Mesh(st.v.mesh({ s: st.s }), voxMat()); g.star.position.copy(g.world.starAt); g.star.material.uniforms.uGlow.value = 0.45; village.add(g.star);
   // toy versions of everyone on the shelf in Gretchen's cabin
   const sh = g.world.shelf;
-  [M.shark(), M.cactus(), M.choccy(), M.robot(), M.ember()].forEach((m, i) => { const t = new THREE.Mesh(m.v.mesh({ s: 0.0085 }), voxMat()); t.position.set(sh.x + 0.32, sh.y - 0.02, sh.z - 0.54 + i * 0.255); t.rotation.y = -1.5708; scene.add(t); });
+  [M.shark(), M.cactus(), M.choccy(), M.robot(), M.ember()].forEach((m, i) => { const t = new THREE.Mesh(m.v.mesh({ s: 0.0085 }), voxMat()); t.position.set(sh.x + 0.32, sh.y - 0.02, sh.z - 0.54 + i * 0.255); t.rotation.y = -1.5708; village.add(t); });
   makeSigns();
 
   g.lamps = g.world.lampAt;
@@ -84,12 +88,15 @@ function build() {
   for (let i = 0; i < 7; i++) { const a = i * 0.8 + 0.2; addPresent(PLACES.tree[0] + Math.cos(a) * 1.55, 0, PLACES.tree[1] + Math.abs(Math.sin(a)) * 1.4 + 0.45, i); }
 }
 
+// Night comes slowly if you set g.nightGoal, or all at once with g.dusk
+const sky = () => { setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); };
+g.dusk = (n) => { g.night = g.nightGoal = n; sky(); };
 g.say = (o, t, s) => g.bubbles.say(o, t, s);
 g.shout = (from, lines) => {
   const near = g.pals.filter((p) => p !== from && !p.busy && p.id !== "cornbot" && !p.id.startsWith("glim")).sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z)).slice(0, 2);
-  near.forEach((p, i) => setTimeout(() => { p.ta = Math.atan2(from.x - p.x, from.z - p.z); p.say(pick(lines), 2.4); }, 700 + i * 900));
+  near.forEach((p, i) => g.later(0.7 + i * 0.9, () => { p.ta = Math.atan2(from.x - p.x, from.z - p.z); p.say(pick(lines), 2.4); }));
 };
-g.dizzy = (p) => { for (let i = 0; i < 9; i++) setTimeout(() => { const a = g.time * 6 + i; g.fx.add({ x: p.x + Math.cos(a) * 0.4, y: p.h + 0.1, z: p.z + Math.sin(a) * 0.4, vy: 0.2, g: 0, s: 0.07, life: 0.7, c: 0xffe07a, glow: true }); }, i * 160); };
+g.dizzy = (p) => { for (let i = 0; i < 9; i++) g.later(i * 0.16, () => { const a = g.time * 6 + i; g.fx.add({ x: p.x + Math.cos(a) * 0.4, y: p.h + 0.1, z: p.z + Math.sin(a) * 0.4, vy: 0.2, g: 0, s: 0.07, life: 0.7, c: 0xffe07a, glow: true }); }); };
 
 // First hello with each of the eight pals counts towards the finale.
 g.meet = (id) => {
@@ -100,7 +107,7 @@ g.meet = (id) => {
   Sound.play("found");
   g.board.paint();
   g.corn.wave = 1.2;
-  if (g.met.size === CAST.length) setTimeout(finale, QA ? 0 : 4200);
+  if (g.met.size === CAST.length) g.due = 4.2;
   return true;
 };
 
@@ -111,13 +118,14 @@ function ringBell() {
   Sound.play("bell3", b.mid());
   g.nightGoal = g.nightGoal ? 0 : 1;
   g.bubbles.say(b, "DING! DONG!", 2);
-  if (g.nightGoal && !g.toldGlims) { g.toldGlims = true; setTimeout(() => g.corn.say("Night! Look for three Glims, glowing in the corners.", 5), 3200); }
+  if (g.nightGoal && !g.toldGlims) { g.toldGlims = true; g.later(3.2, () => g.corn.say("Night! Look for three Glims, glowing in the corners.", 5)); }
 }
 g.lightMenorah = () => { g.menorahLit = true; g.flames.visible = true; };
 g.blowSnowman = () => {
   g.snowmanUp = false; g.snowman.body.visible = false; g.snowman.pieces.blow(4.2);
-  setTimeout(() => { g.snowman.pieces.mend(1.6); Sound.play("build", g.snowman.mid()); setTimeout(() => { g.snowman.pieces.hide(); g.snowman.body.visible = true; g.snowmanUp = true; }, 1650); }, 22000);
+  g.later(22, () => { g.snowman.pieces.mend(1.6); Sound.play("build", g.snowman.mid()); g.later(1.65, mendSnowman); });
 };
+function mendSnowman() { g.snowman.pieces.hide(); g.snowman.body.visible = true; g.snowmanUp = true; }
 
 function finale() {
   if (g.done) return;
@@ -132,8 +140,8 @@ function finale() {
 function firework() {
   const a = rnd(-1.1, 1.1), r = rnd(9, 17), x = Math.sin(a) * r, z = -Math.cos(a) * r + 2, y = rnd(8.5, 13), c = pick([[0xff5a4f, 0xffb0a0], [0xffd23f, 0xfff3c4], [0x5ad1ff, 0xd6f0ff], [0x9dff7a, 0xe8ffd8], [0xff8bd0, 0xffe0f2], [0xc7a8ff, 0xffffff]]);
   Sound.play("whistle", { x, y: 3, z });
-  for (let i = 0; i < 9; i++) setTimeout(() => g.fx.add({ x, y: 1 + ((y - 1) * i) / 9, z, s: 0.1, life: 0.45, g: -1, c: 0xffe07a, glow: true, floor: false }), i * 70);
-  setTimeout(() => { Sound.play("burst", { x: x * 0.6, y: y * 0.6, z: z * 0.6 }); g.fx.burst(x, y, z, 84, { speed: 6.4, up: 0.5, colors: c, size: 0.13, life: 1.9, g: -1.7, drag: 1.5, glow: true, floor: false }); }, 680);
+  for (let i = 0; i < 9; i++) g.later(i * 0.07, () => g.fx.add({ x, y: 1 + ((y - 1) * i) / 9, z, s: 0.1, life: 0.45, g: -1, c: 0xffe07a, glow: true, floor: false }));
+  g.later(0.68, () => { Sound.play("burst", { x: x * 0.6, y: y * 0.6, z: z * 0.6 }); g.fx.burst(x, y, z, 84, { speed: 6.4, up: 0.5, colors: c, size: 0.13, life: 1.9, g: -1.7, drag: 1.5, glow: true, floor: false }); });
 }
 
 /* ---------------------------------------------------------------- signs */
@@ -141,7 +149,7 @@ function makeSigns() {
   const wood = (c, w, h) => { c.fillStyle = "#6a4022"; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 56) { c.fillStyle = (y / 56) % 2 ? "#74492a" : "#7d502e"; c.fillRect(14, y + 3, w - 28, 50); } c.fillStyle = "#fff8ea"; c.fillRect(34, 34, w - 68, h - 68); c.strokeStyle = "#d9c49a"; c.lineWidth = 6; c.strokeRect(46, 46, w - 92, h - 92); };
   const title = (c, t, w, y) => { c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b3202a"; c.font = "700 76px 'Mountains of Christmas', serif"; c.fillText(t, w / 2, y); };
   const [bx, bz] = PLACES.board, S = 0.00185;
-  g.board = new Sign(scene, bx, bz, 0.72, 800, 960, S, 1.42, (c, w, h) => {
+  g.board = new Sign(village, bx, bz, 0.72, 800, 960, S, 1.42, (c, w, h) => {
     wood(c, w, h); title(c, "Gretchen's Pals", w, 112);
     CAST.forEach(([id, name], i) => {
       const y = 206 + i * 78, met = g.met.has(id);
@@ -152,7 +160,7 @@ function makeSigns() {
     c.textAlign = "center"; c.fillStyle = "#b3202a"; c.font = "34px Monocraft, monospace";
     c.fillText(g.met.size === CAST.length ? "Everyone! Merry Christmas!" : g.met.size ? `${g.met.size} of ${CAST.length} met` : "Go say hi to all eight", w / 2, h - 96);
   });
-  g.how = new Sign(scene, 3.05, 3.7, -0.78, 860, 720, S, 1.36, (c, w, h) => {
+  g.how = new Sign(village, 3.05, 3.7, -0.78, 860, 720, S, 1.36, (c, w, h) => {
     wood(c, w, h); title(c, "How to play", w, 108);
     [["Trigger", "say hi, or hop to a spot"], ["Grip", "make a snowball, let go to throw"], ["Left stick", "walk"], ["Right stick", "turn"], ["Bell", "day and night"]].forEach(([k, t], i) => {
       const y = 200 + i * 88; c.textAlign = "left"; c.fillStyle = "#b3202a"; c.font = "38px Monocraft, monospace"; c.fillText(k, 84, y); c.fillStyle = "#2b1d12"; c.font = "30px Monocraft, monospace"; c.fillText(t, 84, y + 38);
@@ -161,21 +169,21 @@ function makeSigns() {
   for (const [s, w, h, a] of [[g.board, 800, 960, 0.72], [g.how, 860, 720, -0.78]]) { // posts and a snowy top
     const p = s.p.m.position, W = Math.ceil((w * S) / 0.05) + 4, H = Math.round((p.y + (h * S) / 2) / 0.05) + 2, v = new Vox(W, H + 2, 3);
     v.box(0, 0, 0, 1, H, 2, 0x5a3517).box(W - 2, 0, 0, W - 1, H, 2, 0x5a3517).box(0, H, 0, W - 1, H, 2, 0x5a3517).box(0, H + 1, 0, W - 1, H + 1, 2, 0xf4f8ff).box(2, H - Math.round((h * S) / 0.05) - 1, 0, W - 3, H - 1, 0, 0x4a2c17);
-    const m = new THREE.Mesh(v.mesh({ s: 0.05 }), voxMat()); m.position.set(p.x - Math.sin(a) * 0.045, 0, p.z - Math.cos(a) * 0.045); m.rotation.y = a; scene.add(m);
+    const m = new THREE.Mesh(v.mesh({ s: 0.05 }), voxMat()); m.position.set(p.x - Math.sin(a) * 0.045, 0, p.z - Math.cos(a) * 0.045); m.rotation.y = a; village.add(m);
     (g.signs = g.signs || []).push(m, s.p.m);
   }
   // the greeting in the sky, for the finale
   const b = canvasPlane(2048, 420, 0.0062);
   b.g.textAlign = "center"; b.g.textBaseline = "middle"; b.g.font = "700 178px 'Mountains of Christmas', serif";
   b.g.shadowColor = "#b36bff"; b.g.shadowBlur = 42; b.g.fillStyle = "#fff"; b.g.fillText("Welcome to Gretchen's World", 1024, 206); b.g.shadowBlur = 0; b.g.fillText("Welcome to Gretchen's World", 1024, 206);
-  b.tex.needsUpdate = true; b.m.position.set(-0.9, 9.5, -11.5); b.m.visible = false; b.m.renderOrder = 8; scene.add(b.m);
+  b.tex.needsUpdate = true; b.m.position.set(-0.9, 9.5, -11.5); b.m.visible = false; b.m.renderOrder = 8; village.add(b.m);
   g.banner = b.m;
 }
 
 /* ---------------------------------------------------------------- presents, snowballs */
 function addPresent(x, y, z, i = (Math.random() * 4) | 0) {
   let p;
-  if (g.presents.length >= 26) { const k = g.presents.findIndex((q) => !q.held); p = g.presents.splice(k < 0 ? 0 : k, 1)[0]; p.mesh.geometry = g.presentGeo[i % 4]; } else { p = { mesh: new THREE.Mesh(g.presentGeo[i % 4], g.presentMat) }; scene.add(p.mesh); }
+  if (g.presents.length >= 26) { const k = g.presents.findIndex((q) => !q.held); p = g.presents.splice(k < 0 ? 0 : k, 1)[0]; p.mesh.geometry = g.presentGeo[i % 4]; } else { p = { mesh: new THREE.Mesh(g.presentGeo[i % 4], g.presentMat) }; village.add(p.mesh); }
   Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, ry: rnd(0, 6), wy: 0, held: null, rest: y === 0, r: 0.22, s: 1 });
   p.mid = () => new THREE.Vector3(p.x, p.y + 0.12, p.z);
   g.presents.push(p); drawPresent(p);
@@ -195,7 +203,7 @@ function stepPresents(dt) {
 }
 function newBall() {
   let b = g.balls.find((q) => !q.live);
-  if (!b) { if (g.balls.length > 9) { b = g.balls[0]; } else { b = { mesh: new THREE.Mesh(g.ballGeo, voxMat()) }; scene.add(b.mesh); g.balls.push(b); } }
+  if (!b) { if (g.balls.length > 9) { b = g.balls[0]; } else { b = { mesh: new THREE.Mesh(g.ballGeo, voxMat()) }; village.add(b.mesh); g.balls.push(b); } }
   Object.assign(b, { live: true, held: null, ball: true, vx: 0, vy: 0, vz: 0, t: 0 });
   b.mesh.visible = true;
   return b;
@@ -267,15 +275,25 @@ function turn(a) {
 }
 function hopTo(p) { rig.position.x += p.x - g.head.x; rig.position.z += p.z - g.head.z; g.head.x = p.x; g.head.z = p.z; blinkT = 1; Sound.play("blink"); }
 
+// Stand here, facing a (0 looks at the houses). In the headset this moves the
+// whole room round you, so do it with your eyes closed.
+function put(x, z, a = 0) {
+  rig.position.y = 0;
+  if (renderer.xr.isPresenting) { camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); turn(a - Math.atan2(-g.gaze.x, -g.gaze.z)); rig.position.x += x - g.head.x; rig.position.z += z - g.head.z; }
+  else { rig.rotation.y = 0; rig.position.set(x, 0, z); camera.position.set(0, 1.6, 0); look.yaw = a; look.pitch = -0.05; camera.rotation.set(look.pitch, look.yaw, 0, "YXZ"); }
+  camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze);
+}
+
 /* ---------------------------------------------------------------- hands */
 const marker = (() => {
   const v = new Vox(17, 1, 17);
   for (let x = 0; x < 17; x++) for (let z = 0; z < 17; z++) { const r = Math.hypot(x - 8, z - 8); if ((r > 6.6 && r < 8.4) || r < 1.6) v.set(x, 0, z, 0x2000000 + 0xffd23f); }
   const m = new THREE.Mesh(v.mesh({ s: 0.04 }), voxMat()); m.visible = false; scene.add(m); return (g.marker = m);
 })();
-let battle = null;
+let host = null; // runs the games; see modes.js
+const playing = () => !!(host && host.cur);
 const hands = [0, 1].map((i) => {
-  const h = { i, ray: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), src: null, held: null, hist: [], o: V(), d: V(), p: V(), snap: true, touch: null };
+  const h = { i, ray: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), src: null, held: null, hist: [], o: V(), d: V(), p: V(), rq: new THREE.Quaternion(), gq: new THREE.Quaternion(), snap: true, touch: null };
   rig.add(h.ray, h.grip);
   const beam = new Vox(1, 1, 1); beam.set(0, 0, 0, 0x2000000 + 0xfff3c4);
   h.beam = new THREE.Mesh(beam.mesh({ s: 1, oy: 0.5, oz: 1 }), voxMat()); h.beam.visible = false; h.ray.add(h.beam);
@@ -287,10 +305,10 @@ const hands = [0, 1].map((i) => {
     h.mitt = new THREE.Mesh(m.v.mesh({ s: m.s, oy: 3.5 }), voxMat()); h.mitt.position.set(0, 0, 0.02); h.grip.add(h.mitt);
   });
   h.ray.addEventListener("disconnected", () => { h.src = null; h.beam.visible = h.dot.visible = false; if (h.mitt) h.grip.remove(h.mitt); h.mitt = null; });
-  h.ray.addEventListener("selectstart", () => { Sound.unlock(); if (battle && battle.on) { battle.press(h, "trigger", true); return; } if (h.held) { release(h); return; } const a = h.aim; if (!a) return; if (a.t) { buzz(h, 0.7, 60); a.t.poke("point"); } else if (a.ground) { buzz(h, 0.3, 25); hopTo(a.ground); } });
-  h.ray.addEventListener("selectend", () => { if (battle && battle.on) battle.press(h, "trigger", false); });
-  h.ray.addEventListener("squeezestart", () => { Sound.unlock(); if (battle && battle.on) battle.press(h, "grip", true); else grab(h); });
-  h.ray.addEventListener("squeezeend", () => { if (battle && battle.on) battle.press(h, "grip", false); else release(h); });
+  h.ray.addEventListener("selectstart", () => { Sound.unlock(); if (playing()) { host.press(h, "trigger", true); return; } if (h.held) { release(h); return; } const a = h.aim; if (!a) return; if (a.t) { buzz(h, 0.7, 60); a.t.poke("point"); } else if (a.ground) { buzz(h, 0.3, 25); hopTo(a.ground); } });
+  h.ray.addEventListener("selectend", () => { if (playing()) host.press(h, "trigger", false); });
+  h.ray.addEventListener("squeezestart", () => { Sound.unlock(); if (playing()) host.press(h, "grip", true); else grab(h); });
+  h.ray.addEventListener("squeezeend", () => { if (playing()) host.press(h, "grip", false); else release(h); });
   return h;
 });
 function buzz(h, power, ms) { const a = h.src && h.src.gamepad && h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0]; if (a && a.pulse) a.pulse(power, ms).catch(() => {}); }
@@ -331,15 +349,21 @@ function sticks(h, dt, speed) {
   } else if (x || y) walk(x, y, dt, speed);
 }
 const _q = new THREE.Quaternion();
+function track() { // o, d: where a hand points from and to. p: the hand itself. rq, gq: how each is turned
+  for (const h of hands) {
+    if (!h.src) continue;
+    h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(h.rq); h.d.set(0, 0, -1).applyQuaternion(h.rq);
+    const grip = h.grip.visible ? h.grip : h.ray; grip.getWorldPosition(h.p); grip.getWorldQuaternion(h.gq);
+    h.hist.push({ t: g.time, p: h.p.clone().sub(rig.position) }); if (h.hist.length > 6) h.hist.shift();
+  }
+}
 function stepHands(dt) {
   let mark = null;
   for (const t of targets()) t.hover = false;
+  track();
   for (const h of hands) {
-    if (!h.src || !renderer.xr.isPresenting) continue;
-    h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(_q); h.d.set(0, 0, -1).applyQuaternion(_q);
-    (h.grip.visible ? h.grip : h.ray).getWorldPosition(h.p);
-    h.hist.push({ t: g.time, p: h.p.clone().sub(rig.position) }); if (h.hist.length > 6) h.hist.shift();
-    const e = new THREE.Euler().setFromQuaternion(_q, "YXZ");
+    if (!h.src) continue;
+    const e = new THREE.Euler().setFromQuaternion(h.rq, "YXZ");
     if (h.held) { carry(h.held, h.p.clone().addScaledVector(h.d, 0.07), e.y); h.aim = null; h.beam.visible = h.dot.visible = false; }
     else {
       const a = (h.aim = aim(h.o, h.d));
@@ -369,69 +393,74 @@ let drag = null, flat = false;
 const typing = (e) => e.target && /^(INPUT|BUTTON|A)$/.test(e.target.tagName) && (e.key === "Enter" || e.key === " ");
 addEventListener("keydown", (e) => {
   if (!flat || typing(e)) return;
-  if (battle && battle.on) {
-    if (!duel.paused) keys.add(e.code);
-    if (e.repeat || duel.paused || battle.over) return;
-    if (e.code === "KeyR") battle.arms.reload(); else if (e.code === "KeyG" || e.code === "Space") { e.preventDefault(); battle.lobFlat(); } else if (/^Digit[1-4]$/.test(e.code)) battle.arms.pickGun(Number(e.code[5]) - 1); else if (e.code === "ShiftLeft") duel.raise = true;
-    return;
-  }
-  keys.add(e.code); if (e.code === "Space") { e.preventDefault(); if (!e.repeat) toss(); } if (e.code.startsWith("Arrow")) e.preventDefault();
+  if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (playing()) host.key(e.code, true); else if (e.code === "Space") toss();
 });
-addEventListener("keyup", (e) => { keys.delete(e.code); if (e.code === "ShiftLeft") duel.raise = false; });
-addEventListener("blur", () => keys.clear());
+addEventListener("keyup", (e) => { keys.delete(e.code); if (playing()) host.key(e.code, false); });
+addEventListener("blur", () => { if (playing()) for (const c of keys) host.key(c, false); keys.clear(); });
 const cv = $("view");
-cv.addEventListener("pointerdown", (e) => { if (!flat) return; Sound.unlock(); if (battle && battle.on) { if (e.button === 2) duel.raise = true; else if (!duel.paused && !battle.over) battle.arms.down = true; if (!document.pointerLockElement && !battle.over) lock(); return; } drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); });
+function lock() { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* some browsers don't allow it; the mouse still aims */ } }
+document.addEventListener("pointerlockchange", () => { if (flat && playing()) host.pointer("lock", !!document.pointerLockElement); });
+cv.addEventListener("pointerdown", (e) => { if (!flat) return; Sound.unlock(); if (playing()) { host.pointer("down", e); return; } drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener("pointermove", (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (battle && battle.on) { if (flat && !duel.paused && !battle.over && Math.abs(e.movementX) + Math.abs(e.movementY) < 420) { // (taking the pointer can send one wild jump)
-    look.yaw -= e.movementX * 0.0023; look.pitch = Math.max(-1.35, Math.min(1.35, look.pitch - e.movementY * 0.0023)); } return; }
+  if (playing()) {
+    const q = host.cur;
+    if (flat && q.grabs && !q.ownsCamera && !q.over && !host.paused && Math.abs(e.movementX) + Math.abs(e.movementY) < 420) { look.yaw -= e.movementX * 0.0023; look.pitch = Math.max(-1.35, Math.min(1.35, look.pitch - e.movementY * 0.0023)); } // (taking the pointer can send one wild jump)
+    host.pointer("move", e); return;
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
   look.yaw += dx * 0.0042; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + dy * 0.0042));
 });
-cv.addEventListener("pointerup", (e) => { if (battle && battle.on) { if (e.button === 2) duel.raise = false; else battle.arms.down = false; return; } if (drag && drag.m < 9) { const a = aimAt(e.clientX, e.clientY); if (a.t) a.t.poke("point"); else if (a.ground) glide = a.ground; } drag = null; });
+cv.addEventListener("pointerup", (e) => { if (playing()) { host.pointer("up", e); return; } if (drag && drag.m < 9) { const a = aimAt(e.clientX, e.clientY); if (a.t) a.t.poke("point"); else if (a.ground) glide = a.ground; } drag = null; });
 cv.addEventListener("pointercancel", () => (drag = null));
-cv.addEventListener("contextmenu", (e) => { if (battle && battle.on) e.preventDefault(); });
-cv.addEventListener("wheel", (e) => { if (battle && battle.on && flat && !duel.paused) { e.preventDefault(); if (Math.abs(e.deltaY) > 4 && g.time > (duel.wheel || 0)) { duel.wheel = g.time + 0.14; battle.arms.pickGun(battle.arms.i + Math.sign(e.deltaY)); } } }, { passive: false });
+cv.addEventListener("contextmenu", (e) => { if (playing()) e.preventDefault(); });
+cv.addEventListener("wheel", (e) => { if (flat && playing()) { e.preventDefault(); host.pointer("wheel", e); } }, { passive: false });
 const mouse = { x: -1, y: -1 };
 function aimAt(x, y) { const d = new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera), o = camera.getWorldPosition(V()); return aim(o, d.sub(o).normalize()); }
 function toss() { const b = newBall(), o = camera.getWorldPosition(V()); b.mesh.position.copy(o).addScaledVector(g.gaze, 0.4); b.mesh.position.y -= 0.15; b.vx = g.gaze.x * 10; b.vy = g.gaze.y * 10 + 2.2; b.vz = g.gaze.z * 10; Sound.play("throw"); }
 
-/* ---------------------------------------------------------------- battle mode */
-const duel = { paused: false, raise: false }; // the on-screen version's own state
-function lock() { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* some browsers don't allow it; the mouse still aims */ } }
-document.addEventListener("pointerlockchange", () => { if (flat && battle && battle.on && !battle.over && !document.pointerLockElement) pause(true); });
-function pause(on) { duel.paused = on; $("pause").hidden = !on; duel.raise = false; keys.clear(); if (battle) battle.arms.down = false; }
-// The peaceful town steps aside, and comes back when the fight is over.
-function stage(fighting) {
-  for (const p of [...g.pals, ...g.glims]) { p.root.visible = !fighting; g.bubbles.clear(p); }
-  for (const d of g.ducks) d.mesh.visible = !fighting;
-  for (const p of g.presents) p.mesh.visible = !fighting;
+/* ---------------------------------------------------------------- leaving town, and coming back */
+const everyone = () => [...g.pals, ...g.glims];
+let stay = null; // how you left things
+// Whatever anyone was in the middle of, put it away.
+function settle() {
+  timers = []; g.party = 0; g.banner.visible = false; marker.visible = false; glide = drag = null;
+  for (const h of hands) { if (h.held) release(h); h.aim = h.touch = null; h.beam.visible = h.dot.visible = false; }
   for (const b of g.balls) { b.live = false; b.mesh.visible = false; }
-  for (const h of hands) { if (h.held) release(h); h.beam.visible = h.dot.visible = false; }
-  g.snowman.visible = true; g.party = 0; g.banner.visible = false; for (const m of g.signs) m.visible = !fighting; // the signs would only block your view
-  marker.visible = false; document.body.classList.toggle("fighting", fighting);
-  if (!fighting) { U.uLP.value[7].set(PLACES.menorah[0], 1.75, PLACES.menorah[1], 5); g.nightGoal = 0; }
+  for (const p of everyone()) { p.calm(); g.bubbles.clear(p); }
+  for (const d of g.ducks) { d.air = d.hover = false; d.y = 0; d.k = 1; d.mesh.rotation.set(0, d.a, 0); }
+  for (const p of g.presents) if (!p.rest) { Object.assign(p, { y: 0, vx: 0, vy: 0, vz: 0, rest: true }); drawPresent(p); }
+  mendSnowman();
 }
-function fight(vr) { stage(true); $("end").hidden = true; pause(false); look.pitch = 0; g.fightAt = 0; rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1] - 1.4); if (!vr) { rig.rotation.y = 0; camera.position.set(0, 1.6, 0); look.yaw = 0; } camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); battle.start(vr); }
-function peace() { stage(false); $("end").hidden = true; $("pause").hidden = true; duel.paused = false; if (document.pointerLockElement) document.exitPointerLock(); }
-const war = {
-  // the numbers on screen (in the headset they are on the back of your shield)
-  page(s) { if (!s || g.vr) return; $("hp").style.width = `${(100 * s.hp) / s.max}%`; $("hp").style.background = s.col; $("hpn").textContent = s.hp; $("left").textContent = s.left; $("bombs").textContent = s.bombs; $("gun").textContent = s.gun; $("ammo").textContent = s.ammo; [...$("slots").children].forEach((e, i) => e.classList.toggle("on", i === s.i)); },
-  done(over, stats) {
-    if (g.vr) return;
-    if (document.pointerLockElement) document.exitPointerLock();
-    $("endt").textContent = over === "won" ? "The town is yours." : "You died."; $("end").classList.toggle("won", over === "won");
-    $("stats").replaceChildren(...stats.flatMap(([k, v]) => { const a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = k; b.textContent = v; return [a, b]; }));
-    $("end").hidden = false; $("again").focus();
-  },
-};
+function leaveTown(crowd) {
+  settle();
+  stay = { night: g.nightGoal, at: everyone().map((p) => [p, p.x, p.z, p.a]), lights: U.uLP.value.map((v) => v.clone()) };
+  for (const p of everyone()) p.root.visible = crowd;
+  for (const d of g.ducks) d.mesh.visible = crowd;
+  for (const p of g.presents) p.mesh.visible = false;
+  for (const m of g.signs) m.visible = false; // they would only block your view
+}
+function backToTown() {
+  settle();
+  for (const [p, x, z, a] of stay.at) { p.x = x; p.z = z; p.a = p.ta = a; p.root.visible = true; p.place(); }
+  for (const d of g.ducks) d.mesh.visible = true;
+  for (const p of g.presents) p.mesh.visible = true;
+  for (const m of g.signs) m.visible = true;
+  stay.lights.forEach((v, i) => U.uLP.value[i].copy(v));
+  g.snowman.visible = true; g.dusk(stay.night); Sound.tune("wish");
+  put(PLACES.spawn[0], PLACES.spawn[1]);
+}
 function stepFlat(dt) {
-  const k = (...c) => (c.some((q) => keys.has(q)) ? 1 : 0);
+  const k = (...c) => (c.some((q) => keys.has(q)) ? 1 : 0), game = playing() ? host.cur : null;
+  if (game && (game.ownsCamera || host.paused)) return;
   look.yaw += (k("ArrowLeft", "KeyQ") - k("ArrowRight", "KeyE")) * dt * 1.7;
   const x = k("KeyD") - k("KeyA"), y = k("KeyS", "ArrowDown") - k("KeyW", "ArrowUp");
   camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
-  if (battle.on) { battle.moving = !!(x || y) && !battle.over; if (battle.moving) walk(x, y, dt, duel.raise ? 1.9 : 3); return; }
+  if (game) { game.moving = !!(x || y) && game.speed > 0; if (game.moving) walk(x, y, dt, game.speed); return; }
   if (x || y) { glide = null; walk(x, y, dt, 2.8); }
   if (glide) { const dx = glide.x - g.head.x, dz = glide.z - g.head.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.4); const was = g.head.x + g.head.z; if (d > 0.08) step((dx / d) * s, (dz / d) * s); if (d <= 0.08 || Math.abs(g.head.x + g.head.z - was) < 1e-5) glide = null; }
   for (const t of targets()) t.hover = false;
@@ -444,23 +473,26 @@ let autoAt = 14, fwAt = 0, crackleAt = 0;
 function tick(dt) {
   g.time += dt; U.uTime.value = g.time; targetList = null;
   camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); g.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(_q));
-  const vr = renderer.xr.isPresenting, war = battle.on;
-  if (!war && vr) stepHands(dt); else if (!vr && flat && !(war && duel.paused)) stepFlat(dt);
+  const vr = renderer.xr.isPresenting; let game = host.cur;
+  if (vr) { if (!game) stepHands(dt); } else if (flat) stepFlat(dt);
+  for (const q of timers.splice(0)) if ((q.t -= dt) > 0) timers.push(q); else q.fn();
 
-  if (g.night !== g.nightGoal) { const d = g.nightGoal - g.night, s = dt / 3.2; g.night = Math.abs(d) <= s ? g.nightGoal : g.night + Math.sign(d) * s; setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); }
+  if (g.night !== g.nightGoal) { const d = g.nightGoal - g.night, s = dt / 3.2; g.night = Math.abs(d) <= s ? g.nightGoal : g.night + Math.sign(d) * s; sky(); }
   const n = U.uNight.value, C = U.uLC.value, fl = 0.88 + 0.12 * Math.sin(g.time * 11) * Math.sin(g.time * 7.3);
   const tw = 0.92 + 0.08 * Math.sin(g.time * 2.6);
   C[0].set(1.0, 0.62, 0.34).multiplyScalar(n * 1.25 * tw * (g.done ? 1.35 : 1));
   for (let i = 1; i < 5; i++) C[i].set(1.0, 0.63, 0.25).multiplyScalar(n * 1.3);
   C[5].set(1.0, 0.46, 0.15).multiplyScalar((0.55 + n * 0.95) * fl);
   C[6].set(1.0, 0.6, 0.25).multiplyScalar(n * 0.65);
-  C[7].set(1.0, 0.66, 0.28).multiplyScalar(g.menorahLit ? (0.25 + n * 0.9) * fl : 0);
+  if (!game) C[7].set(1.0, 0.66, 0.28).multiplyScalar(g.menorahLit ? (0.25 + n * 0.9) * fl : 0); // a game may need this one for itself
 
-  if (war) { if (vr ? renderer.xr.getSession().visibilityState !== "hidden" && renderer.xr.getSession().visibilityState !== "visible-blurred" : !duel.paused) battle.tick(dt, { vr, raise: duel.raise }); } else {
+  host.tick(dt); game = host.cur;
+  if (!game) {
     for (const p of g.pals) p.update(dt, g.head);
     for (const p of g.glims) p.update(dt, g.head);
     g.duckRow.update(dt);
     stepPresents(dt); stepBalls(dt);
+    if (g.due > 0 && (g.due -= dt) <= 0) finale();
   }
 
   const b = g.bell; b.cool -= dt; b.swing *= Math.exp(-dt * 0.8); b.rotation.x = Math.sin(g.time * 6) * 0.62 * b.swing; b.mat.uniforms.uHi.value = b.hover ? 0.5 : 0;
@@ -474,26 +506,27 @@ function tick(dt) {
   if ((crackleAt -= dt) < 0) { crackleAt = 0.13; Sound.crackle(Math.hypot(g.head.x - PLACES.fire[0], g.head.z - PLACES.fire[1])); }
 
   // left alone, the village puts on its own show, like the screensaver
-  if (!war && (autoAt -= dt) < 0) {
+  if (!game && (autoAt -= dt) < 0) {
     autoAt = rnd(13, 22);
     const free = g.pals.filter((p) => !p.busy && ["shark", "cactus", "ember", "sticker", "choccy", "bucket", "robot", "popper"].includes(p.id) && Math.hypot(p.x - g.head.x, p.z - g.head.z) > 1.4 && !(p.id === "ember" && g.menorahLit));
     if (free.length) { const p = pick(free); p.busy = true; p.run(p.act(p, g, "auto", false)); }
   }
-  if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (!war && Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.max(0, Math.min(1, g.party / 3, (48 - g.party) / 2)); if (g.party <= 0) Sound.tune("wish"); } else g.banner.visible = false;
+  if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (!game && Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.max(0, Math.min(1, g.party / 3, (48 - g.party) / 2)); if (g.party <= 0) Sound.tune("wish"); } else g.banner.visible = false;
 
   g.fx.update(dt); g.bubbles.update(dt, g.head);
   const S = g.shadows; S.begin();
-  if (war) { for (const f of battle.foes) if (!f.out) S.put(f.x, f.z, f.rad * 0.95 * f.up, f.y); for (const q of battle.live) S.put(q.x, q.z, 0.12, q.y); for (const q of battle.heads) S.put(q.x, q.z, q.r, q.y); for (const q of battle.shots.list) if (!q.dead && q.mesh) S.put(q.x, q.z, 0.12, q.y); } else {
+  if (game && game.shade) game.shade(S);
+  if (!game || game.crowd) {
     for (const p of g.pals) if (!p.gone) S.put(p.x, p.z, p.rad * 0.92, p.y);
     for (const d of g.ducks) S.put(d.x, d.z, 0.16, d.mesh.position.y);
-    for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
+    if (!game) for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
   }
   if (g.snowmanUp && g.snowman.visible) S.put(PLACES.snowman[0], PLACES.snowman[1], 0.4);
   for (const q of g.balls) if (q.live) S.put(q.mesh.position.x, q.mesh.position.z, 0.06, q.mesh.position.y);
   S.end();
   g.world.update(g.time, g.head);
   Sound.listen(g.head, g.gaze, g.up);
-  if (blinkT > 0) { blinkT = Math.max(0, blinkT - dt * 4.5); blinkQuad.material.opacity = blinkT; blinkQuad.visible = blinkT > 0; }
+  blinkT = Math.max(0, blinkT - dt * 4.5); const shut = Math.max(blinkT, host.dark); blinkQuad.material.opacity = shut; blinkQuad.visible = shut > 0;
 }
 
 // If the headset can't keep up, quietly thin out the far scenery.
@@ -518,45 +551,46 @@ function warm() {
 
 /* ---------------------------------------------------------------- starting up */
 const status = (t) => ($("status").textContent = t);
-function begin(vr, fighting) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun && !fighting) { g.begun = true; setTimeout(() => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }, 1300); setTimeout(() => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }, 5600); } }
-async function enterVR(fighting) {
-  begin(true, fighting);
+function begin(vr, greet) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun && greet) { g.begun = true; g.later(1.3, () => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }); g.later(5.6, () => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }); } }
+async function enterVR(id) {
+  begin(true, !id);
   try {
     const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking", "layers"] });
     Sound.inXR = true;
-    s.addEventListener("end", () => { Sound.inXR = false; if (battle.on) { battle.stop(); } camera.position.set(0, 1.6, 0); rig.rotation.y = 0; look.yaw = 0; resize(); showCard(true); });
     if (s.updateTargetFrameRate && s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(72)) s.updateTargetFrameRate(72).catch(() => {});
     showCard(false); flat = false;
-    rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1]); rig.rotation.y = 0;
+    put(PLACES.spawn[0], PLACES.spawn[1]);
     await renderer.xr.setSession(s);
-    if (fighting) setTimeout(() => renderer.xr.isPresenting && fight(true), 500); // once the headset knows where you stand
+    if (id) setTimeout(() => renderer.xr.isPresenting && host.open(id), 500); // once the headset knows where you stand
   } catch (e) { showCard(true); status("VR didn't start: " + (e && e.message ? e.message : e)); }
 }
+renderer.xr.addEventListener("sessionend", () => { Sound.inXR = false; g.vr = false; host.exit(); put(PLACES.spawn[0], PLACES.spawn[1]); resize(); showCard(true); });
 function showCard(on) { $("card").hidden = !on; $("hud").hidden = on; if (on) flat = false; }
-const flatFight = () => { begin(false, true); showCard(false); flat = true; fight(false); lock(); };
-const flatVisit = () => { begin(false); showCard(false); flat = true; };
-$("fight").addEventListener("click", () => ($("fight").dataset.vr ? enterVR(true) : flatFight()));
-$("vr").addEventListener("click", () => ($("fight").dataset.vr ? enterVR(false) : flatVisit()));
-$("vr2").addEventListener("click", () => enterVR(false));
-$("fight2").addEventListener("click", flatFight); $("look").addEventListener("click", flatVisit);
-$("again").addEventListener("click", () => { fight(false); lock(); });
-$("resume").addEventListener("click", () => { pause(false); lock(); });
-for (const id of ["leave", "leave2"]) $(id).addEventListener("click", () => battle.stop());
+function onScreen(id) { begin(false, !id); showCard(false); flat = true; if (id) host.open(id); }
+const first = (GAMES.find((q) => location.hash.includes(q.id)) || GAMES[0]).id; // #boxing on the address: that game is on the big button
+$("fight").addEventListener("click", () => ($("fight").dataset.vr ? enterVR(first) : onScreen(first)));
+$("vr").addEventListener("click", () => ($("fight").dataset.vr ? enterVR() : onScreen()));
+$("vr2").addEventListener("click", () => { host.exit(); enterVR(); });
+$("fight2").addEventListener("click", () => onScreen(first)); $("look").addEventListener("click", () => onScreen());
+$("resume").addEventListener("click", () => { host.pause(false); if (host.cur && host.cur.grabs) lock(); });
+$("leave").addEventListener("click", () => host.leave("town"));
 $("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound").textContent = on ? "Sound: on" : "Sound: off"; });
 
 (async () => {
   try { await Promise.all([document.fonts.load("38px Monocraft"), document.fonts.load("700 76px 'Mountains of Christmas'")]); } catch { /* fall back to system fonts */ }
   await new Promise((r) => setTimeout(r, 30)); // let the card paint first
   build();
-  battle = new Battle({ g, rig, camera, hands, buzz, sticks: (h, dt) => sticks(h, dt, 2.6), hopTo, page: (s) => war.page(s), done: (o, s) => war.done(o, s), peace });
-  warm();
+  host = new Host({ scene, renderer, g, rig, camera, hands, buzz, turn, hopTo, sticks, walk, look, keys, lock, track, put, leaveTown, backToTown });
   let last = 0;
   if (!QA) renderer.setAnimationLoop((t) => { const gap = (t - last) / 1000; last = t; pace(gap); tick(Math.min(0.05, Math.max(0.001, gap))); renderer.render(scene, camera); });
+  else setInterval(() => host.beat(), 0); // the tester moves the clock, but loading still needs a heartbeat
+  warm();
+  await host.load(first);
   document.body.classList.add("ready");
   const ok = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false;
   const mouse = matchMedia("(any-pointer: fine)").matches; // the on-screen fight needs a mouse and keys
   $("vr2").hidden = !ok; $("fight").dataset.vr = ok ? "1" : ""; $("screen").hidden = !ok || !mouse;
   $("vr").disabled = false; $("fight").disabled = !ok && !mouse;
   status(ok ? "Stand with some room around you. Hold a controller in each hand." : mouse ? "To step inside in VR, open this page in the browser on your Meta Quest." : "Fighting needs a VR headset, or a computer with a mouse. You can still visit in peace.");
-  window.GW = { g, battle, DIAL, fight, peace, duel, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
+  window.GW = { g, host, first, game: (id) => GAMES.find((q) => q.id === id).game, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, begin, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
 })().catch((e) => { console.error(e); status("Something went wrong while building the village. Try reloading."); });

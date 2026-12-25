@@ -276,6 +276,14 @@ export const Sound = {
     if (l.positionX) { l.positionX.value = pos.x; l.positionY.value = pos.y; l.positionZ.value = pos.z; l.forwardX.value = fwd.x; l.forwardY.value = fwd.y; l.forwardZ.value = fwd.z; l.upX.value = up.x; l.upY.value = up.y; l.upZ.value = up.z; }
     else { l.setPosition(pos.x, pos.y, pos.z); l.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z); }
   },
+  // A game can bring sounds of its own, made with the same tools: extend((kit)
+  // => ({ name() {} })). close: heard inside your head. minor: dropped first when it gets loud.
+  extend(make, { gain = {}, close = [], minor = [] } = {}) {
+    Object.assign(LIB, make({ tone, noise, bell, shimmer, hz, R })); Object.assign(GAIN, gain);
+    for (const n of close) CLOSE.add(n);
+    for (const n of minor) MINOR.add(n);
+  },
+  kit: () => (ctx ? { ctx, master, noiseBuf } : null), // for a sound that keeps going, like a crowd
   toggle() { on = !on; if (master) master.gain.setTargetAtTime(on ? VOL : 0, ctx.currentTime, 0.05); return on; },
   get on() { return on; },
   get state() { return ctx ? ctx.state : "none"; },
