@@ -149,15 +149,21 @@ export class Vox {
   }
   // c: a colour, a function (x, y, z) => colour, or null to carve
   set(x, y, z, c) {
-    if (x < 0 || y < 0 || z < 0 || x >= this.w || y >= this.h || z >= this.d) return;
+    if (x < 0 || y < 0 || z < 0 || x >= this.w || y >= this.h || z >= this.d) return this;
     if (typeof c === "function") c = c(x, y, z);
-    if (c === undefined) return;
+    if (c === undefined) return this;
     let id = 0;
     if (c !== null) {
       id = this.ids.get(c);
       if (!id) { id = this.pal.length; this.pal.push(c); this.ids.set(c, id); }
     }
     this.g[x + this.w * (z + this.d * y)] = id;
+    return this;
+  }
+  clone() {
+    const v = new Vox(1, 1, 1);
+    Object.assign(v, { w: this.w, h: this.h, d: this.d, g: this.g.slice(), pal: this.pal.slice(), ids: new Map(this.ids) });
+    return v;
   }
   box(x0, y0, z0, x1, y1, z1, c) {
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.set(x, y, z, c);

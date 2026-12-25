@@ -103,7 +103,55 @@ const LIB = {
   crackle() { noise({ dur: R(0.01, 0.04), f: R(1200, 4200), q: 2, vol: R(0.08, 0.4) }); },
   burst() { noise({ dur: 0.6, filter: "lowpass", f: 1400, f2: 200, vol: 0.5 }); for (let i = 0; i < 10; i++) noise({ t: 0.15 + R(0, 0.7), dur: 0.03, filter: "highpass", f: 3500, vol: 0.14 }); },
   whistle() { tone({ f: 500, f2: 1900, dur: 0.7, vol: 0.06, a: 0.05 }); },
+
+  /* battle mode: guns */
+  pistol() { noise({ dur: 0.13, filter: "lowpass", f: 2600, f2: 380, vol: 0.85, a: 0.001 }); tone({ f: 190, f2: 58, dur: 0.1, vol: 0.75, a: 0.001 }); tone({ f: 2100, f2: 900, dur: 0.03, type: "square", vol: 0.1, a: 0.001 }); noise({ t: 0.03, dur: 0.3, f: 700, f2: 240, q: 0.7, vol: 0.16 }); },
+  rifle() { noise({ dur: 0.1, filter: "lowpass", f: 5200, f2: 700, vol: 0.75, a: 0.001 }); tone({ f: 240, f2: 62, dur: 0.09, vol: 0.7, a: 0.001 }); tone({ f: R(3000, 3600), t: 0.02, dur: 0.16, vol: 0.05, a: 0.001 }); tone({ f: R(4200, 4900), t: 0.03, dur: 0.14, vol: 0.04, a: 0.001 }); },
+  shotgun() { noise({ dur: 0.4, filter: "lowpass", f: 4200, f2: 200, vol: 1, a: 0.001 }); tone({ f: 150, f2: 34, dur: 0.34, vol: 1, a: 0.001 }); noise({ dur: 0.05, filter: "highpass", f: 2500, vol: 0.5, a: 0.001 }); noise({ t: 0.08, dur: 0.7, f: 420, f2: 160, q: 0.6, vol: 0.3 }); },
+  pump() { noise({ dur: 0.05, f: 1500, q: 1.4, vol: 0.6 }); tone({ f: 320, f2: 180, dur: 0.04, type: "square", vol: 0.08, lp: 1800 }); noise({ t: 0.15, dur: 0.06, f: 2300, q: 1.4, vol: 0.7 }); tone({ f: 460, f2: 260, t: 0.15, dur: 0.04, type: "square", vol: 0.1, lp: 2200 }); },
+  cock() { noise({ dur: 0.03, f: 2600, q: 2, vol: 0.5 }); noise({ t: 0.08, dur: 0.04, f: 1900, q: 2, vol: 0.5 }); },
+  magout() { noise({ dur: 0.09, f: 1200, f2: 2600, q: 1.4, vol: 0.35 }); tone({ f: 620, f2: 300, dur: 0.05, type: "square", vol: 0.06, lp: 2400 }); noise({ t: 0.4, dur: 0.06, filter: "lowpass", f: 700, vol: 0.4 }); },
+  magin() { noise({ dur: 0.05, f: 900, q: 1.2, vol: 0.7 }); tone({ f: 260, f2: 160, dur: 0.05, type: "square", vol: 0.1, lp: 1500 }); noise({ t: 0.12, dur: 0.03, f: 2600, q: 2, vol: 0.5 }); noise({ t: 0.2, dur: 0.04, f: 1900, q: 2, vol: 0.5 }); },
+  dry() { tone({ f: 1900, f2: 1200, dur: 0.025, type: "square", vol: 0.12, a: 0.001 }); noise({ dur: 0.02, f: 3000, q: 2, vol: 0.3 }); },
+  swing() { noise({ dur: 0.2, f: 420, f2: 1500, q: 1.8, vol: 0.4, a: 0.05 }); },
+  chop() { noise({ dur: 0.07, filter: "lowpass", f: 1500, vol: 0.8, a: 0.001 }); tone({ f: 170, f2: 55, dur: 0.12, vol: 0.6 }); noise({ t: 0.02, dur: 0.16, f: 1300, f2: 420, q: 3.5, vol: 0.5 }); },
+  chip() { noise({ dur: 0.05, f: R(1500, 2600), q: 1.4, vol: 0.4, a: 0.001 }); tone({ f: R(320, 460), f2: 190, dur: 0.05, type: "triangle", vol: 0.16 }); },
+  ping() { tone({ f: R(2400, 3200), f2: R(700, 1000), t: 0.02, dur: 0.34, vol: 0.09, a: 0.004 }); },
+  snowhit() { noise({ dur: 0.09, filter: "lowpass", f: 1100, vol: 0.4 }); },
+  /* battle mode: hits and mess */
+  thud() { noise({ dur: 0.07, filter: "lowpass", f: 1100, vol: 0.6, a: 0.001 }); tone({ f: 150, f2: 70, dur: 0.08, vol: 0.4 }); noise({ t: 0.01, dur: 0.1, f: 1500, f2: 600, q: 4, vol: 0.28 }); },
+  crack() { tone({ f: 1568, dur: 0.22, vol: 0.13, a: 0.001 }); tone({ f: 2349, dur: 0.16, vol: 0.09, a: 0.001 }); noise({ dur: 0.05, filter: "highpass", f: 2200, vol: 0.4, a: 0.001 }); noise({ t: 0.01, dur: 0.14, f: 1100, f2: 380, q: 3, vol: 0.5 }); },
+  squish() { noise({ dur: 0.16, filter: "lowpass", f: 1300, f2: 260, vol: 0.6, a: 0.004 }); noise({ t: 0.03, dur: 0.17, f: 1700, f2: 480, q: 5, vol: 0.5, a: 0.01 }); },
+  gib() { tone({ f: 130, f2: 42, dur: 0.24, vol: 0.8 }); noise({ dur: 0.24, filter: "lowpass", f: 2200, f2: 240, vol: 0.85, a: 0.002 }); for (let i = 0; i < 6; i++) noise({ t: 0.07 + i * 0.07 + R(0, 0.03), dur: 0.09, f: R(700, 1900), f2: R(300, 600), q: 5, vol: 0.45 - i * 0.05, a: 0.008 }); },
+  shatter() { noise({ dur: 0.22, filter: "highpass", f: 3200, vol: 0.45, a: 0.001 }); for (let i = 0; i < 6; i++) tone({ f: R(2200, 5200), t: R(0, 0.14), dur: R(0.08, 0.3), vol: 0.08, a: 0.001 }); },
+  blast() { tone({ f: 125, f2: 27, dur: 1, vol: 1, a: 0.002 }); noise({ dur: 0.95, filter: "lowpass", f: 3200, f2: 110, vol: 1, a: 0.002 }); noise({ dur: 0.06, filter: "highpass", f: 2000, vol: 0.5, a: 0.001 }); for (let i = 0; i < 8; i++) noise({ t: 0.3 + R(0, 0.8), dur: 0.05, f: R(500, 2400), q: 1.6, vol: 0.22 }); },
+  clank() { [[410, 0.5, 0.2], [1090, 0.36, 0.14], [1730, 0.25, 0.1], [2660, 0.16, 0.06]].forEach(([f, dur, vol]) => tone({ f, dur, vol, a: 0.001 })); noise({ dur: 0.05, f: 2200, q: 1, vol: 0.55, a: 0.001 }); },
+  /* battle mode: them */
+  rise() { noise({ dur: 0.6, f: 260, f2: 1300, q: 1, vol: 0.4, a: 0.12 }); tone({ f: 58, f2: 150, dur: 0.6, type: "triangle", vol: 0.3, a: 0.08 }); },
+  whirr() { tone({ f: 85, f2: 420, dur: 0.75, type: "sawtooth", vol: 0.2, a: 0.08, lp: 1300 }); noise({ dur: 0.7, f: 500, f2: 2200, q: 2, vol: 0.15, a: 0.15 }); },
+  growl() { tone({ f: 82, f2: 104, dur: 0.6, type: "sawtooth", vol: 0.4, a: 0.05, lp: 620, vib: 24, vibDepth: 0.16 }); noise({ dur: 0.55, f: 380, q: 1.6, vol: 0.22, a: 0.08 }); },
+  spit() { for (let i = 0; i < 5; i++) noise({ t: i * 0.014, dur: 0.06, f: R(2200, 4200), q: 2, vol: 0.4, a: 0.001 }); tone({ f: 420, f2: 170, dur: 0.12, type: "triangle", vol: 0.24 }); },
+  flame2() { noise({ dur: 0.42, filter: "lowpass", f: 460, f2: 2300, vol: 0.6, a: 0.04 }); tone({ f: 170, f2: 90, dur: 0.24, type: "triangle", vol: 0.25 }); },
+  roar() { tone({ f: 104, f2: 52, dur: 1.15, type: "sawtooth", vol: 0.6, a: 0.07, lp: 780, vib: 27, vibDepth: 0.13 }); tone({ f: 156, f2: 80, dur: 1, type: "sawtooth", vol: 0.3, a: 0.09, lp: 900, vib: 31, vibDepth: 0.1 }); noise({ dur: 1, f: 640, f2: 260, q: 0.9, vol: 0.5, a: 0.08 }); },
+  roar2() { tone({ f: 236, f2: 120, dur: 0.7, type: "sawtooth", vol: 0.4, a: 0.05, lp: 1500, vib: 30, vibDepth: 0.12 }); noise({ dur: 0.62, f: 1200, f2: 420, q: 1, vol: 0.35, a: 0.05 }); },
+  popcorn() { [0, 0.045].forEach((t) => { tone({ f: R(560, 760), f2: R(1100, 1500), t, dur: 0.04, type: "square", vol: 0.13, a: 0.001, lp: 3400 }); noise({ t, dur: 0.03, f: 2400, q: 1.2, vol: 0.3, a: 0.001 }); }); },
+  fuse2() { noise({ dur: 1.6, filter: "highpass", f: 4200, vol: 0.2, a: 0.04 }); },
+  tick2() { tone({ f: 1250, dur: 0.035, type: "square", vol: 0.12, a: 0.001, lp: 3600 }); },
+  /* battle mode: you */
+  hurt() { tone({ f: 270, f2: 128, dur: 0.24, type: "triangle", vol: 0.55, a: 0.004, lp: 1000 }); noise({ dur: 0.12, filter: "lowpass", f: 850, vol: 0.7, a: 0.001 }); },
+  ouch() { noise({ dur: 0.07, filter: "lowpass", f: 900, vol: 0.5, a: 0.001 }); tone({ f: 230, f2: 160, dur: 0.09, type: "triangle", vol: 0.25 }); },
+  heart() { [0, 0.17].forEach((t, i) => tone({ f: 66, f2: 40, t, dur: 0.14, vol: 0.75 - i * 0.2, a: 0.01 })); },
+  slurp() { for (let i = 0; i < 5; i++) noise({ t: i * 0.07, dur: 0.06, f: 500 + i * 260, f2: 800 + i * 280, q: 6, vol: 0.7, a: 0.01 }); shimmer(0.42, [79, 84, 88], 0.06, 0.12); },
+  found2() { shimmer(0, [76, 83], 0.06, 0.12); },
+  wave() { [[98, 0], [147, 0], [196, 0.02]].forEach(([f, t]) => tone({ f, t, dur: 1.5, type: "sawtooth", vol: 0.2, a: 0.06, lp: 900 })); bell(196, 0, 0.3); tone({ f: 70, f2: 38, dur: 0.6, vol: 0.7 }); },
+  dead() { tone({ f: 72, f2: 36, dur: 1.6, vol: 0.9, a: 0.01 }); [67, 63, 60, 55].forEach((m, i) => mbox(m, 0.35 + i * 0.42, 0.26, out)); bell(131, 1.95, 0.3); },
+  win() { [[67, 0], [72, 0.14], [76, 0.28], [79, 0.42], [84, 0.62]].forEach(([m, t], i) => { tone({ f: hz(m), t, dur: i === 4 ? 1.4 : 0.22, type: "sawtooth", vol: 0.2, a: 0.012, lp: 2600 }); tone({ f: hz(m - 12), t, dur: i === 4 ? 1.4 : 0.22, type: "triangle", vol: 0.26, a: 0.01 }); }); bell(1047, 0.62, 0.2); jingle(0.62, 0.08); jingle(0.95, 0.06); },
 };
+// Guns and your own body sound the same wherever you turn, so they skip the 3D
+// placing: it is cheaper, and there can be a lot of them.
+const CLOSE = new Set(["pistol", "rifle", "shotgun", "pump", "cock", "magout", "magin", "dry", "hurt", "ouch", "heart", "found2", "wave", "dead", "win", "slurp"]);
+const MINOR = new Set(["chip", "ping", "snowhit", "land", "tick2", "popcorn", "thud", "throw", "splat"]); // first to go when it gets loud
+let voices = 0;
 // a short burble of syllables in each character's own pitch
 function talk(pitch, n) {
   for (let i = 0; i < n; i++) { const f = pitch * R(0.86, 1.2); tone({ f, f2: f * R(0.85, 1.15), t: i * 0.085, dur: 0.075, type: "triangle", vol: 0.17, lp: 2400 }); }
@@ -120,14 +168,14 @@ function place(n, p) {
   if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z);
 }
 // loudness balance, measured: small sounds up, so everything carries outdoors
-const GAIN = { step: 2.2, squeak: 1.8, crumble: 2.4, build: 2, flame: 1.7, peel: 2.4, slosh: 2, squirt: 2, clink: 2, beepboop: 1.9, fuse: 1.7, giggle: 2, hush: 1.8, throw: 2.6, splat: 1.7, land: 2.6, crackle: 2, whistle: 1.6, burst: 1.7, bell3: 0.75, ding: 0.55, boom: 0.85 };
+const GAIN = { step: 2.2, squeak: 1.8, crumble: 2.4, build: 2, flame: 1.7, peel: 2.4, slosh: 2, squirt: 2, clink: 2, beepboop: 1.9, fuse: 1.7, giggle: 2, hush: 1.8, throw: 2.6, splat: 1.7, land: 2.6, crackle: 2, whistle: 1.6, burst: 1.7, bell3: 0.75, ding: 0.55, boom: 0.85, pistol: 0.8, rifle: 0.62, shotgun: 0.95, pump: 0.7, cock: 0.6, magout: 0.7, magin: 0.7, chip: 1.6, ping: 1.4, snowhit: 1.6, thud: 1.5, crack: 1.5, squish: 2, gib: 1.7, shatter: 1.7, blast: 1.5, growl: 1.8, spit: 1.6, flame2: 1.7, roar: 1.7, roar2: 1.7, popcorn: 1.4, rise: 1.7, whirr: 1.8, tick2: 1.4, fuse2: 1.5, swing: 1.3, clank: 1.3, hurt: 0.8, heart: 0.9 };
 function at(p, fn, secs = 4, gain = 1) {
   if (!ctx || !on || ctx.state !== "running") return;
   const n = p ? panner(p) : master, v = ctx.createGain();
   v.gain.value = gain; v.connect(n);
-  out = v;
+  out = v; voices++;
   try { fn(); } finally { out = master; }
-  setTimeout(() => { v.disconnect(); if (p) n.disconnect(); }, secs * 1000);
+  setTimeout(() => { v.disconnect(); if (p) n.disconnect(); voices--; }, secs * 1000);
 }
 
 // "We Wish You a Merry Christmas" and the "Jingle Bells" chorus (traditional tunes)
@@ -135,9 +183,39 @@ const WISH = [[74, 1], [79, 1], [79, 0.5], [81, 0.5], [79, 0.5], [78, 0.5], [76,
 const WISH_BASS = [55, 60, 57, 62, 59, 60, 62, 55];
 const JB = [[76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, 0.5], [76, 4], [77, 1], [77, 1], [77, 1.5], [77, 0.5], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [76, 1], [74, 1], [74, 1], [76, 1], [74, 2], [79, 2], [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, 0.5], [76, 4], [77, 1], [77, 1], [77, 1], [77, 1], [77, 1], [76, 1], [76, 1], [76, 0.5], [76, 0.5], [79, 1], [79, 1], [77, 1], [74, 1], [72, 4]];
 const JB_BASS = [48, 48, 48, 48, 53, 48, 50, 43, 48, 48, 48, 48, 53, 48, 43, 48];
-let tune = "wish", nextAt = 0, music = null, started = false;
+// Battle music: a new arrangement of the old Ukrainian New Year chant
+// "Shchedryk" (Leontovych, 1916). Two bars at a time, so it can never stutter.
+const CAROL = (() => {
+  const a = [70, 69, 70, 67], b = [74, 72, 74, 70], bar = (m) => [[m[0], 0, 1], [m[1], 1, 0.5], [m[2], 1.5, 0.5], [m[3], 2, 1]], run = (...m) => m.map((n, i) => [n, i * 0.5, 0.5]);
+  const low = [55, 53, 51, 50], drone = [43, 43, 43, 43], bars = [];
+  const put = (lead, bass, busy) => lead.forEach((l, i) => bars.push({ lead: l, bass: bass[i % 4], busy }));
+  put([bar(a), bar(a), bar(a), bar(a)], drone, 0);
+  put([bar(a), bar(a), bar(a), bar(a)], low.map((n) => n - 12), 1);
+  put([bar(b), bar(b), bar(b), bar(b)], low.map((n) => n - 12), 2);
+  put([[[79, 0, 1], [79, 1, 0.5], [79, 1.5, 0.5], [77, 2, 0.5], [75, 2.5, 0.5]], [[74, 0, 1], [74, 1, 0.5], [74, 1.5, 0.5], [72, 2, 0.5], [70, 2.5, 0.5]], [[72, 0, 1], [72, 1, 0.5], [72, 1.5, 0.5], [74, 2, 0.5], [72, 2.5, 0.5]], bar([67, 67, 67, 67])], [36, 38, 41, 43], 2);
+  put([run(62, 64, 66, 67, 69, 71), run(72, 74, 72, 70, 69, 67), run(62, 64, 66, 67, 69, 71), run(72, 74, 72, 70, 69, 67)], [38, 38, 38, 38], 1);
+  put([bar(a), bar(a), bar(a), bar(a)], low.map((n) => n - 12), 2);
+  return bars;
+})();
+let bars = 0;
+function fight(t0, q, hard) {
+  for (let i = 0; i < 2; i++) {
+    const { lead, bass, busy } = CAROL[bars++ % CAROL.length], t = t0 + i * 3 * q;
+    for (const [m, at0, len] of lead) { tone({ f: hz(m), t: t + at0 * q, dur: len * q * 0.95, type: "square", vol: 0.085, a: 0.004, lp: 2600, dest: music }); tone({ f: hz(m + 12), t: t + at0 * q, dur: 0.5, vol: 0.09, a: 0.002, dest: music }); }
+    for (let k = 0; k < 6; k++) if (busy || k % 2 === 0) tone({ f: hz(bass), t: t + k * 0.5 * q, dur: q * 0.42, type: "sawtooth", vol: k % 3 === 0 ? 0.24 : 0.15, a: 0.004, lp: hard ? 760 : 520, dest: music });
+    for (const k of busy === 2 || hard ? [0, 1.5, 2.5] : [0, 1.5]) tone({ f: 120, f2: 42, t: t + k * q, dur: 0.16, vol: 0.5, a: 0.002, dest: music });
+    if (busy) { noise({ t: t + 1 * q, dur: 0.12, f: 1800, q: 0.7, vol: 0.18, dest: music }); if (hard) noise({ t: t + 2 * q, dur: 0.12, f: 1800, q: 0.7, vol: 0.18, dest: music }); }
+    for (let k = 0; k < 6; k++) noise({ t: t + k * 0.5 * q, dur: 0.035, filter: "highpass", f: 7000, vol: k % 2 ? 0.035 : 0.06, dest: music });
+  }
+}
+let tune = "wish", nextAt = 0, music = null, started = false, tree = null;
 function verse() {
   if (!started || !ctx) return;
+  if (tune === "none") { setTimeout(verse, 200); return; }
+  if (tune.startsWith("carol")) {
+    if (ctx.state === "running" && nextAt - ctx.currentTime < 0.9) { const q = tune === "carol2" ? 0.275 : 0.33, t0 = Math.max(nextAt - ctx.currentTime, 0.05); fight(t0, q, tune === "carol2"); nextAt = ctx.currentTime + t0 + 6 * q; }
+    setTimeout(verse, 200); return;
+  }
   if (ctx.state === "running" && nextAt - ctx.currentTime < 1.5) {
     const t0 = Math.max(nextAt - ctx.currentTime, 0.1);
     let t = t0;
@@ -166,8 +244,8 @@ export const Sound = {
     init();
     if (!ctx || started) return;
     started = true;
-    music = panner(treePos, 4.5, 0.75);
-    nextAt = ctx.currentTime + 0.6;
+    tree = treePos;
+    this.tune(tune);
     verse();
     // wind, everywhere, breathing slowly
     [[260, 0.5, 0.07, 0.05], [620, 0.9, 0.018, 0.083]].forEach(([f, q, v, l]) => {
@@ -182,9 +260,16 @@ export const Sound = {
     s.connect(b).connect(g).connect(p); s.start();
   },
   crackle(dist) { if (fireAt && dist < 6 && Math.random() < 0.3) at(fireAt, LIB.crackle, 1, GAIN.crackle); },
-  play(name, p) { if (LIB[name]) at(p, LIB[name], name === "bell3" ? 7 : 4, GAIN[name] || 1); },
+  play(name, p) { if (!LIB[name] || (voices > 26 && MINOR.has(name))) return; at(CLOSE.has(name) ? null : p, LIB[name], name === "bell3" ? 7 : MINOR.has(name) || CLOSE.has(name) ? 2.6 : 4, GAIN[name] || 1); },
   talk(pitch, n, p) { at(p, () => talk(pitch, n), 3); },
-  tune(name) { tune = name; if (ctx) { if (music) { const m = music; m.disconnect(); music = panner({ x: m.positionX ? m.positionX.value : 0, y: 2.5, z: m.positionZ ? m.positionZ.value : 0 }, name === "jingle" ? 9 : 4.5, 0.6); } nextAt = ctx.currentTime + 0.3; } },
+  // The village's music comes from the tree. Battle music is all around you.
+  tune(name) {
+    tune = name; bars = 0;
+    if (!ctx || !tree) return;
+    if (music) music.disconnect();
+    if (name.startsWith("carol")) { music = ctx.createGain(); music.gain.value = 0.5; music.connect(master); } else music = panner(tree, name === "jingle" ? 9 : 4.5, name === "jingle" ? 0.6 : 0.75);
+    nextAt = ctx.currentTime + (name === "wish" ? 0.6 : 0.3);
+  },
   listen(pos, fwd, up) {
     if (!ctx) return;
     const l = ctx.listener;

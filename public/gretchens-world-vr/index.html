@@ -27,11 +27,39 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 button:disabled { opacity: .5; cursor: default; }
 .green { background: #3e8f3a; box-shadow: inset -3px -4px 0 #2a6127, inset 3px 3px 0 #79c66f; }
 .big { font-size: 26px; min-height: 76px; padding: 18px 44px 20px; }
+.red { background: #1c1f27; border-color: #f5c542; box-shadow: inset -3px -4px 0 #0c0e13, inset 3px 3px 0 #454c5e; }
+.small { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; font-size: 14px; color: #ffe7c2; }
+.small button { font-size: 14px; min-height: 44px; padding: 8px 14px; }
 #status { margin: 20px 0 0; font-size: 14px; min-height: 3.1em; }
 #hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; justify-content: space-between; pointer-events: none; }
 #hud span { background: rgba(10, 16, 40, .74); padding: 9px 13px; font-size: 13px; line-height: 1.45; }
 #hud div { display: flex; gap: 10px; }
 #hud button { pointer-events: auto; font-size: 14px; min-height: 44px; padding: 8px 14px; white-space: nowrap; }
+/* the fight, on a screen */
+#war, #aim { display: none; }
+.fighting #hud > span, .fighting #vr2 { display: none; }
+.fighting #hud { justify-content: flex-end; bottom: auto; top: 0; }
+.fighting #hud:not([hidden]) ~ #war { display: flex; }
+.fighting #hud:not([hidden]) ~ #aim { display: block; }
+#war { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; align-items: flex-end; gap: 16px; pointer-events: none; }
+#war > div { background: rgba(12, 14, 20, .82); border: 3px solid #1a1a1a; box-shadow: inset 0 0 0 2px #4a505e; padding: 12px 16px; font-size: 16px; line-height: 1.6; }
+.bar { width: min(300px, 40vw); height: 22px; background: #3a1216; margin: 4px 0 8px; }
+.bar i { display: block; height: 100%; width: 100%; background: #5fd35a; }
+#war b { font-weight: 400; color: #f5c542; }
+#ammo { font-size: 30px; line-height: 1.2; }
+#slots { display: flex; gap: 6px; margin-top: 6px; font-size: 13px; }
+#slots span { padding: 3px 8px; background: #2a2e39; color: #aab3c6; }
+#slots .on { background: #f5c542; color: #1a1a1a; }
+.right { text-align: right; }
+.right #slots { justify-content: flex-end; }
+.tips { font-size: 12px; color: #c6cede; margin-top: 6px; }
+#aim { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; background: linear-gradient(#fff, #fff) 50% 0 / 2px 7px no-repeat, linear-gradient(#fff, #fff) 50% 100% / 2px 7px no-repeat, linear-gradient(#fff, #fff) 0 50% / 7px 2px no-repeat, linear-gradient(#fff, #fff) 100% 50% / 7px 2px no-repeat; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(8, 4, 8, .5); overflow: auto; }
+.panel h2 { margin: 0 0 18px; font: 700 56px/1 "Mountains of Christmas", serif; text-shadow: 0 3px 0 #4d0a10; }
+#end:not(.won) .cover { background: #2a0c11; box-shadow: 0 0 0 5px #7f1219, 0 24px 70px rgba(3, 6, 18, .6); }
+.won .cover { background: #24602a; box-shadow: 0 0 0 5px #163f1a, 0 24px 70px rgba(3, 6, 18, .6); }
+#stats { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; margin: 0 0 24px; text-align: left; font-size: 17px; }
+#stats dt { color: #ffe7c2; } #stats dd { margin: 0; text-align: right; }
 .touch { display: none; }
 @media (hover: none) { .touch { display: inline; } .mouse { display: none; } }
 @media (max-width: 560px) { #hud { flex-direction: column-reverse; align-items: stretch; } #hud div { justify-content: flex-end; } }
@@ -43,10 +71,11 @@ button:disabled { opacity: .5; cursor: default; }
 <main id="card">
   <div class="cover">
     <h1>Gretchen's World</h1>
-    <p>Step into the snow. Meet the pals, ring the bell, throw a snowball or two.</p>
+    <p>The whole town has turned on you. Three guns, an ice pick, a shield and a bag of bombs. Take out all 32 of them before they take out you.</p>
     <div class="row">
-      <button id="vr" class="green big" type="button" hidden>Enter VR</button>
-      <button id="look" type="button" disabled>Look around on this screen</button>
+      <button id="fight" class="red big" type="button" disabled>Fight the town</button>
+      <button id="vr" class="green" type="button" disabled>Visit in peace</button>
+      <div id="screen" class="small" hidden>On this screen instead: <button id="fight2" type="button">Fight</button><button id="look" type="button">Visit</button></div>
     </div>
     <p id="status" role="status">Building the village...</p>
   </div>
@@ -55,6 +84,13 @@ button:disabled { opacity: .5; cursor: default; }
   <span><b class="mouse">Drag to look, click to say hi or walk. WASD moves, Space throws a snowball.</b><b class="touch">Drag to look. Tap anyone to say hi, tap the snow to walk.</b></span>
   <div><button id="sound" type="button">Sound: on</button><button id="vr2" class="green" type="button" hidden>Enter VR</button></div>
 </div>
+<div id="war">
+  <div>Health <b id="hpn">100</b><div class="bar"><i id="hp"></i></div>Town left: <b id="left">32</b><br>Bombs: <b id="bombs">3</b></div>
+  <div class="right"><b id="gun"></b><div id="ammo"></div><div id="slots"><span>1</span><span>2</span><span>3</span><span>4</span></div><div class="tips">Click fires. Right click or Shift: shield. R reloads. Space: bomb. WASD walks.</div></div>
+</div>
+<div id="aim"></div>
+<div id="pause" class="panel" hidden><div class="cover"><h2>Paused</h2><div class="row"><button id="resume" class="red big" type="button">Keep fighting</button><button id="leave" class="green" type="button">Visit in peace</button></div></div></div>
+<div id="end" class="panel" hidden><div class="cover"><h2 id="endt"></h2><dl id="stats"></dl><div class="row"><button id="again" class="red big" type="button">Fight again</button><button id="leave2" class="green" type="button">Visit in peace</button></div></div></div>
 <script type="module" src="/gretchens-world-vr/main.js"></script>
 </body>
 </html>

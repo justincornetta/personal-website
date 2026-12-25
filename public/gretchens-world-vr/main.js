@@ -8,6 +8,7 @@ import * as M from "./models.js";
 import { Particles, Pieces, Bubbles, Shadows, Sign, canvasPlane } from "./fx.js";
 import { makePals, Ducks, CAST } from "./pals.js";
 import { Sound } from "./sound.js";
+import { Battle, DIAL } from "./battle.js";
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
@@ -35,7 +36,7 @@ camera.add(blinkQuad);
 
 /* ---------------------------------------------------------------- the game */
 const g = {
-  scene, time: 0, night: 0, nightGoal: 0, met: new Set(), done: false, menorahLit: false, snowmanUp: true,
+  scene, mode: "visit", time: 0, night: 0, nightGoal: 0, met: new Set(), done: false, menorahLit: false, snowmanUp: true,
   head: new THREE.Vector3(0, 1.6, 5.4), gaze: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0), presents: [], balls: [],
 };
 const V = () => new THREE.Vector3();
@@ -269,8 +270,9 @@ function hopTo(p) { rig.position.x += p.x - g.head.x; rig.position.z += p.z - g.
 const marker = (() => {
   const v = new Vox(17, 1, 17);
   for (let x = 0; x < 17; x++) for (let z = 0; z < 17; z++) { const r = Math.hypot(x - 8, z - 8); if ((r > 6.6 && r < 8.4) || r < 1.6) v.set(x, 0, z, 0x2000000 + 0xffd23f); }
-  const m = new THREE.Mesh(v.mesh({ s: 0.04 }), voxMat()); m.visible = false; scene.add(m); return m;
+  const m = new THREE.Mesh(v.mesh({ s: 0.04 }), voxMat()); m.visible = false; scene.add(m); return (g.marker = m);
 })();
+let battle = null;
 const hands = [0, 1].map((i) => {
   const h = { i, ray: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), src: null, held: null, hist: [], o: V(), d: V(), p: V(), snap: true, touch: null };
   rig.add(h.ray, h.grip);
@@ -284,9 +286,10 @@ const hands = [0, 1].map((i) => {
     h.mitt = new THREE.Mesh(m.v.mesh({ s: m.s, oy: 3.5 }), voxMat()); h.mitt.position.set(0, 0, 0.02); h.grip.add(h.mitt);
   });
   h.ray.addEventListener("disconnected", () => { h.src = null; h.beam.visible = h.dot.visible = false; if (h.mitt) h.grip.remove(h.mitt); h.mitt = null; });
-  h.ray.addEventListener("selectstart", () => { Sound.unlock(); if (h.held) { release(h); return; } const a = h.aim; if (!a) return; if (a.t) { buzz(h, 0.7, 60); a.t.poke("point"); } else if (a.ground) { buzz(h, 0.3, 25); hopTo(a.ground); } });
-  h.ray.addEventListener("squeezestart", () => { Sound.unlock(); grab(h); });
-  h.ray.addEventListener("squeezeend", () => release(h));
+  h.ray.addEventListener("selectstart", () => { Sound.unlock(); if (battle && battle.on) { battle.press(h, "trigger", true); return; } if (h.held) { release(h); return; } const a = h.aim; if (!a) return; if (a.t) { buzz(h, 0.7, 60); a.t.poke("point"); } else if (a.ground) { buzz(h, 0.3, 25); hopTo(a.ground); } });
+  h.ray.addEventListener("selectend", () => { if (battle && battle.on) battle.press(h, "trigger", false); });
+  h.ray.addEventListener("squeezestart", () => { Sound.unlock(); if (battle && battle.on) battle.press(h, "grip", true); else grab(h); });
+  h.ray.addEventListener("squeezeend", () => { if (battle && battle.on) battle.press(h, "grip", false); else release(h); });
   return h;
 });
 function buzz(h, power, ms) { const a = h.src && h.src.gamepad && h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0]; if (a && a.pulse) a.pulse(power, ms).catch(() => {}); }
@@ -316,6 +319,16 @@ function carry(q, p, yaw) {
   else { q.x = p.x; q.y = p.y - 0.13; q.z = p.z; q.ry = yaw; drawPresent(q); }
 }
 
+// Left stick walks, right stick turns
+function sticks(h, dt, speed) {
+  const ax = h.src.gamepad ? h.src.gamepad.axes : null;
+  if (!ax || ax.length < 4) return;
+  const x = Math.abs(ax[2]) > 0.14 ? ax[2] : 0, y = Math.abs(ax[3]) > 0.14 ? ax[3] : 0;
+  if (h.src.handedness === "right") {
+    if (Math.abs(x) > 0.6 && h.snap) { h.snap = false; turn(-Math.sign(x) * (Math.PI / 6)); } else if (Math.abs(x) < 0.35) h.snap = true;
+    if (Math.abs(y) > 0.6 && Math.abs(x) < 0.4) walk(0, y, dt, speed);
+  } else if (x || y) walk(x, y, dt, speed);
+}
 const _q = new THREE.Quaternion();
 function stepHands(dt) {
   let mark = null;
@@ -339,14 +352,7 @@ function stepHands(dt) {
     const near = h.held ? null : targets().find((t) => inside(t, h.p, 0.03)) || null;
     if (near && near !== h.touch) { buzz(h, 0.8, 80); near.poke("boop"); }
     h.touch = near;
-    // sticks
-    const ax = h.src.gamepad ? h.src.gamepad.axes : null;
-    if (!ax || ax.length < 4) continue;
-    const x = Math.abs(ax[2]) > 0.14 ? ax[2] : 0, y = Math.abs(ax[3]) > 0.14 ? ax[3] : 0;
-    if (h.src.handedness === "right") {
-      if (Math.abs(x) > 0.6 && h.snap) { h.snap = false; turn(-Math.sign(x) * (Math.PI / 6)); } else if (Math.abs(x) < 0.35) h.snap = true;
-      if (Math.abs(y) > 0.6 && Math.abs(x) < 0.4) walk(0, y, dt);
-    } else if (x || y) walk(x, y, dt);
+    sticks(h, dt);
   }
   marker.visible = !!mark;
   if (mark) { marker.position.set(mark.x, 0.03, mark.z); marker.rotation.y = g.time; const s = 1 + Math.sin(g.time * 5) * 0.06; marker.scale.set(s, 1, s); }
@@ -360,27 +366,71 @@ function walk(x, y, dt, speed = 2.3) {
 const keys = new Set(), look = { yaw: 0, pitch: -0.05 };
 let drag = null, flat = false;
 const typing = (e) => e.target && /^(INPUT|BUTTON|A)$/.test(e.target.tagName) && (e.key === "Enter" || e.key === " ");
-addEventListener("keydown", (e) => { if (!flat || typing(e)) return; keys.add(e.code); if (e.code === "Space") { e.preventDefault(); if (!e.repeat) toss(); } if (e.code.startsWith("Arrow")) e.preventDefault(); });
-addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("keydown", (e) => {
+  if (!flat || typing(e)) return;
+  if (battle && battle.on) {
+    if (!duel.paused) keys.add(e.code);
+    if (e.repeat || duel.paused || battle.over) return;
+    if (e.code === "KeyR") battle.arms.reload(); else if (e.code === "KeyG" || e.code === "Space") { e.preventDefault(); battle.lobFlat(); } else if (/^Digit[1-4]$/.test(e.code)) battle.arms.pickGun(Number(e.code[5]) - 1); else if (e.code === "ShiftLeft") duel.raise = true;
+    return;
+  }
+  keys.add(e.code); if (e.code === "Space") { e.preventDefault(); if (!e.repeat) toss(); } if (e.code.startsWith("Arrow")) e.preventDefault();
+});
+addEventListener("keyup", (e) => { keys.delete(e.code); if (e.code === "ShiftLeft") duel.raise = false; });
 addEventListener("blur", () => keys.clear());
 const cv = $("view");
-cv.addEventListener("pointerdown", (e) => { if (!flat) return; Sound.unlock(); drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointerdown", (e) => { if (!flat) return; Sound.unlock(); if (battle && battle.on) { if (e.button === 2) duel.raise = true; else if (!duel.paused && !battle.over) battle.arms.down = true; if (!document.pointerLockElement && !battle.over) lock(); return; } drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); });
 cv.addEventListener("pointermove", (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY;
+  if (battle && battle.on) { if (flat && !duel.paused && !battle.over && Math.abs(e.movementX) + Math.abs(e.movementY) < 420) { // (taking the pointer can send one wild jump)
+    look.yaw -= e.movementX * 0.0023; look.pitch = Math.max(-1.35, Math.min(1.35, look.pitch - e.movementY * 0.0023)); } return; }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
   look.yaw += dx * 0.0042; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + dy * 0.0042));
 });
-cv.addEventListener("pointerup", (e) => { if (drag && drag.m < 9) { const a = aimAt(e.clientX, e.clientY); if (a.t) a.t.poke("point"); else if (a.ground) glide = a.ground; } drag = null; });
+cv.addEventListener("pointerup", (e) => { if (battle && battle.on) { if (e.button === 2) duel.raise = false; else battle.arms.down = false; return; } if (drag && drag.m < 9) { const a = aimAt(e.clientX, e.clientY); if (a.t) a.t.poke("point"); else if (a.ground) glide = a.ground; } drag = null; });
 cv.addEventListener("pointercancel", () => (drag = null));
+cv.addEventListener("contextmenu", (e) => { if (battle && battle.on) e.preventDefault(); });
+cv.addEventListener("wheel", (e) => { if (battle && battle.on && flat && !duel.paused) { e.preventDefault(); if (Math.abs(e.deltaY) > 4 && g.time > (duel.wheel || 0)) { duel.wheel = g.time + 0.14; battle.arms.pickGun(battle.arms.i + Math.sign(e.deltaY)); } } }, { passive: false });
 const mouse = { x: -1, y: -1 };
 function aimAt(x, y) { const d = new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera), o = camera.getWorldPosition(V()); return aim(o, d.sub(o).normalize()); }
 function toss() { const b = newBall(), o = camera.getWorldPosition(V()); b.mesh.position.copy(o).addScaledVector(g.gaze, 0.4); b.mesh.position.y -= 0.15; b.vx = g.gaze.x * 10; b.vy = g.gaze.y * 10 + 2.2; b.vz = g.gaze.z * 10; Sound.play("throw"); }
+
+/* ---------------------------------------------------------------- battle mode */
+const duel = { paused: false, raise: false }; // the on-screen version's own state
+function lock() { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* some browsers don't allow it; the mouse still aims */ } }
+document.addEventListener("pointerlockchange", () => { if (flat && battle && battle.on && !battle.over && !document.pointerLockElement) pause(true); });
+function pause(on) { duel.paused = on; $("pause").hidden = !on; duel.raise = false; keys.clear(); if (battle) battle.arms.down = false; }
+// The peaceful town steps aside, and comes back when the fight is over.
+function stage(fighting) {
+  for (const p of [...g.pals, ...g.glims]) { p.root.visible = !fighting; g.bubbles.clear(p); }
+  for (const d of g.ducks) d.mesh.visible = !fighting;
+  for (const p of g.presents) p.mesh.visible = !fighting;
+  for (const b of g.balls) { b.live = false; b.mesh.visible = false; }
+  for (const h of hands) { if (h.held) release(h); h.beam.visible = h.dot.visible = false; }
+  g.snowman.visible = true; g.star.visible = true; g.party = 0; g.banner.visible = false; g.board.p.m.visible = true;
+  marker.visible = false; document.body.classList.toggle("fighting", fighting);
+  if (!fighting) { U.uLP.value[7].set(PLACES.menorah[0], 1.75, PLACES.menorah[1], 5); g.nightGoal = 0; }
+}
+function fight(vr) { stage(true); $("end").hidden = true; pause(false); look.pitch = 0; g.fightAt = 0; rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1] - 1.4); if (!vr) { rig.rotation.y = 0; camera.position.set(0, 1.6, 0); look.yaw = 0; } camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); battle.start(vr); }
+function peace() { stage(false); $("end").hidden = true; $("pause").hidden = true; duel.paused = false; if (document.pointerLockElement) document.exitPointerLock(); }
+const war = {
+  // the numbers on screen (in the headset they are on the back of your shield)
+  page(s) { if (!s || g.vr) return; $("hp").style.width = `${(100 * s.hp) / s.max}%`; $("hp").style.background = s.col; $("hpn").textContent = s.hp; $("left").textContent = s.left; $("bombs").textContent = s.bombs; $("gun").textContent = s.gun; $("ammo").textContent = s.ammo; [...$("slots").children].forEach((e, i) => e.classList.toggle("on", i === s.i)); },
+  done(over, stats) {
+    if (g.vr) return;
+    if (document.pointerLockElement) document.exitPointerLock();
+    $("endt").textContent = over === "won" ? "The town is yours." : "You died."; $("end").classList.toggle("won", over === "won");
+    $("stats").replaceChildren(...stats.flatMap(([k, v]) => { const a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = k; b.textContent = v; return [a, b]; }));
+    $("end").hidden = false; $("again").focus();
+  },
+};
 function stepFlat(dt) {
   const k = (...c) => (c.some((q) => keys.has(q)) ? 1 : 0);
   look.yaw += (k("ArrowLeft", "KeyQ") - k("ArrowRight", "KeyE")) * dt * 1.7;
   const x = k("KeyD") - k("KeyA"), y = k("KeyS", "ArrowDown") - k("KeyW", "ArrowUp");
   camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
+  if (battle.on) { battle.moving = !!(x || y) && !battle.over; if (battle.moving) walk(x, y, dt, duel.raise ? 1.9 : 3); return; }
   if (x || y) { glide = null; walk(x, y, dt, 2.8); }
   if (glide) { const dx = glide.x - g.head.x, dz = glide.z - g.head.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.4); const was = g.head.x + g.head.z; if (d > 0.08) step((dx / d) * s, (dz / d) * s); if (d <= 0.08 || Math.abs(g.head.x + g.head.z - was) < 1e-5) glide = null; }
   for (const t of targets()) t.hover = false;
@@ -393,9 +443,10 @@ let autoAt = 14, fwAt = 0, crackleAt = 0;
 function tick(dt) {
   g.time += dt; U.uTime.value = g.time; targetList = null;
   camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); g.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(_q));
-  if (renderer.xr.isPresenting) stepHands(dt); else if (flat) stepFlat(dt);
+  const vr = renderer.xr.isPresenting, war = battle.on;
+  if (!war && vr) stepHands(dt); else if (!vr && flat && !(war && duel.paused)) stepFlat(dt);
 
-  if (g.night !== g.nightGoal) { const s = Math.sign(g.nightGoal - g.night); g.night = Math.max(0, Math.min(1, g.night + (s * dt) / 3.2)); if (g.night === 0 || g.night === 1) g.night = g.nightGoal; setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); }
+  if (g.night !== g.nightGoal) { const d = g.nightGoal - g.night, s = dt / 3.2; g.night = Math.abs(d) <= s ? g.nightGoal : g.night + Math.sign(d) * s; setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); }
   const n = U.uNight.value, C = U.uLC.value, fl = 0.88 + 0.12 * Math.sin(g.time * 11) * Math.sin(g.time * 7.3);
   const tw = 0.92 + 0.08 * Math.sin(g.time * 2.6);
   C[0].set(1.0, 0.62, 0.34).multiplyScalar(n * 1.25 * tw * (g.done ? 1.35 : 1));
@@ -404,10 +455,12 @@ function tick(dt) {
   C[6].set(1.0, 0.6, 0.25).multiplyScalar(n * 0.65);
   C[7].set(1.0, 0.66, 0.28).multiplyScalar(g.menorahLit ? (0.25 + n * 0.9) * fl : 0);
 
-  for (const p of g.pals) p.update(dt, g.head);
-  for (const p of g.glims) p.update(dt, g.head);
-  g.duckRow.update(dt);
-  stepPresents(dt); stepBalls(dt);
+  if (war) { if (vr ? renderer.xr.getSession().visibilityState !== "hidden" && renderer.xr.getSession().visibilityState !== "visible-blurred" : !duel.paused) battle.tick(dt, { vr, raise: duel.raise }); } else {
+    for (const p of g.pals) p.update(dt, g.head);
+    for (const p of g.glims) p.update(dt, g.head);
+    g.duckRow.update(dt);
+    stepPresents(dt); stepBalls(dt);
+  }
 
   const b = g.bell; b.cool -= dt; b.swing *= Math.exp(-dt * 0.8); b.rotation.x = Math.sin(g.time * 6) * 0.62 * b.swing; b.mat.uniforms.uHi.value = b.hover ? 0.5 : 0;
   const sm = g.snowman; sm.wob *= Math.exp(-dt * 2.2); sm.body.rotation.z = Math.sin(g.time * 13) * 0.12 * sm.wob; sm.mat.uniforms.uHi.value = sm.hover ? 0.28 : 0; sm.pieces.update(dt);
@@ -420,19 +473,21 @@ function tick(dt) {
   if ((crackleAt -= dt) < 0) { crackleAt = 0.13; Sound.crackle(Math.hypot(g.head.x - PLACES.fire[0], g.head.z - PLACES.fire[1])); }
 
   // left alone, the village puts on its own show, like the screensaver
-  if ((autoAt -= dt) < 0) {
+  if (!war && (autoAt -= dt) < 0) {
     autoAt = rnd(13, 22);
     const free = g.pals.filter((p) => !p.busy && ["shark", "cactus", "ember", "sticker", "choccy", "bucket", "robot", "popper"].includes(p.id) && Math.hypot(p.x - g.head.x, p.z - g.head.z) > 1.4 && !(p.id === "ember" && g.menorahLit));
     if (free.length) { const p = pick(free); p.busy = true; p.run(p.act(p, g, "auto", false)); }
   }
-  if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.max(0, Math.min(1, g.party / 3, (48 - g.party) / 2)); if (g.party <= 0) Sound.tune("wish"); } else g.banner.visible = false;
+  if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (!war && Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.max(0, Math.min(1, g.party / 3, (48 - g.party) / 2)); if (g.party <= 0) Sound.tune("wish"); } else g.banner.visible = false;
 
   g.fx.update(dt); g.bubbles.update(dt, g.head);
   const S = g.shadows; S.begin();
-  for (const p of g.pals) if (!p.gone) S.put(p.x, p.z, p.rad * 0.92, p.y);
-  for (const d of g.ducks) S.put(d.x, d.z, 0.16, d.mesh.position.y);
-  for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
-  if (g.snowmanUp) S.put(PLACES.snowman[0], PLACES.snowman[1], 0.4);
+  if (war) { for (const f of battle.foes) if (!f.out) S.put(f.x, f.z, f.rad * 0.95 * f.up, f.y); for (const q of battle.live) S.put(q.x, q.z, 0.12, q.y); for (const q of battle.heads) S.put(q.x, q.z, q.r, q.y); for (const q of battle.shots.list) if (!q.dead && q.mesh) S.put(q.x, q.z, 0.12, q.y); } else {
+    for (const p of g.pals) if (!p.gone) S.put(p.x, p.z, p.rad * 0.92, p.y);
+    for (const d of g.ducks) S.put(d.x, d.z, 0.16, d.mesh.position.y);
+    for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
+  }
+  if (g.snowmanUp && g.snowman.visible) S.put(PLACES.snowman[0], PLACES.snowman[1], 0.4);
   for (const q of g.balls) if (q.live) S.put(q.mesh.position.x, q.mesh.position.z, 0.06, q.mesh.position.y);
   S.end();
   g.world.update(g.time, g.head);
@@ -453,35 +508,44 @@ function pace(gap) {
 
 /* ---------------------------------------------------------------- starting up */
 const status = (t) => ($("status").textContent = t);
-function begin(vr) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun) { g.begun = true; setTimeout(() => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }, 1300); setTimeout(() => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }, 5600); } }
-async function enterVR() {
-  begin(true);
+function begin(vr, fighting) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun && !fighting) { g.begun = true; setTimeout(() => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }, 1300); setTimeout(() => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }, 5600); } }
+async function enterVR(fighting) {
+  begin(true, fighting);
   try {
     const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking", "layers"] });
     Sound.inXR = true;
-    s.addEventListener("end", () => { Sound.inXR = false; camera.position.set(0, 1.6, 0); rig.rotation.y = 0; look.yaw = 0; resize(); showCard(true); });
+    s.addEventListener("end", () => { Sound.inXR = false; if (battle.on) { battle.stop(); } camera.position.set(0, 1.6, 0); rig.rotation.y = 0; look.yaw = 0; resize(); showCard(true); });
     if (s.updateTargetFrameRate && s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(72)) s.updateTargetFrameRate(72).catch(() => {});
     showCard(false); flat = false;
     rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1]); rig.rotation.y = 0;
     await renderer.xr.setSession(s);
+    if (fighting) setTimeout(() => renderer.xr.isPresenting && fight(true), 500); // once the headset knows where you stand
   } catch (e) { showCard(true); status("VR didn't start: " + (e && e.message ? e.message : e)); }
 }
 function showCard(on) { $("card").hidden = !on; $("hud").hidden = on; if (on) flat = false; }
-$("vr").addEventListener("click", enterVR); $("vr2").addEventListener("click", enterVR);
-$("look").addEventListener("click", () => { begin(false); showCard(false); flat = true; });
+const flatFight = () => { begin(false, true); showCard(false); flat = true; fight(false); lock(); };
+const flatVisit = () => { begin(false); showCard(false); flat = true; };
+$("fight").addEventListener("click", () => ($("fight").dataset.vr ? enterVR(true) : flatFight()));
+$("vr").addEventListener("click", () => ($("fight").dataset.vr ? enterVR(false) : flatVisit()));
+$("vr2").addEventListener("click", () => enterVR(false));
+$("fight2").addEventListener("click", flatFight); $("look").addEventListener("click", flatVisit);
+$("again").addEventListener("click", () => { fight(false); lock(); });
+$("resume").addEventListener("click", () => { pause(false); lock(); });
+for (const id of ["leave", "leave2"]) $(id).addEventListener("click", () => battle.stop());
 $("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound").textContent = on ? "Sound: on" : "Sound: off"; });
 
 (async () => {
   try { await Promise.all([document.fonts.load("38px Monocraft"), document.fonts.load("700 76px 'Mountains of Christmas'")]); } catch { /* fall back to system fonts */ }
   await new Promise((r) => setTimeout(r, 30)); // let the card paint first
   build();
+  battle = new Battle({ g, rig, camera, hands, buzz, sticks: (h, dt) => sticks(h, dt, 2.6), hopTo, page: (s) => war.page(s), done: (o, s) => war.done(o, s), peace });
   let last = 0;
   if (!QA) renderer.setAnimationLoop((t) => { const gap = (t - last) / 1000; last = t; pace(gap); tick(Math.min(0.05, Math.max(0.001, gap))); renderer.render(scene, camera); });
   document.body.classList.add("ready");
   const ok = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false;
-  $("vr").hidden = $("vr2").hidden = !ok;
-  $("look").disabled = false;
-  $("look").classList.toggle("green", !ok);
-  status(ok ? "Sit or stand with a little room around you." : "To step inside in VR, open this page in the browser on your Meta Quest.");
-  window.GW = { g, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
+  const mouse = matchMedia("(any-pointer: fine)").matches; // the on-screen fight needs a mouse and keys
+  $("vr2").hidden = !ok; $("fight").dataset.vr = ok ? "1" : ""; $("screen").hidden = !ok || !mouse;
+  $("vr").disabled = false; $("fight").disabled = !ok && !mouse;
+  status(ok ? "Stand with some room around you. Hold a controller in each hand." : mouse ? "To step inside in VR, open this page in the browser on your Meta Quest." : "Fighting needs a VR headset, or a computer with a mouse. You can still visit in peace.");
+  window.GW = { g, battle, DIAL, fight, peace, duel, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
 })().catch((e) => { console.error(e); status("Something went wrong while building the village. Try reloading."); });

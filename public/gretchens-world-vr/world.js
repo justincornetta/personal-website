@@ -218,6 +218,7 @@ export class World {
 
   /* ------------------------------------------------------------ baking */
   solid(x, y, z) { return this.v.at(gx0(x), Math.floor(y / S), gz0(z)); }
+  colour(x, y, z) { return this.v.pal[this.solid(x, y, z)] || 0; }
   // Is a person-sized circle here blocked? (walls, not snow or low steps)
   blocked(x, z, r = 0.24) {
     if (Math.hypot(x, z / 0.8) > RADIUS) return true;
