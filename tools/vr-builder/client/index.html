@@ -10,6 +10,23 @@
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="versions"></div>
+<div id="catch" hidden></div>
+<p id="pill" role="status" hidden><i></i><span></span></p>
+<p id="toast" role="status" hidden><b></b><span></span></p>
+<form id="sheet" class="card" hidden>
+  <h2>Builder mode</h2>
+  <p id="news"></p>
+  <textarea id="say" rows="3" placeholder="What would you like to change?" aria-label="What would you like to change?"></textarea>
+  <div id="keys"></div>
+  <ol id="lately"></ol>
+</form>
+<section id="first" class="card" hidden>
+  <h2>Change the game while you play</h2>
+  <p>In the headset, hold <kbd>Y</kbd> on the left controller, point at something and say what you'd like. Let go, and Claude changes it while you play on.</p>
+  <p>That needs your microphone. It's only listened to while you hold the button.</p>
+  <div class="row"><button id="hear" type="button" class="go">Turn on the microphone</button><button id="deaf" type="button">Not now</button></div>
+</section>
+<input id="type" type="text" enterkeyhint="send" aria-label="What would you like to change?" tabindex="-1">
 <script id="boot" type="application/json">BOOT</script>
 <script type="module" src="/builder/builder.js"></script>
 </body>

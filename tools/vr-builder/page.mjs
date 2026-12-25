@@ -9,11 +9,11 @@ export const starts = (html) => MAP.test(html) && MAIN.test(html);
 export function page(html, { id, game, files }) {
   const at = (p) => `/v/${id}/${p}`, main = MAIN.exec(html)[1].slice(1);
   const scripts = [...files.keys()].filter((f) => f.endsWith(".js") && !f.startsWith("vendor/")).map((f) => at(`${game}/${f}`));
-  const boot = JSON.stringify({ main: at(main), scripts }).replace(/</g, "\\u003c");
+  const boot = JSON.stringify({ main: at(main), scripts }), map = JSON.parse(MAP.exec(html)[1]), safe = (json) => json.replace(/</g, "\\u003c");
+  map.imports.three = "/builder/three.js";
+  // (the import map has to be there before anything asks for a script)
   return html
-    .replace(/<link rel="preload"[^>]*as="script"[^>]*>\n?/g, "")
-    .replace(MAP, (_, json) => { const map = JSON.parse(json); map.imports.three = "/builder/three.js"; return `<script type="importmap">${JSON.stringify(map)}</script>`; })
-    .replace(MAIN, "")
-    .replace(/<head>/, () => `<head>\n<script>parent.vrb.boot(window, ${boot}, (u) => import(u));</script>`)
+    .replace(/<link rel="preload"[^>]*as="script"[^>]*>\n?/g, "").replace(MAP, "").replace(MAIN, "")
+    .replace(/<head>/, () => `<head>\n<script type="importmap">${safe(JSON.stringify(map))}</script>\n<script>parent.vrb.boot(window, ${safe(boot)}, (u) => import(u));</script>`)
     .replace(/<\/head>/, () => "<style>html, body { background: transparent !important; }</style>\n</head>");
 }

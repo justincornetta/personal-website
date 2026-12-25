@@ -10,13 +10,15 @@ import * as T from "three";
 
 const canvas = document.getElementById("stage"), holder = document.getElementById("versions");
 const versions = new Set();
+const mine = new WeakSet(); // builder mode's own things, which outlive every version
 let drawing = null; // the version that's using the graphics chip right now
+export const ours = (thing) => { mine.add(thing); return thing; };
 
 /* ---------------------------------------------------------------- tidying up after a version */
 // three.js listens for "dispose" on whatever it puts on the graphics chip. That
 // makes a complete list of what each version still has there.
 const { addEventListener: on, removeEventListener: off } = T.EventDispatcher.prototype;
-T.EventDispatcher.prototype.addEventListener = function (type, fn) { if (type === "dispose" && drawing) drawing.chip.add(this); return on.call(this, type, fn); };
+T.EventDispatcher.prototype.addEventListener = function (type, fn) { if (type === "dispose" && drawing && !mine.has(this)) drawing.chip.add(this); return on.call(this, type, fn); };
 T.EventDispatcher.prototype.removeEventListener = function (type, fn) { if (type === "dispose") for (const v of versions) v.chip.delete(this); return off.call(this, type, fn); };
 function as(v, fn) { const was = drawing; drawing = v; try { return fn(); } finally { drawing = was; } }
 
@@ -24,10 +26,10 @@ function as(v, fn) { const was = drawing; drawing = v; try { return fn(); } fina
 const made = new WeakMap();
 Error.stackTraceLimit = 14;
 const kinds = Object.fromEntries(["Mesh", "InstancedMesh", "SkinnedMesh", "Group", "Points", "Sprite", "Line", "LineSegments", "LineLoop"].map((k) => [k, { [k]: class extends T[k] { constructor(...a) { super(...a); made.set(this, new Error()); } } }[k]]));
-// "pals.js:22 < pals.js:345": the lines of the game that led to this object
+// "pals.js:22 < makePals pals.js:345": the lines of the game that led to this object
 export function origin(o) {
   const out = [], e = made.get(o);
-  if (e) for (const m of String(e.stack).matchAll(/\/v\/[0-9a-f]{40}\/[^/]+\/([^:)\s]+\.js):(\d+)/g)) { const s = `${m[1]}:${m[2]}`; if (!out.includes(s)) out.push(s); }
+  if (e) for (const m of String(e.stack).matchAll(/at (?:new )?(?:([\w$.]+) \()?[^\s()]*\/v\/[0-9a-f]{40}\/[^/]+\/([^:)\s]+\.js:\d+)/g)) { const s = `${m[1] && m[1].length > 2 ? `${m[1]} ` : ""}${m[2]}`; if (!out.includes(s)) out.push(s); }
   return out.slice(0, 4);
 }
 
@@ -41,6 +43,7 @@ const fit = () => { if (!real.xr.isPresenting) real.setSize(innerWidth, innerHei
 addEventListener("resize", fit);
 const speck = new T.WebGLRenderTarget(16, 16, { colorSpace: T.SRGBColorSpace }), film = new T.WebGLRenderTarget(800, 640, { samples: 4, colorSpace: T.SRGBColorSpace });
 speck.isXRRenderTarget = film.isXRRenderTarget = true; // so they get the same colours and shaders as the screen does
+film.texture.internalFormat = "RGBA8"; // (smooth edges need both of its halves to be the same kind)
 
 // A version may change settings of the renderer. They're only its own: first
 // remembers how each one was before anybody touched it.
@@ -49,11 +52,11 @@ function apply(v) {
   for (const [key, [thing, k, was]] of first) thing[k] = v && v.wishes.has(key) ? v.wishes.get(key) : was;
   for (const [k, args] of Object.entries(CALLS)) if (k !== "setPixelRatio" || !real.xr.isPresenting) real[k](...((v && v.wishes.get(k)) || args));
 }
-function standIn(v, thing, path, mine) {
+function standIn(v, thing, path, own) {
   const bound = new Map();
   return new Proxy(thing, {
     get(_, k) {
-      if (Object.hasOwn(mine, k)) return mine[k];
+      if (Object.hasOwn(own, k)) return own[k];
       if (v.wishes.has(path + String(k))) return v.wishes.get(path + String(k));
       const q = thing[k];
       if (typeof q !== "function") return q;
@@ -61,7 +64,7 @@ function standIn(v, thing, path, mine) {
       return bound.get(q);
     },
     set(_, k, value) {
-      if (Object.hasOwn(mine, k)) { mine[k] = value; return true; }
+      if (Object.hasOwn(own, k)) { own[k] = value; return true; }
       const key = path + String(k);
       if (!first.has(key)) first.set(key, [thing, k, thing[k]]);
       v.wishes.set(key, value);
@@ -72,14 +75,14 @@ function standIn(v, thing, path, mine) {
 }
 function rendererFor(v, opt = {}) {
   if (v.renderer) return v.renderer;
-  const mine = {
+  const own = {
     domElement: opt.canvas || v.win.document.createElement("canvas"), xr: xrFor(v), shadowMap: standIn(v, real.shadowMap, "shadowMap.", {}),
     render: (scene, camera) => as(v, () => render(v, scene, camera)),
     setAnimationLoop: (fn) => { v.loop = fn; },
     setSize() {}, dispose() {}, forceContextLoss() {}, forceContextRestore() {},
   };
-  for (const k of Object.keys(CALLS)) mine[k] = (...a) => { v.wishes.set(k, a.map((q) => (q && q.isColor ? q.clone() : q))); if (v === stage.now && !(k === "setPixelRatio" && real.xr.isPresenting)) real[k](...a); };
-  return (v.renderer = standIn(v, real, "", mine));
+  for (const k of Object.keys(CALLS)) own[k] = (...a) => { v.wishes.set(k, a.map((q) => (q && q.isColor ? q.clone() : q))); if (v === stage.now && !(k === "setPixelRatio" && real.xr.isPresenting)) real[k](...a); };
+  return (v.renderer = standIn(v, real, "", own));
 }
 
 const standInFor = (v) => function WebGLRenderer(opt) { return rendererFor(v, opt); };
@@ -102,12 +105,12 @@ function wrap(src) {
 function xrFor(v) {
   const bus = (v.bus = new T.EventDispatcher()), copies = (v.copies = []);
   const pair = (i) => (copies[i] ||= { ray: blank(), grip: blank(), hand: null });
-  const mine = {
+  const own = {
     getController: (i) => pair(i).ray, getControllerGrip: (i) => pair(i).grip,
     getHand(i) { const p = pair(i); real.xr.getHand(i); if (!p.hand) { p.hand = blank(); p.hand.joints = {}; p.hand.inputState = { pinching: false }; } return p.hand; },
     addEventListener: (...a) => bus.addEventListener(...a), removeEventListener: (...a) => bus.removeEventListener(...a), hasEventListener: (...a) => bus.hasEventListener(...a), dispatchEvent: (e) => bus.dispatchEvent(e),
   };
-  return standIn(v, real.xr, "xr.", mine);
+  return standIn(v, real.xr, "xr.", own);
 }
 function pass(v, i, type, data) { const p = v && v.copies && v.copies[i]; if (p) for (const g of [p.ray, p.grip, p.hand]) if (g) g.dispatchEvent({ type, data: wrap(data) }); }
 for (const i of [0, 1]) {
@@ -143,12 +146,15 @@ export const stage = {
   real, canvas, now: null, frozen: false, dark: false, ui: new T.Group(),
   each() {}, press() {}, session() {}, crashed() {},
   get vr() { return real.xr.isPresenting; },
+  get xr() { return real.xr.getSession(); },
   // What you're looking at: the scene, the camera, and the play space you stand in
   get view() { return stage.now && stage.now.last && !stage.dark ? stage.now.last : [limbo.scene, limbo.camera]; },
   // Resolves after n more frames have been drawn
   settle: (n) => new Promise((ok, no) => waiting.push({ at: frames + n, ok, no })),
   freeze(on) { stage.frozen = on; if (stage.now) stage.now.hush(on); },
   source: (hand) => live.find((s) => s && s.handedness === hand) || null,
+  hand: (i) => (live[i] ? live[i].handedness : null),
+  buzz(hand, strength, ms) { const p = stage.source(hand), a = p && p.gamepad && (p.gamepad.vibrationActuator || (p.gamepad.hapticActuators && p.gamepad.hapticActuators[0])); if (a && a.pulse) Promise.resolve(a.pulse(strength, ms)).catch(() => {}); },
   // Where a controller is and where it points, in the world
   aim(hand, o, d, q) {
     const i = live.findIndex((s) => s && s.handedness === hand);
@@ -174,7 +180,10 @@ function frame(t, xr) {
     if (stage.vr) real.xr.updateCamera(camera);
     if (stage.dark && v && v.last && v.last[1].parent) { v.last[1].parent.matrixWorld.decompose(limbo.rig.position, limbo.rig.quaternion, limbo.rig.scale); }
     stage.each(dt, t);
-    if (stage.now && stage.now.loop && !stage.frozen) { try { as(stage.now, () => stage.now.loop(t - lost, xr)); } catch (e) { if (stage.dark) for (const w of waiting.splice(0)) w.no(e); else stage.crashed(stage.now, e); } }
+    const now = stage.now;
+    if (now && now.loop && !stage.frozen) {
+      try { as(now, () => now.loop(t - lost, xr)); now.falls = 0; } catch (e) { now.falls++; if (stage.dark) for (const w of waiting.splice(0)) w.no(e); else stage.crashed(now, e); }
+    }
     if (!drew) { const [scene, camera] = stage.view; show(stage.dark ? null : stage.now, scene, camera); }
     frames++; waiting = waiting.filter((w) => frames < w.at || w.ok());
   } finally { inFrame = false; }
@@ -208,9 +217,9 @@ export async function photograph(scene, camera) {
 /* ---------------------------------------------------------------- versions */
 const later = (ms, why) => new Promise((_, no) => setTimeout(() => no(new Error(why)), ms));
 export class Version {
-  // on: { error(version, error), key(event), touch() }
+  // on: { error(version, error), key(event), touch(), move(event) }
   constructor(id, adapter, on) {
-    Object.assign(this, { id, adapter, on, chip: new Set(), wishes: new Map(), sounds: [], loop: null, last: null, renderer: null, copies: null, bus: null, gone: false, started: false });
+    Object.assign(this, { id, adapter, on, chip: new Set(), wishes: new Map(), sounds: [], quiet: null, loop: null, last: null, renderer: null, copies: null, bus: null, gone: false, falls: 0 }); // falls: how many frames in a row went wrong
     versions.add(this);
     const f = (this.frame = document.createElement("iframe"));
     f.className = "waiting"; f.title = "The game";
@@ -234,7 +243,7 @@ export class Version {
     const say = win.console.error;
     win.console.error = (...a) => { say.apply(win.console, a); const e = a.find((q) => q instanceof win.Error || q instanceof Error); if (e) oops(e); };
     for (const k of ["keydown", "keyup"]) win.addEventListener(k, (e) => this.on.key(e), true);
-    win.addEventListener("pointerdown", () => this.on.touch(), true);
+    win.addEventListener("pointerdown", () => this.on.touch(), true); win.addEventListener("pointermove", (e) => this.on.move(e), true);
     // Fetch and compile everything ahead of time
     Promise.all(scripts.map((src) => new Promise((ok, no) => { const l = win.document.createElement("link"); l.rel = "modulepreload"; l.href = src; l.onload = ok; l.onerror = () => no(new Error(`${src} didn't load`)); win.document.head.append(l); }))).then(() => this.ok(), this.no);
   }
@@ -243,7 +252,6 @@ export class Version {
   // Build the world, out of sight. Rejects if it can't be done.
   async start() {
     await this.fetched;
-    this.started = true;
     let fail; const failed = new Promise((_, no) => { fail = no; });
     failed.catch(() => {});
     const tell = this.on.error;
@@ -260,7 +268,14 @@ export class Version {
     if (this.copies) { follow(this); live.forEach((s, i) => { if (s) pass(this, i, "connected", s); }); }
   }
   leave() { this.frame.className = "waiting"; live.forEach((s, i) => { if (s) pass(this, i, "disconnected", s); }); stage.now = null; }
-  hush(on) { for (const a of this.sounds) if (a.state !== "closed") (on ? a.suspend() : a.resume()).catch(() => {}); if (this.adapter.hush) this.adapter.hush(this.win, on); }
+  // Silence, for as long as builder mode has your attention
+  hush(on) {
+    if (on === !!this.quiet) return;
+    if (on) this.quiet = this.sounds.filter((a) => a.state === "running");
+    for (const a of this.quiet) if (a.state !== "closed") (on ? a.suspend() : a.resume()).catch(() => {});
+    if (!on) this.quiet = null;
+    if (this.adapter.hush) this.adapter.hush(this.win, on);
+  }
   remove() {
     if (this.gone) return;
     if (stage.now === this) this.leave();
