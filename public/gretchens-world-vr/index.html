@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Gretchen's World VR</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23e0313a' d='M1 3h7v6H1z'/%3E%3Cpath fill='%23f5c542' d='M4 3h1v6H4zM0 3h9v2H0zM2 1h2v2H2zM5 1h2v2H5z'/%3E%3C/svg%3E">
+<link rel="preload" href="/gretchens-world-vr/vendor/three.module.min.js" as="script" crossorigin>
+<script type="importmap">{ "imports": { "three": "/gretchens-world-vr/vendor/three.module.min.js" } }</script>
+<style>
+@font-face { font-family: "Monocraft"; src: url(/gretchens-world-vr/fonts/Monocraft.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: "Mountains of Christmas"; font-weight: 700; src: url(/gretchens-world-vr/fonts/MountainsofChristmas-Bold.ttf) format("truetype"); font-display: swap; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1433; color: #fff; font-family: "Monocraft", ui-monospace, Menlo, monospace; -webkit-tap-highlight-color: transparent; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; opacity: 0; transition: opacity 1s ease; }
+.ready #view { opacity: 1; }
+#card { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; overflow: auto; }
+.cover { width: min(560px, 100%); padding: 34px 30px 28px; text-align: center; background: #b3202a; border: 5px solid #f5c542; border-radius: 14px; box-shadow: 0 0 0 5px #7f1219, 0 24px 70px rgba(3, 6, 18, .6); }
+h1 { margin: 0 0 14px; font: 700 clamp(44px, 11vw, 72px)/1 "Mountains of Christmas", serif; text-shadow: 0 3px 0 #4d0a10; }
+p { margin: 0 0 20px; font-size: 16px; line-height: 1.55; color: #ffe7c2; }
+.row { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+button { font: inherit; font-size: 18px; min-height: 52px; padding: 12px 26px 13px; color: #fff; background: #7f1219; border: 3px solid #1a1a1a; box-shadow: inset -3px -4px 0 #5c0a11, inset 3px 3px 0 #b8434b; cursor: pointer; }
+button:hover:not(:disabled) { filter: brightness(1.12); }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+button:disabled { opacity: .5; cursor: default; }
+.green { background: #3e8f3a; box-shadow: inset -3px -4px 0 #2a6127, inset 3px 3px 0 #79c66f; }
+.big { font-size: 26px; min-height: 76px; padding: 18px 44px 20px; }
+#status { margin: 20px 0 0; font-size: 14px; min-height: 3.1em; }
+#hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; justify-content: space-between; pointer-events: none; }
+#hud span { background: rgba(10, 16, 40, .74); padding: 9px 13px; font-size: 13px; line-height: 1.45; }
+#hud div { display: flex; gap: 10px; }
+#hud button { pointer-events: auto; font-size: 14px; min-height: 44px; padding: 8px 14px; white-space: nowrap; }
+.touch { display: none; }
+@media (hover: none) { .touch { display: inline; } .mouse { display: none; } }
+@media (max-width: 560px) { #hud { flex-direction: column-reverse; align-items: stretch; } #hud div { justify-content: flex-end; } }
+@media (prefers-reduced-motion: reduce) { #view { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A snowy pixel village in 3D"></canvas>
+<main id="card">
+  <div class="cover">
+    <h1>Gretchen's World</h1>
+    <p>Step into the snow. Meet the pals, ring the bell, throw a snowball or two.</p>
+    <div class="row">
+      <button id="vr" class="green big" type="button" hidden>Enter VR</button>
+      <button id="look" type="button" disabled>Look around on this screen</button>
+    </div>
+    <p id="status" role="status">Building the village...</p>
+  </div>
+</main>
+<div id="hud" hidden>
+  <span><b class="mouse">Drag to look, click to say hi or walk. WASD moves, Space throws a snowball.</b><b class="touch">Drag to look. Tap anyone to say hi, tap the snow to walk.</b></span>
+  <div><button id="sound" type="button">Sound: on</button><button id="vr2" class="green" type="button" hidden>Enter VR</button></div>
+</div>
+<script type="module" src="/gretchens-world-vr/main.js"></script>
+</body>
+</html>

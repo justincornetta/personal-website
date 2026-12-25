@@ -1,0 +1,475 @@
+// Gretchen's World VR: ties the village, the characters, the sound and your
+// hands together. Works in a headset (WebXR) and, with a mouse, keys or a
+// finger, on any screen.
+import * as THREE from "three";
+import { U, Vox, voxMat } from "./voxel.js";
+import { World, PLACES, RADIUS, setNight } from "./world.js";
+import * as M from "./models.js";
+import { Particles, Pieces, Bubbles, Shadows, Sign, canvasPlane } from "./fx.js";
+import { makePals, Ducks, CAST } from "./pals.js";
+import { Sound } from "./sound.js";
+
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
+const QA = location.hash.includes("qa"); // QA shortcut: #qa builds the world but leaves the clock to the tester
+const CONFETTI = [0xe0313a, 0xf5c542, 0x3cb043, 0x5ad1ff, 0xff8bd0, 0xffffff];
+
+/* ---------------------------------------------------------------- renderer */
+const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType("local-floor");
+renderer.xr.setFoveation(0.5);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(68, 1, 0.05, 400);
+const rig = new THREE.Group(); // you: moving this moves your whole play space
+rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1]);
+camera.position.y = 1.6;
+rig.add(camera);
+scene.add(rig);
+function resize() { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 82 : 68; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+resize();
+
+const blinkQuad = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0x05070f, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+blinkQuad.position.z = -0.4; blinkQuad.renderOrder = 1000; blinkQuad.visible = false; blinkQuad.frustumCulled = false;
+camera.add(blinkQuad);
+
+/* ---------------------------------------------------------------- the game */
+const g = {
+  scene, time: 0, night: 0, nightGoal: 0, met: new Set(), done: false, menorahLit: false, snowmanUp: true,
+  head: new THREE.Vector3(0, 1.6, 5.4), gaze: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0), presents: [], balls: [],
+};
+const V = () => new THREE.Vector3();
+
+function build() {
+  setNight(0);
+  g.world = new World(scene);
+  g.fx = new Particles(scene);
+  g.bubbles = new Bubbles(scene);
+  g.shadows = new Shadows(scene);
+  makePals(g);
+  g.ducks = null;
+  const ducks = new Ducks(g);
+  g.duckRow = ducks; g.ducks = ducks.list;
+
+  // the bell
+  const b = M.bell(), bell = (g.bell = new THREE.Group()), bm = new THREE.Mesh(b.v.mesh({ s: b.s, oy: 17 }), voxMat());
+  bell.add(bm); bell.position.set(PLACES.bell[0], 2.5, PLACES.bell[1]); scene.add(bell);
+  Object.assign(bell, { swing: 0, cool: 0, r: 0.62, mat: bm.material, mid: () => new THREE.Vector3(PLACES.bell[0], 2.08, PLACES.bell[1]), poke: ringBell, top: () => new THREE.Vector3(PLACES.bell[0], 2.95, PLACES.bell[1]) });
+  // the snowman
+  const sm = M.snowman(), man = (g.snowman = new THREE.Group()), mm = new THREE.Mesh(sm.v.mesh({ s: sm.s }), voxMat());
+  man.add(mm); man.position.set(PLACES.snowman[0], 0, PLACES.snowman[1]); man.rotation.y = 0.35; scene.add(man);
+  Object.assign(man, { body: mm, mat: mm.material, pieces: new Pieces(man, sm, 2), r: 0.8, wob: 0, mid: () => new THREE.Vector3(PLACES.snowman[0], 0.8, PLACES.snowman[1]), top: () => new THREE.Vector3(PLACES.snowman[0], 1.72, PLACES.snowman[1]), poke() { this.wob = 1; g.bubbles.say(this, pick(["Brr.", "Do you smell carrots?", "Is Popper behind me?"]), 2.4); Sound.talk(330, 5, this.mid()); } });
+  // the menorah, and the star that waits for everyone
+  const me = M.menorah(), mt = new THREE.Mesh(me.v.mesh({ s: me.s }), voxMat());
+  mt.position.set(PLACES.menorah[0], 1.0, PLACES.menorah[1]); scene.add(mt);
+  g.flames = new THREE.Mesh(me.flames.mesh({ s: me.s }), voxMat()); g.flames.position.copy(mt.position); g.flames.visible = false; scene.add(g.flames);
+  const st = M.star(); g.star = new THREE.Mesh(st.v.mesh({ s: st.s }), voxMat()); g.star.position.copy(g.world.starAt); g.star.material.uniforms.uGlow.value = 0.45; scene.add(g.star);
+  // toy versions of everyone on the shelf in Gretchen's cabin
+  const sh = g.world.shelf;
+  [M.shark(), M.cactus(), M.choccy(), M.robot(), M.ember()].forEach((m, i) => { const t = new THREE.Mesh(m.v.mesh({ s: 0.0085 }), voxMat()); t.position.set(sh.x + 0.32, sh.y - 0.02, sh.z - 0.54 + i * 0.255); t.rotation.y = -1.5708; scene.add(t); });
+  makeSigns();
+
+  g.lamps = g.world.lampAt;
+  const L = U.uLP.value;
+  L[0].set(PLACES.tree[0], 2.4, PLACES.tree[1], 9);
+  g.lamps.forEach((p, i) => L[1 + i].set(p.x, p.y, p.z, 7.5));
+  L[5].set(PLACES.fire[0] - 0.35, 0.75, PLACES.fire[1], 5.5);
+  L[6].set(0.2, 2.2, -5.4, 7.5);
+  L[7].set(PLACES.menorah[0], 1.75, PLACES.menorah[1], 5);
+  const ball = new Vox(8, 8, 8); ball.ball(4, 4, 4, 3.9, 3.9, 3.9, 0xf8fbff);
+  g.ballGeo = ball.mesh({ s: 0.0165, oy: 4 });
+  g.presentGeo = [0, 1, 2, 3].map((i) => { const p = M.present(i); return p.v.mesh({ s: p.s }); });
+  g.presentMat = voxMat();
+  for (let i = 0; i < 7; i++) { const a = i * 0.8 + 0.2; addPresent(PLACES.tree[0] + Math.cos(a) * 1.55, 0, PLACES.tree[1] + Math.abs(Math.sin(a)) * 1.4 + 0.45, i); }
+}
+
+g.say = (o, t, s) => g.bubbles.say(o, t, s);
+g.shout = (from, lines) => {
+  const near = g.pals.filter((p) => p !== from && !p.busy && p.id !== "cornbot" && !p.id.startsWith("glim")).sort((a, b) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z)).slice(0, 2);
+  near.forEach((p, i) => setTimeout(() => { p.ta = Math.atan2(from.x - p.x, from.z - p.z); p.say(pick(lines), 2.4); }, 700 + i * 900));
+};
+g.dizzy = (p) => { for (let i = 0; i < 9; i++) setTimeout(() => { const a = g.time * 6 + i; g.fx.add({ x: p.x + Math.cos(a) * 0.4, y: p.h + 0.1, z: p.z + Math.sin(a) * 0.4, vy: 0.2, g: 0, s: 0.07, life: 0.7, c: 0xffe07a, glow: true }); }, i * 160); };
+
+// First hello with each of the eight pals counts towards the finale.
+g.meet = (id) => {
+  if (!CAST.some((c) => c[0] === id) || g.met.has(id)) return false;
+  g.met.add(id);
+  const p = g.pals.find((q) => q.id === id);
+  if (p) p.sub = `New friend! ${g.met.size} of ${CAST.length}`;
+  Sound.play("found");
+  g.board.paint();
+  g.corn.wave = 1.2;
+  if (g.met.size === CAST.length) setTimeout(finale, QA ? 0 : 4200);
+  return true;
+};
+
+function ringBell() {
+  const b = g.bell;
+  if (b.cool > 0) return;
+  b.cool = 3.4; b.swing = 1;
+  Sound.play("bell3", b.mid());
+  g.nightGoal = g.nightGoal ? 0 : 1;
+  g.bubbles.say(b, "DING! DONG!", 2);
+  if (g.nightGoal && !g.toldGlims) { g.toldGlims = true; setTimeout(() => g.corn.say("Night! Look for three Glims, glowing in the corners.", 5), 3200); }
+}
+g.lightMenorah = () => { g.menorahLit = true; g.flames.visible = true; };
+g.blowSnowman = () => {
+  g.snowmanUp = false; g.snowman.body.visible = false; g.snowman.pieces.blow(4.2);
+  setTimeout(() => { g.snowman.pieces.mend(1.6); Sound.play("build", g.snowman.mid()); setTimeout(() => { g.snowman.pieces.hide(); g.snowman.body.visible = true; g.snowmanUp = true; }, 1650); }, 22000);
+};
+
+function finale() {
+  if (g.done) return;
+  g.done = true; g.nightGoal = 1; g.party = 48;
+  Sound.tune("jingle");
+  g.star.material.uniforms.uGlow.value = 1.5;
+  g.lightMenorah();
+  g.banner.visible = true;
+  g.corn.say("You met everyone! Look up!", 5);
+  g.board.paint();
+}
+function firework() {
+  const a = rnd(-1.1, 1.1), r = rnd(9, 17), x = Math.sin(a) * r, z = -Math.cos(a) * r + 2, y = rnd(8.5, 13), c = pick([[0xff5a4f, 0xffb0a0], [0xffd23f, 0xfff3c4], [0x5ad1ff, 0xd6f0ff], [0x9dff7a, 0xe8ffd8], [0xff8bd0, 0xffe0f2], [0xc7a8ff, 0xffffff]]);
+  Sound.play("whistle", { x, y: 3, z });
+  for (let i = 0; i < 9; i++) setTimeout(() => g.fx.add({ x, y: 1 + ((y - 1) * i) / 9, z, s: 0.1, life: 0.45, g: -1, c: 0xffe07a, glow: true, floor: false }), i * 70);
+  setTimeout(() => { Sound.play("burst", { x: x * 0.6, y: y * 0.6, z: z * 0.6 }); g.fx.burst(x, y, z, 84, { speed: 6.4, up: 0.5, colors: c, size: 0.13, life: 1.9, g: -1.7, drag: 1.5, glow: true, floor: false }); }, 680);
+}
+
+/* ---------------------------------------------------------------- signs */
+function makeSigns() {
+  const wood = (c, w, h) => { c.fillStyle = "#6a4022"; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 56) { c.fillStyle = (y / 56) % 2 ? "#74492a" : "#7d502e"; c.fillRect(14, y + 3, w - 28, 50); } c.fillStyle = "#fff8ea"; c.fillRect(34, 34, w - 68, h - 68); c.strokeStyle = "#d9c49a"; c.lineWidth = 6; c.strokeRect(46, 46, w - 92, h - 92); };
+  const title = (c, t, w, y) => { c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b3202a"; c.font = "700 76px 'Mountains of Christmas', serif"; c.fillText(t, w / 2, y); };
+  const [bx, bz] = PLACES.board, S = 0.00185;
+  g.board = new Sign(scene, bx, bz, 0.72, 800, 960, S, 1.42, (c, w, h) => {
+    wood(c, w, h); title(c, "Gretchen's Pals", w, 112);
+    CAST.forEach(([id, name], i) => {
+      const y = 206 + i * 78, met = g.met.has(id);
+      c.fillStyle = met ? "#3e8f3a" : "#e9dcc0"; c.fillRect(92, y - 24, 48, 48); c.strokeStyle = "#2b1d12"; c.lineWidth = 5; c.strokeRect(92, y - 24, 48, 48);
+      if (met) { c.strokeStyle = "#fff"; c.lineWidth = 9; c.beginPath(); c.moveTo(102, y); c.lineTo(113, y + 12); c.lineTo(131, y - 13); c.stroke(); }
+      c.textAlign = "left"; c.fillStyle = met ? "#2b1d12" : "#7d6a52"; c.font = "44px Monocraft, monospace"; c.fillText(name, 170, y + 2);
+    });
+    c.textAlign = "center"; c.fillStyle = "#b3202a"; c.font = "34px Monocraft, monospace";
+    c.fillText(g.met.size === CAST.length ? "Everyone! Merry Christmas!" : g.met.size ? `${g.met.size} of ${CAST.length} met` : "Go say hi to all eight", w / 2, h - 96);
+  });
+  g.how = new Sign(scene, 3.05, 3.7, -0.78, 860, 720, S, 1.36, (c, w, h) => {
+    wood(c, w, h); title(c, "How to play", w, 108);
+    [["Trigger", "say hi, or hop to a spot"], ["Grip", "make a snowball, let go to throw"], ["Left stick", "walk"], ["Right stick", "turn"], ["Bell", "day and night"]].forEach(([k, t], i) => {
+      const y = 200 + i * 88; c.textAlign = "left"; c.fillStyle = "#b3202a"; c.font = "38px Monocraft, monospace"; c.fillText(k, 84, y); c.fillStyle = "#2b1d12"; c.font = "30px Monocraft, monospace"; c.fillText(t, 84, y + 38);
+    });
+  });
+  for (const [s, w, h, a] of [[g.board, 800, 960, 0.72], [g.how, 860, 720, -0.78]]) { // posts and a snowy top
+    const p = s.p.m.position, W = Math.ceil((w * S) / 0.05) + 4, H = Math.round((p.y + (h * S) / 2) / 0.05) + 2, v = new Vox(W, H + 2, 3);
+    v.box(0, 0, 0, 1, H, 2, 0x5a3517).box(W - 2, 0, 0, W - 1, H, 2, 0x5a3517).box(0, H, 0, W - 1, H, 2, 0x5a3517).box(0, H + 1, 0, W - 1, H + 1, 2, 0xf4f8ff).box(2, H - Math.round((h * S) / 0.05) - 1, 0, W - 3, H - 1, 0, 0x4a2c17);
+    const m = new THREE.Mesh(v.mesh({ s: 0.05 }), voxMat()); m.position.set(p.x - Math.sin(a) * 0.045, 0, p.z - Math.cos(a) * 0.045); m.rotation.y = a; scene.add(m);
+  }
+  // the greeting in the sky, for the finale
+  const b = canvasPlane(2048, 420, 0.0062);
+  b.g.textAlign = "center"; b.g.textBaseline = "middle"; b.g.font = "700 178px 'Mountains of Christmas', serif";
+  b.g.shadowColor = "#b36bff"; b.g.shadowBlur = 42; b.g.fillStyle = "#fff"; b.g.fillText("Welcome to Gretchen's World", 1024, 206); b.g.shadowBlur = 0; b.g.fillText("Welcome to Gretchen's World", 1024, 206);
+  b.tex.needsUpdate = true; b.m.position.set(0, 8.2, -11.5); b.m.visible = false; b.m.renderOrder = 8; scene.add(b.m);
+  g.banner = b.m;
+}
+
+/* ---------------------------------------------------------------- presents, snowballs */
+function addPresent(x, y, z, i = (Math.random() * 4) | 0) {
+  let p;
+  if (g.presents.length >= 26) { const k = g.presents.findIndex((q) => !q.held); p = g.presents.splice(k < 0 ? 0 : k, 1)[0]; p.mesh.geometry = g.presentGeo[i % 4]; } else { p = { mesh: new THREE.Mesh(g.presentGeo[i % 4], g.presentMat) }; scene.add(p.mesh); }
+  Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0, ry: rnd(0, 6), wy: 0, held: null, rest: y === 0, r: 0.22, s: 1 });
+  p.mid = () => new THREE.Vector3(p.x, p.y + 0.12, p.z);
+  g.presents.push(p); drawPresent(p);
+  return p;
+}
+function drawPresent(p) { p.mesh.position.set(p.x, p.y, p.z); p.mesh.rotation.set(0, p.ry, 0); }
+g.throwPresent = (x, y, z, tx, tz) => { const T = 1.0, p = addPresent(x, y, z); Object.assign(p, { vx: (tx - x) / T, vz: (tz - z) / T, vy: (4.9 * T * T - y) / T, wy: rnd(-6, 6), rest: false }); };
+g.rainPresent = (x, z) => { if (g.world.blocked(x, z, 0.2)) return; const p = addPresent(x, rnd(5, 7), z); p.rest = false; p.wy = rnd(-5, 5); };
+function stepPresents(dt) {
+  for (const p of g.presents) {
+    if (p.held || p.rest) continue;
+    p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.ry += p.wy * dt;
+    if (g.world.solid(p.x, p.y + 0.1, p.z)) { p.x -= p.vx * dt; p.z -= p.vz * dt; p.vx *= -0.3; p.vz *= -0.3; }
+    if (p.y <= 0) { p.y = 0; if (p.vy < -1.2) { Sound.play("land", p.mid()); g.fx.burst(p.x, 0.05, p.z, 5, { speed: 0.8, up: 0.7, size: 0.035, life: 0.5 }); p.vy *= -0.32; p.vx *= 0.5; p.vz *= 0.5; p.wy *= 0.4; } else { p.vy = p.vx = p.vz = 0; p.rest = true; } }
+    drawPresent(p);
+  }
+}
+function newBall() {
+  let b = g.balls.find((q) => !q.live);
+  if (!b) { if (g.balls.length > 9) { b = g.balls[0]; } else { b = { mesh: new THREE.Mesh(g.ballGeo, voxMat()) }; scene.add(b.mesh); g.balls.push(b); } }
+  Object.assign(b, { live: true, held: null, ball: true, vx: 0, vy: 0, vz: 0, t: 0 });
+  b.mesh.visible = true;
+  return b;
+}
+function splat(b) {
+  b.live = false; b.mesh.visible = false;
+  const p = b.mesh.position;
+  g.fx.burst(p.x, p.y, p.z, 20, { speed: 1.9, up: 1, size: 0.042, life: 0.7 }); Sound.play("splat", p.clone());
+}
+function stepBalls(dt) {
+  for (const b of g.balls) {
+    if (!b.live || b.held) continue;
+    const p = b.mesh.position; b.t += dt;
+    for (let k = 0; k < 3 && b.live; k++) {
+      const h = dt / 3; b.vy -= 9.0 * h; p.x += b.vx * h; p.y += b.vy * h; p.z += b.vz * h;
+      const hit = targets().find((t) => !t.ball && p.distanceTo(t.mid()) < t.r * 0.95);
+      if (hit) { splat(b); hit.poke("snowball"); } else if (p.y < 0.04 || b.t > 6 || g.world.solid(p.x, p.y, p.z)) splat(b);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- pointing at things */
+let targetList = null;
+function targets() {
+  if (!targetList) targetList = [...g.pals.filter((p) => !p.gone), ...g.glims, ...g.ducks.filter((d) => !d.held), g.bell, ...(g.snowmanUp ? [g.snowman] : [])];
+  return targetList;
+}
+function aim(o, d) {
+  const wall = g.world.ray(o, d, 26);
+  let best = null, bt = wall + 0.5;
+  for (const t of targets()) {
+    const m = t.mid(), x = m.x - o.x, y = m.y - o.y, z = m.z - o.z, k = x * d.x + y * d.y + z * d.z;
+    if (k < 0.05) continue;
+    const r = t.r + k * 0.012, q = x * x + y * y + z * z - k * k;
+    if (q < r * r) { const near = k - Math.sqrt(r * r - q) * 0.9; if (near < bt) { bt = near; best = t; } }
+  }
+  if (best) return { t: best, dist: Math.max(0.15, bt) };
+  if (d.y < -0.03) { const k = -o.y / d.y, x = o.x + d.x * k, z = o.z + d.z * k; if (k < wall + 0.25 && k < 13 && !g.world.blocked(x, z)) return { ground: new THREE.Vector3(x, 0, z), dist: k }; }
+  return { dist: Math.min(wall, 9) };
+}
+function grabbable(o, d, p) { // nearest present or duckling at hand, or where you point
+  let best = null, bd = 0.36;
+  const all = [...g.presents.filter((q) => !q.held), ...g.ducks.filter((q) => !q.held)];
+  for (const q of all) { const m = q.mid().distanceTo(p); if (m < bd) { bd = m; best = q; } }
+  if (best) return best;
+  let bt = 4.5;
+  for (const q of all) { const m = q.mid().sub(o), k = m.dot(d); if (k > 0.2 && k < bt && m.addScaledVector(d, -k).length() < 0.2 + k * 0.02) { bt = k; best = q; } }
+  return best;
+}
+
+/* ---------------------------------------------------------------- moving you */
+const UP = new THREE.Vector3(0, 1, 0);
+let walked = 0, glide = null, blinkT = 0;
+const inCabin = () => { const c = g.world.cabinBox; return g.head.x > c[0] && g.head.x < c[2] && g.head.z > c[1] && g.head.z < c[3]; };
+function step(dx, dz) {
+  const w = g.world, h = g.head, free = (x, z) => !w.blocked(x, z) || w.blocked(h.x, h.z);
+  if (!free(h.x + dx, h.z + dz)) { if (free(h.x + dx, h.z)) dz = 0; else if (free(h.x, h.z + dz)) dx = 0; else return; }
+  if (Math.hypot(h.x + dx, (h.z + dz) / 0.8) > RADIUS + 0.4) return;
+  rig.position.x += dx; rig.position.z += dz; h.x += dx; h.z += dz;
+  walked += Math.hypot(dx, dz);
+  if (walked > 0.72) { walked = 0; Sound.play(inCabin() ? "plank" : "step", { x: h.x, y: 0.1, z: h.z }); }
+}
+function turn(a) {
+  const p = rig.position, x = p.x - g.head.x, z = p.z - g.head.z, c = Math.cos(a), s = Math.sin(a);
+  p.x = g.head.x + x * c + z * s; p.z = g.head.z - x * s + z * c; rig.rotation.y += a;
+}
+function hopTo(p) { rig.position.x += p.x - g.head.x; rig.position.z += p.z - g.head.z; g.head.x = p.x; g.head.z = p.z; blinkT = 1; Sound.play("blink"); }
+
+/* ---------------------------------------------------------------- hands */
+const marker = (() => {
+  const v = new Vox(17, 1, 17);
+  for (let x = 0; x < 17; x++) for (let z = 0; z < 17; z++) { const r = Math.hypot(x - 8, z - 8); if ((r > 6.6 && r < 8.4) || r < 1.6) v.set(x, 0, z, 0x2000000 + 0xffd23f); }
+  const m = new THREE.Mesh(v.mesh({ s: 0.04 }), voxMat()); m.visible = false; scene.add(m); return m;
+})();
+const hands = [0, 1].map((i) => {
+  const h = { i, ray: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), src: null, held: null, hist: [], o: V(), d: V(), p: V(), snap: true, boop: 0 };
+  rig.add(h.ray, h.grip);
+  const beam = new Vox(1, 1, 1); beam.set(0, 0, 0, 0x2000000 + 0xfff3c4);
+  h.beam = new THREE.Mesh(beam.mesh({ s: 1, oy: 0.5, oz: 1 }), voxMat()); h.beam.visible = false; h.ray.add(h.beam);
+  h.dot = new THREE.Mesh(g.dotGeo || (g.dotGeo = (() => { const b = new Vox(3, 3, 3); b.ball(1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0x2000000 + 0xffd23f); return b.mesh({ s: 0.012, oy: 1.5 }); })()), voxMat()); h.dot.visible = false; scene.add(h.dot);
+  h.ray.addEventListener("connected", (e) => {
+    h.src = e.data;
+    if (h.mitt) h.grip.remove(h.mitt);
+    const m = M.mitten(e.data.handedness === "left");
+    h.mitt = new THREE.Mesh(m.v.mesh({ s: m.s, oy: 3.5 }), voxMat()); h.mitt.position.set(0, 0, 0.02); h.grip.add(h.mitt);
+  });
+  h.ray.addEventListener("disconnected", () => { h.src = null; h.beam.visible = h.dot.visible = false; if (h.mitt) h.grip.remove(h.mitt); h.mitt = null; });
+  h.ray.addEventListener("selectstart", () => { Sound.unlock(); if (h.held) { release(h); return; } const a = h.aim; if (!a) return; if (a.t) { buzz(h, 0.7, 60); a.t.poke("point"); } else if (a.ground) { buzz(h, 0.3, 25); hopTo(a.ground); } });
+  h.ray.addEventListener("squeezestart", () => { Sound.unlock(); grab(h); });
+  h.ray.addEventListener("squeezeend", () => release(h));
+  return h;
+});
+function buzz(h, power, ms) { const a = h.src && h.src.gamepad && h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0]; if (a && a.pulse) a.pulse(power, ms).catch(() => {}); }
+function grab(h) {
+  if (h.held) return;
+  let q = grabbable(h.o, h.d, h.p);
+  if (!q) { q = newBall(); Sound.play("scoop", h.p.clone()); g.fx.burst(h.p.x, h.p.y, h.p.z, 6, { speed: 0.5, up: 0.4, size: 0.025, life: 0.5 }); }
+  else if (q.mat) { Sound.play("squeak", h.p.clone()); g.meet("shark"); } else Sound.play("tick", h.p.clone());
+  q.held = h; q.rest = false; h.held = q; h.hist.length = 0; buzz(h, 0.5, 40);
+}
+function release(h) {
+  const q = h.held;
+  if (!q) return;
+  h.held = null; q.held = null;
+  const a = h.hist[0], b = h.hist[h.hist.length - 1], v = V();
+  if (a && b && b.t > a.t) v.copy(b.p).sub(a.p).divideScalar(b.t - a.t);
+  const k = q.ball ? 1.75 : 1.35; // a little help, so throws feel strong
+  v.multiplyScalar(k); if (v.length() > 17) v.setLength(17);
+  if (v.length() > 1.5) Sound.play("throw", h.p.clone());
+  if (q.ball) { q.vx = v.x; q.vy = v.y + 0.5; q.vz = v.z; return; }
+  q.vx = v.x; q.vy = v.y; q.vz = v.z;
+  if (q.mat) { q.x = q.mesh.position.x; q.y = q.mesh.position.y; q.z = q.mesh.position.z; q.air = true; } else q.rest = false;
+}
+function carry(q, p, yaw) {
+  if (q.ball) q.mesh.position.copy(p);
+  else if (q.mat) { q.mesh.position.set(p.x, p.y - 0.16, p.z); q.mesh.rotation.set(0, yaw + Math.PI, Math.sin(g.time * 9) * 0.12); q.x = p.x; q.y = p.y - 0.16; q.z = p.z; }
+  else { q.x = p.x; q.y = p.y - 0.13; q.z = p.z; q.ry = yaw; drawPresent(q); }
+}
+
+const _q = new THREE.Quaternion();
+let gazeTick = 0;
+function stepHands(dt) {
+  let mark = null;
+  for (const t of targets()) t.hover = false;
+  for (const h of hands) {
+    if (!h.src || !renderer.xr.isPresenting) continue;
+    h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(_q); h.d.set(0, 0, -1).applyQuaternion(_q);
+    (h.grip.visible ? h.grip : h.ray).getWorldPosition(h.p);
+    h.hist.push({ t: g.time, p: h.p.clone().sub(rig.position) }); if (h.hist.length > 6) h.hist.shift();
+    const e = new THREE.Euler().setFromQuaternion(_q, "YXZ");
+    if (h.held) { carry(h.held, h.p.clone().addScaledVector(h.d, 0.07), e.y); h.aim = null; h.beam.visible = h.dot.visible = false; }
+    else {
+      const a = (h.aim = aim(h.o, h.d));
+      if (a.t) { a.t.hover = true; if (h.on !== a.t) buzz(h, 0.2, 12); }
+      h.on = a.t;
+      h.beam.visible = true; h.beam.scale.set(0.0035, 0.0035, Math.min(a.dist, a.t || a.ground ? 30 : 1.4));
+      h.dot.visible = !!a.t; if (a.t) { h.dot.position.copy(h.o).addScaledVector(h.d, a.dist); h.dot.scale.setScalar(Math.max(1, a.dist * 0.7)); }
+      if (a.ground) mark = a.ground;
+    }
+    // boop: reach out and touch someone
+    h.boop -= dt;
+    if (h.boop <= 0 && !h.held) for (const t of targets()) if (t !== g.bell || h.hist.length > 5) if (t.mid().distanceTo(h.p) < t.r * 0.72) { h.boop = 1.6; buzz(h, 0.8, 80); t.poke("boop"); break; }
+    // sticks
+    const ax = h.src.gamepad ? h.src.gamepad.axes : null;
+    if (!ax || ax.length < 4) continue;
+    const x = Math.abs(ax[2]) > 0.14 ? ax[2] : 0, y = Math.abs(ax[3]) > 0.14 ? ax[3] : 0;
+    if (h.src.handedness === "right") {
+      if (Math.abs(x) > 0.6 && h.snap) { h.snap = false; turn(-Math.sign(x) * (Math.PI / 6)); } else if (Math.abs(x) < 0.35) h.snap = true;
+      if (Math.abs(y) > 0.6 && Math.abs(x) < 0.4) walk(0, y, dt);
+    } else if (x || y) walk(x, y, dt);
+  }
+  marker.visible = !!mark;
+  if (mark) { marker.position.set(mark.x, 0.03, mark.z); marker.rotation.y = g.time; const s = 1 + Math.sin(g.time * 5) * 0.06; marker.scale.set(s, 1, s); }
+}
+function walk(x, y, dt, speed = 2.3) {
+  const f = Math.hypot(g.gaze.x, g.gaze.z) || 1, fx = g.gaze.x / f, fz = g.gaze.z / f;
+  step((-y * fx - x * fz) * speed * dt, (-y * fz + x * fx) * speed * dt);
+}
+
+/* ---------------------------------------------------------------- mouse, keys, touch */
+const keys = new Set(), look = { yaw: 0, pitch: -0.05 };
+let drag = null, flat = false;
+const typing = (e) => e.target && /^(INPUT|BUTTON|A)$/.test(e.target.tagName) && (e.key === "Enter" || e.key === " ");
+addEventListener("keydown", (e) => { if (!flat || typing(e)) return; keys.add(e.code); if (e.code === "Space") { e.preventDefault(); if (!e.repeat) toss(); } if (e.code.startsWith("Arrow")) e.preventDefault(); });
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
+const cv = $("view");
+cv.addEventListener("pointerdown", (e) => { if (!flat) return; Sound.unlock(); drag = { x: e.clientX, y: e.clientY, m: 0 }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", (e) => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY;
+  look.yaw += dx * 0.0042; look.pitch = Math.max(-1.2, Math.min(1.2, look.pitch + dy * 0.0042));
+});
+cv.addEventListener("pointerup", (e) => { if (drag && drag.m < 9) { const a = aimAt(e.clientX, e.clientY); if (a.t) a.t.poke("point"); else if (a.ground) glide = a.ground; } drag = null; });
+cv.addEventListener("pointercancel", () => (drag = null));
+const mouse = { x: -1, y: -1 };
+function aimAt(x, y) { const d = new THREE.Vector3((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, 0.5).unproject(camera), o = camera.getWorldPosition(V()); return aim(o, d.sub(o).normalize()); }
+function toss() { const b = newBall(), o = camera.getWorldPosition(V()); b.mesh.position.copy(o).addScaledVector(g.gaze, 0.4); b.mesh.position.y -= 0.15; b.vx = g.gaze.x * 10; b.vy = g.gaze.y * 10 + 2.2; b.vz = g.gaze.z * 10; Sound.play("throw"); }
+function stepFlat(dt) {
+  const k = (...c) => (c.some((q) => keys.has(q)) ? 1 : 0);
+  look.yaw += (k("ArrowLeft", "KeyQ") - k("ArrowRight", "KeyE")) * dt * 1.7;
+  const x = k("KeyD") - k("KeyA"), y = k("KeyS", "ArrowDown") - k("KeyW", "ArrowUp");
+  camera.rotation.set(look.pitch, look.yaw, 0, "YXZ");
+  if (x || y) { glide = null; walk(x, y, dt, 2.8); }
+  if (glide) { const dx = glide.x - g.head.x, dz = glide.z - g.head.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 3.4); const was = g.head.x + g.head.z; if (d > 0.08) step((dx / d) * s, (dz / d) * s); if (d <= 0.08 || Math.abs(g.head.x + g.head.z - was) < 1e-5) glide = null; }
+  for (const t of targets()) t.hover = false;
+  marker.visible = false;
+  if (!drag && mouse.x >= 0 && matchMedia("(hover: hover)").matches) { const a = aimAt(mouse.x, mouse.y); if (a.t) a.t.hover = true; else if (a.ground) { marker.visible = true; marker.position.set(a.ground.x, 0.03, a.ground.z); } cv.style.cursor = a.t ? "pointer" : "grab"; }
+}
+
+/* ---------------------------------------------------------------- every frame */
+let autoAt = 14, fwAt = 0, crackleAt = 0;
+function tick(dt) {
+  g.time += dt; U.uTime.value = g.time; targetList = null;
+  camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); g.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(_q));
+  if (renderer.xr.isPresenting) stepHands(dt); else if (flat) stepFlat(dt);
+
+  if (g.night !== g.nightGoal) { const s = Math.sign(g.nightGoal - g.night); g.night = Math.max(0, Math.min(1, g.night + (s * dt) / 3.2)); if (g.night === 0 || g.night === 1) g.night = g.nightGoal; setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); }
+  const n = U.uNight.value, C = U.uLC.value, fl = 0.88 + 0.12 * Math.sin(g.time * 11) * Math.sin(g.time * 7.3);
+  const tw = 0.92 + 0.08 * Math.sin(g.time * 2.6);
+  C[0].set(1.0, 0.62, 0.34).multiplyScalar(n * 1.25 * tw * (g.done ? 1.35 : 1));
+  for (let i = 1; i < 5; i++) C[i].set(1.0, 0.63, 0.25).multiplyScalar(n * 1.3);
+  C[5].set(1.0, 0.46, 0.15).multiplyScalar((0.55 + n * 0.95) * fl);
+  C[6].set(1.0, 0.6, 0.25).multiplyScalar(n * 0.65);
+  C[7].set(1.0, 0.66, 0.28).multiplyScalar(g.menorahLit ? (0.25 + n * 0.9) * fl : 0);
+
+  for (const p of g.pals) p.update(dt, g.head);
+  for (const p of g.glims) p.update(dt, g.head);
+  g.duckRow.update(dt);
+  stepPresents(dt); stepBalls(dt);
+
+  const b = g.bell; b.cool -= dt; b.swing *= Math.exp(-dt * 0.8); b.rotation.x = Math.sin(g.time * 6) * 0.62 * b.swing; b.mat.uniforms.uHi.value = b.hover ? 0.5 : 0;
+  const sm = g.snowman; sm.wob *= Math.exp(-dt * 2.2); sm.body.rotation.z = Math.sin(g.time * 13) * 0.12 * sm.wob; sm.mat.uniforms.uHi.value = sm.hover ? 0.28 : 0; sm.pieces.update(dt);
+  g.star.rotation.y = g.time * 0.5;
+  g.flames.scale.y = 1; g.flames.material.uniforms.uGlow.value = fl * 1.25;
+
+  // the fire in the cabin, and chimney smoke
+  if (Math.random() < dt * 34) g.fx.add({ x: PLACES.fire[0] - 0.12 + rnd(-0.06, 0.06), y: 0.2, z: PLACES.fire[1] + rnd(-0.3, 0.3), vy: rnd(0.5, 1.1), g: 0.5, drag: 0.5, s: rnd(0.05, 0.12), life: rnd(0.3, 0.6), c: pick([0xffe07a, 0xffa42e, 0xff5a2e]), glow: true, floor: false });
+  if (Math.random() < dt * 4.5) { const s = pick(g.world.smoke); g.fx.add({ x: s[0], y: s[1], z: s[2], vx: 0.18, vy: 0.55, g: 0, drag: 0.1, s: rnd(0.16, 0.3), life: rnd(2.4, 4), c: 0xdfe5f0, floor: false }); }
+  if ((crackleAt -= dt) < 0) { crackleAt = 0.13; Sound.crackle(Math.hypot(g.head.x - PLACES.fire[0], g.head.z - PLACES.fire[1])); }
+
+  // left alone, the village puts on its own show, like the screensaver
+  if ((autoAt -= dt) < 0) {
+    autoAt = rnd(13, 22);
+    const free = g.pals.filter((p) => !p.busy && ["shark", "cactus", "ember", "sticker", "choccy", "bucket", "robot", "popper"].includes(p.id) && Math.hypot(p.x - g.head.x, p.z - g.head.z) > 1.4 && !(p.id === "ember" && g.menorahLit));
+    if (free.length) { const p = pick(free); p.busy = true; p.run(p.act(p, g, "auto", false)); }
+  }
+  if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.min(1, g.party / 3, (48 - g.party) / 2); } else g.banner.visible = false;
+
+  g.fx.update(dt); g.bubbles.update(dt, g.head);
+  const S = g.shadows; S.begin();
+  for (const p of g.pals) if (!p.gone) S.put(p.x, p.z, p.rad * 0.92, p.y);
+  for (const d of g.ducks) S.put(d.x, d.z, 0.16, d.mesh.position.y);
+  for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
+  if (g.snowmanUp) S.put(PLACES.snowman[0], PLACES.snowman[1], 0.4);
+  for (const q of g.balls) if (q.live) S.put(q.mesh.position.x, q.mesh.position.z, 0.06, q.mesh.position.y);
+  S.end();
+  g.world.update(g.time, g.head);
+  Sound.listen(g.head, g.gaze, g.up);
+  if (blinkT > 0) { blinkT = Math.max(0, blinkT - dt * 4.5); blinkQuad.material.opacity = blinkT; blinkQuad.visible = blinkT > 0; }
+}
+
+/* ---------------------------------------------------------------- starting up */
+const status = (t) => ($("status").textContent = t);
+function begin() { Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun) { g.begun = true; setTimeout(() => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }, 1300); setTimeout(() => { if (!g.met.size) g.corn.say("Point at anyone and pull the trigger to say hi.", 4.6); }, 5600); } }
+async function enterVR() {
+  begin();
+  try {
+    const s = await navigator.xr.requestSession("immersive-vr", { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking", "layers"] });
+    Sound.inXR = true;
+    s.addEventListener("end", () => { Sound.inXR = false; camera.position.set(0, 1.6, 0); rig.rotation.y = 0; look.yaw = 0; resize(); showCard(true); });
+    if (s.updateTargetFrameRate && s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(72)) s.updateTargetFrameRate(72).catch(() => {});
+    showCard(false); flat = false;
+    rig.position.set(PLACES.spawn[0], 0, PLACES.spawn[1]); rig.rotation.y = 0;
+    await renderer.xr.setSession(s);
+  } catch (e) { showCard(true); status("VR didn't start: " + (e && e.message ? e.message : e)); }
+}
+function showCard(on) { $("card").hidden = !on; $("hud").hidden = on; if (on) flat = false; }
+$("vr").addEventListener("click", enterVR); $("vr2").addEventListener("click", enterVR);
+$("look").addEventListener("click", () => { begin(); showCard(false); flat = true; });
+$("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound").textContent = on ? "Sound: on" : "Sound: off"; });
+
+(async () => {
+  try { await Promise.all([document.fonts.load("38px Monocraft"), document.fonts.load("700 76px 'Mountains of Christmas'")]); } catch { /* fall back to system fonts */ }
+  await new Promise((r) => setTimeout(r, 30)); // let the card paint first
+  build();
+  let last = 0;
+  if (!QA) renderer.setAnimationLoop((t) => { const dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t; tick(dt); renderer.render(scene, camera); });
+  document.body.classList.add("ready");
+  const ok = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false;
+  $("vr").hidden = $("vr2").hidden = !ok;
+  $("look").disabled = false;
+  $("look").classList.toggle("green", !ok);
+  status(ok ? "Sit or stand with a little room around you." : "To step inside in VR, open this page in the browser on your Meta Quest.");
+  window.GW = { g, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
+})().catch((e) => { console.error(e); status("Something went wrong while building the village. Try reloading."); });
