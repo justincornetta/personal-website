@@ -440,5 +440,83 @@ export const CARD = [
       else { yield* b.punch("cross", { zone: b.pickZone(0.5), wind: 0.75 }); if (Math.random() < 0.4) yield* b.punch("upper", { zone: "body", hand: 0 }); }
     },
   },
+  {
+    id: "otis", needs: "otis", name: "Otis", nick: "Past His Bedtime", stars: 2, model: M.otis, big: 1.06, legs: 0.42, head: 0.5, body: 0.24, rad: 0.46, rh: 0.35, rb: 0.42, shoulder: 0.38, wide: 0.95,
+    hp: 125, power: 1.5, tempo: 1.3, block: 0.12, slip: 0, speed: 0.55, weight: 2.4, wit: 0.2, gap: [0.9, 1.7], gloves: 0x2d4fa3, arms: 0x55728e, pitch: 120,
+    about: "Very kind, very large, and up past his bedtime.",
+    hint: ["That tusk goes straight ahead. You needn't be there.", "When he levels the tusk, slide to the side: miss often enough and the cork flies off. And when he nods off, wake him up properly."],
+    lines: { start: "Is it... morning?", win: "Good. Bedtime.", lose: "Oh, lovely. A lie-down.", dazed: "Hm? What?", down: "Zzzz." },
+    rig(b, m) { b.tusk = b.part(...m.parts.tusk); b.cork = new THREE.Mesh(m.parts.cork[0].mesh({ s: b.s, ...m.parts.cork[4] }), b.mat); b.cork.rotation.x = Math.PI / 2; b.cork.position.z = 24.2 * b.s; b.tusk.add(b.cork); b.tusk.scale.z = 0.58; b.cork.scale.y = 1 / 0.58; b.level = 1.25; },
+    reset(b) { b.mood.nap = false; b.mood.woke = 0; b.cork.visible = true; }, calm(b) { b.mood.nap = false; b.mood.aim = 1.25; },
+    after(b) { if (b.mood.nap) b.mood.woke++; },
+    tick(b, dt) {
+      const to = b.mood.aim === undefined ? 1.25 : b.mood.aim; b.level += (to - b.level) * Math.min(1, dt * 7); b.tusk.rotation.x = -b.level;
+      if (b.mood.nap && Math.random() < dt * 2.2) { const p = b.top(); b.ring.g.fx.add({ x: p.x + rnd(-0.1, 0.2), y: p.y, z: p.z, vx: 0.12, vy: 0.35, g: 0, drag: 0.2, s: rnd(0.05, 0.09), life: 1.4, c: 0xcfe0ff, glow: true, floor: false }); }
+    },
+    *plan(b) {
+      const r = Math.random();
+      if (r < 0.3) { // nods off on his feet
+        b.sfx("yawn"); b.say("Yaaawn...", 1.2); b.guard = 0; yield* b.pause(0.9, (k, dt) => { if (b.dist() < b.rad + 0.75) b.move(-Math.sin(b.ta) * 0.6 * dt, -Math.cos(b.ta) * 0.6 * dt); b.tipT = -0.16 * Math.sin(k * 3.1); });
+        b.mood.nap = true; b.mood.woke = 0; b.state = "rest"; b.say("Zzz...", 2); let t = 0; yield (dt) => { t += dt; b.tipT = -0.06 + Math.sin(t * 2) * 0.05; return t > 2.8 || b.mood.woke >= 4; };
+        const rude = b.mood.woke > 0; b.mood.nap = false; b.state = "idle"; b.tipT = 0; b.guard = 1; if (rude) { b.say("I was SLEEPING.", 1.4); yield* b.punch("slam", { wind: 0.9, dmg: 16 }); } else b.say("Where were we?", 1.4); return;
+      }
+      if (r < 0.65) { // the tusk: a long way, in a very straight line
+        b.say(pick(["Mind the tusk.", "Coming through."]), 1.3); b.state = "wind"; b.guard = 0; b.mood.aim = 0.12; b.sfx("load"); let a = 0; yield* b.pause(1.15, (k, dt) => { if (k < 0.82) { b.face(); a = b.ta; const d = b.dist(), g = clamp((d - 1.72) * 3.4, -1.6, 1.6); b.move(Math.sin(a) * g * dt, Math.cos(a) * g * dt); } b.tipT = -0.16 * k; });
+        b.state = "strike"; b.tipT = 0.16; b.sfx("whoosh"); let got = "miss", tried = false; yield* b.pause(0.24, (k, dt) => { if (b.dist() > 1.34) b.move(Math.sin(a) * 2.6 * dt, Math.cos(a) * 2.6 * dt); if (got === "miss" && k > 0.35 && !(b.foe.ai && tried)) { tried = true; got = b.area(14, (f) => { const h = f.zone("head"), dx = h.x - b.x, dz = h.z - b.z, along = dx * Math.sin(a) + dz * Math.cos(a), off = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); return along > 0 && along < 1.75 && off < 0.2 && h.y > FLOOR + 1.15; }, { sure: true }); } });
+        b.tipT = 0; b.mood.aim = 1.25; if (got !== "miss") { b.stats.landed++; b.sfx("tok"); b.say("Oh, pardon.", 1.2); yield* b.retreat(0.8, 0.7); b.state = "idle"; return; }
+        b.mood.wide = (b.mood.wide || 0) + 1; if (b.mood.wide % 2 || !b.cork.visible) { yield* b.tired(1.3, "Hm. Missed."); return; }
+        b.sfx("corkpop"); b.cork.visible = false; const p = b.at(1.2, b.h * 0.9, 0); b.ring.g.fx.burst(p.x, p.y, p.z, 16, { speed: 2.6, up: 2, colors: [0xb98a5a, 0xfff6dc], size: 0.05, life: 0.9 }); b.ring.excite(0.35); yield* b.tired(3, "My cork! Has anyone seen my cork?"); b.cork.visible = true; return;
+      }
+      if (r < 0.85) yield* b.punch("cross", { zone: b.pickZone(), rest: 0.9 }); else yield* b.punch("hook", { zone: "body", rest: 1 });
+    },
+  },
+  {
+    id: "earl", needs: "earl", name: "Earl", nick: "Full Boil", stars: 3, model: M.earl, big: 1.62, legs: 0.74, tall: 0.62, head: 0.82, body: 0.34, rad: 0.28, rh: 0.25, rb: 0.36, shoulder: 0.3, wide: 1.2, grip: 1.5,
+    hp: 112, power: 1.95, tempo: 0.88, block: 0.24, slip: 0.08, speed: 1.0, weight: 1.3, wit: 0.45, gap: [0.5, 1.3], gloves: 0xe2563f, arms: 0xb23a28, pitch: 200,
+    about: "Lives in a kettle. Would like to be left alone in it.",
+    hint: ["Nobody likes a stranger knocking.", "When the lid goes down, stop. Every knock heats the kettle until it blows. Wait for the eyes to peek out, then let him have it."],
+    lines: { start: "Must we.", win: "Good. Tea.", lose: "I'll move out.", dazed: "Hm.", down: "I live here now." },
+    rig(b, m) { b.lid = b.part(...m.parts.lid); b.eye = b.part(...m.parts.eye); b.lid0 = b.lid.position.y; b.eye0 = b.eye.position.y; b.shutK = 0; },
+    reset(b) { b.mood.hid = false; b.mood.knocks = 0; }, calm(b) { b.mood.hid = false; },
+    meet(b, { n }) { if (!b.mood.hid) return n; b.mood.steam = (b.mood.steam || 0) + 1; b.sfx("tok"); if (b.mood.steam === 1) b.say("Nobody's in.", 1.1); return "block"; },
+    after(b, { free }) { if (free || b.mood.hid || b.down) return; b.mood.knocks = (b.mood.knocks || 0) + 1; if (b.mood.knocks >= 3) { b.mood.knocks = 0; b.calm(); b.run(b.def.hide(b)); } },
+    tick(b, dt) {
+      b.shutK += ((b.mood.hid || b.down ? 1 : 0) - b.shutK) * Math.min(1, dt * 14); const jig = b.mood.boil ? Math.abs(Math.sin(b.phase * 9)) * 0.09 : 0; b.lid.position.y = b.lid0 - b.shutK * 0.13 * b.big + jig; b.eye.position.y = b.eye0 - b.shutK * 0.26 * b.big; b.eye.visible = b.shutK < 0.9;
+      const hot = b.mood.hid ? (b.mood.steam || 0) : 0; b.tint = hot * 0.1; if (hot && Math.random() < dt * hot * 9) { const p = b.top(); b.ring.g.fx.add({ x: p.x + rnd(-0.12, 0.12), y: p.y - 0.12, z: p.z + rnd(-0.12, 0.12), vy: rnd(0.6, 1.2), g: 0, drag: 0.8, s: rnd(0.06, 0.12), life: 0.7, c: 0xf2f6ff, floor: false }); }
+    },
+    *hide(b) {
+      b.mood.hid = true; b.mood.steam = 0; b.armoured = true; b.guard = 0; b.state = "idle"; b.busy = true; b.sfx("lid"); const T = rnd(1.8, 2.6); let t = 0; yield (dt) => { t += dt; return t > T || b.mood.steam >= 3; };
+      if (b.mood.steam >= 3) {
+        b.mood.boil = true; b.state = "wind"; b.say("You were told.", 1.2); b.sfx("kettle"); yield* b.pause(1.05, (k) => { b.face(); b.roll = Math.sin(k * 60) * 0.05; b.squash = k * 0.12; }); b.roll = 0; b.squash = 0; b.mood.boil = false;
+        const p = b.top(); b.ring.g.fx.burst(p.x, p.y - 0.3, p.z, 70, { speed: 4, up: 1, colors: [0xffffff, 0xe4ecfa, 0xcfdcf2], size: 0.12, life: 0.9, g: 0.4, drag: 2.4, floor: false }); b.sfx("flame2"); b.area(18, (f) => Math.hypot(f.x - b.x, f.z - b.z) < 1.5, {}); b.mood.hid = false; b.armoured = false; if (!b.down) yield* b.tired(1.4, "Lukewarm now."); return;
+      }
+      b.mood.hid = false; b.armoured = false; b.sfx("lid"); yield* b.tired(2.3, pick(["Are they gone? ...Ah.", "Finally, some... oh."]));
+    },
+    *plan(b) {
+      const r = Math.random();
+      if (r < 0.24) { yield* b.def.hide(b); return; }
+      if (r < 0.6) { yield* b.punch("jab", { zone: "body", link: true }); yield* b.punch(pick(["upper", "cross"]), { zone: "head", hand: 0 }); }
+      else if (r < 0.85) { b.say("Pinch.", 0.9); yield* b.punch("hook", { zone: b.pickZone(0.5), hand: 0, link: true }); yield* b.punch("hook", { zone: b.pickZone(0.5), hand: 1 }); }
+      else { yield* b.punch("jab", { link: true }); yield* b.punch("jab", { link: true, zone: "body", hand: 1 }); yield* b.punch("cross", { zone: "head", hand: 0 }); }
+    },
+  },
+  {
+    id: "wallop", needs: "wallop", name: "Wallop", nick: "So Sorry", stars: 4, model: M.wallop, big: 1.12, legs: 0.6, head: 0.62, body: 0.3, tall: 1.18, rad: 0.27, rh: 0.27, rb: 0.27, shoulder: 0.36, wide: 1.1, grip: 1.75,
+    hp: 100, power: 1.65, tempo: 0.78, block: 0.28, slip: 0.2, speed: 1.6, wit: 0.35, gap: [0.4, 1], gloves: 0xe8392e, arms: 0xff7a2e, pitch: 820,
+    about: "Your biggest fan. Also the hardest punch in the sea.",
+    hint: ["He always asks if you're ready. Be ready.", "Gloves won't stop the big one. He asks \"Ready?\" a few times, then swings on \"GO!\", so lean on the GO. He's so sorry afterwards that he forgets to guard."],
+    lines: { start: "BEST! DAY! EVER!", win: "You were SO good!!", lose: "That was AMAZING!", dazed: "Wheee...", down: "Ten out of ten!" },
+    *plan(b) {
+      if (Math.random() < 0.5) {
+        const n = 1 + (Math.random() * 3 | 0); b.guard = 0;
+        for (let i = 0; i < n; i++) { b.say(["Ready?", "Ready??", "REALLY ready?"][i], 0.7); b.sfx("load"); yield* b.pause(0.55, (k, dt) => { b.face(); b.y = Math.abs(Math.sin(k * 6.3)) * 0.07; b.tint = 0.12 * k; const d = b.dist(), g = (d - b.rad - 0.75) * 2; b.move(Math.sin(b.ta) * g * dt, Math.cos(b.ta) * g * dt); }); b.y = 0; }
+        b.tint = 0; b.say("GO!", 0.7); const r = yield* b.punch("cross", { hot: false, breaks: true, wind: 0.62, strike: 0.1, dmg: 21, zone: "head", rest: 0.3, then: (got) => { if (got !== "miss") { b.sfx("wham"); b.ring.excite(0.5); const p = b.foe.zone("head"); b.ring.g.fx.burst(p.x, p.y, p.z, 20, { speed: 3, up: 1, colors: [0xffffff, 0x9ff0ff], size: 0.05, life: 0.4, glow: true, floor: false }); } } });
+        if (b.down || b.daze > 0) return; yield* b.tired(r === "miss" ? 1.9 : 1.5, r === "miss" ? "Phew! You're okay!" : "SORRY! Sorry sorry sorry!"); return;
+      }
+      const r = Math.random();
+      if (r < 0.5) { for (let i = 0; i < 3; i++) yield* b.punch("jab", { hand: i % 2, link: i < 2, zone: b.pickZone() }); }
+      else if (r < 0.8) { yield* b.punch("jab", { link: true }); yield* b.punch("hook", { zone: b.pickZone(0.5) }); }
+      else { b.say("HUG!", 1); yield* b.punch("slam", { wind: 0.9, dmg: 14, zone: "head" }); }
+    },
+  },
 ];
-export const HOME = { red: () => [CX, CZ + 1.75], gold: () => [CX, CZ - 1.75] };

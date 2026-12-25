@@ -236,7 +236,7 @@ export default class Boxing {
   seats(busy) { for (const p of this.g.pals) { p.root.visible = !!this.regular[p.id] && !busy.some((b) => b.id === p.id); p.gone = !p.root.visible; } }
   card(p, g) {
     const w = this.watch; p.title(w ? "Pick two to fight" : "Pick your opponent", w ? "#ffd24a" : "#ff8078");
-    const n = this.boxers.length, rows = Math.ceil(n / 2), H = Math.min(92, 530 / rows);
+    const n = this.boxers.length, rows = Math.ceil(n / 2), H = Math.min(92, 470 / rows);
     this.boxers.forEach((b, i) => {
       const x = 52 + (i >= rows ? 576 : 0), y = 150 + (i % rows) * H, L = this.log[b.id] || {}, on = w ? (b === this.a ? "#ff6b66" : b === this.b ? "#ffd24a" : null) : b === this.sel ? "#fff" : null;
       p.button(x, y, 560, H - 12, "", () => { if (w) { if (b === this.a || b === this.b) return; if (this.turnB) this.b = b; else this.a = b; this.turnB = !this.turnB; } else this.sel = b; this.parade(); b.line("start"); }, { on, col: on ? "#3a4c7d" : "#22304f" });
@@ -422,7 +422,7 @@ export default class Boxing {
     this.cage.update(dt, this.time, this.hype); this.light(); this.eyes(dt); this.gauge();
     const S = this.shade0; S.begin(); for (const b of this.boxers) if (b.root.visible && !b.under) S.put(b.x, b.z, b.rad * 0.95, b.y); if (this.ref.root.visible) S.put(this.ref.x, this.ref.z, 0.36); S.end();
   }
-  apart(a, b) { if (a.under || b.under || a.down || b.down) return; const ar = a.ai ? a.rad : 0.24, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01, m = ar + b.rad + 0.16; if (d >= m) return; const k = (m - d) / d; if (a.ai) { a.x -= dx * k * 0.5; a.z -= dz * k * 0.5; b.x += dx * k * 0.5; b.z += dz * k * 0.5; } else { b.x += dx * k; b.z += dz * k; } }
+  apart(a, b) { if (a.under || b.under || a.down || b.down) return; const ar = a.ai ? a.rad : 0.34, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01, m = ar + b.rad + 0.16; if (d >= m) return; const k = (m - d) / d; if (a.ai) { a.x -= dx * k * 0.5; a.z -= dz * k * 0.5; b.x += dx * k * 0.5; b.z += dz * k * 0.5; } else { b.x += dx * k; b.z += dz * k; } }
   stands(dt) {
     const t = this.time, H = this.hype;
     for (const { p } of this.was || []) { if (!p.root.visible) continue; p.phase += dt * 4; const w = t * (3 + H * 6) + p.ph; p.y = p.sit + Math.max(0, Math.sin(w)) * (0.01 + H * 0.2) * (p.id === "yeti" ? 0.4 : 1); p.squash = Math.sin(w) * 0.04 * H; p.a = p.ta = Math.atan2(CX - p.x, CZ - p.z) + Math.sin(w * 0.5) * 0.08; if (p.tick && !p.id.startsWith("glim") && p.id !== "cactus") p.tick(dt, this.g.head); if (p.id.startsWith("glim")) p.mat.uniforms.uGlow.value = 0.9 + H * 0.5; p.place(); }
