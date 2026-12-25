@@ -48,14 +48,25 @@ export class Bits {
       let u = t - q.t, s = q.s ?? 1; const life = q.life ?? 3; if (u < 0 || u > life) s = 0; else { any = true; s *= Math.min(1, u * 14) * cl((life - u) * 3); }
       if (s) {
         const dr = drag ? (1 - Math.exp(-drag * u)) / drag : u; let y, x = q.p[0] + q.v[0] * dr, z = q.p[2] + q.v[2] * dr, rest = 0; const fl = q.floor ?? floor;
-        if (flutter) { const vt = -flutter; const k = 2.2; y = q.p[1] + vt * u + ((q.v[1] - vt) / k) * (1 - Math.exp(-k * u)); x += Math.sin(u * 3 + i) * 0.08; z += Math.cos(u * 2.6 + i) * 0.08; if (y < fl) { y = fl; rest = 1; } } else {
+        if (flutter) { const vt = -flutter; const k = 2.2; y = q.p[1] + vt * u + ((q.v[1] - vt) / k) * (1 - Math.exp(-k * u)); const D = (1 - Math.exp(-1.7 * u)) / 1.7, w = cl((y - fl) * 5); x = q.p[0] + q.v[0] * D + Math.sin(u * 3 + i) * 0.08 * w; z = q.p[2] + q.v[2] * D + Math.cos(u * 2.6 + i) * 0.08 * w; if (y < fl) { y = fl + (i % 7) * 0.0015; rest = 1; } } else {
           const G = g, v = q.v[1], hit = G < 0 ? (-v - Math.sqrt(Math.max(0, v * v - 2 * G * (q.p[1] - fl)))) / G : 1e9;
           if (u < hit) y = q.p[1] + v * u + 0.5 * G * u * u; else { const v2 = Math.abs(v + G * hit) * 0.32, w = u - hit, h2 = (-2 * v2) / G; y = w < h2 ? fl + v2 * w + 0.5 * G * w * w : fl; if (w >= h2) rest = 1; const slow = Math.min(1, (hit + (1 - Math.exp(-w * 3)) * 0.25) / u); x = q.p[0] + q.v[0] * (drag ? dr : u) * slow; z = q.p[2] + q.v[2] * (drag ? dr : u) * slow; }
         }
-        const k = rest ? 0 : 1, sp = q.spin ?? 6, uu = rest ? 99 : u; this.e.set(rest ? (this.o.lie ?? 0) : uu * sp * (rnd(i) - 0.5) * 2, uu * sp * (rnd(i + 5) - 0.5) * 2 * k + i, rest ? 0 : uu * sp * (rnd(i + 9) - 0.5)); this.q.setFromEuler(this.e); this.a.set(x, y, z);
+        const k = rest ? 0 : 1, sp = q.spin ?? 6, uu = rest ? 99 : u; if (rest) this.e.set(this.o.lie ?? 0, i, 0, "YXZ"); else this.e.set(uu * sp * (rnd(i) - 0.5) * 2, uu * sp * (rnd(i + 5) - 0.5) * 2 + i, uu * sp * (rnd(i + 9) - 0.5), "XYZ"); this.q.setFromEuler(this.e); this.a.set(x, y, z);
       }
       this.m.setMatrixAt(i, this.M.compose(this.a, this.q, this.b.setScalar(s || 1e-5)));
     });
+    this.m.visible = any; if (any) this.m.instanceMatrix.needsUpdate = true;
+  }
+}
+/** many little clay things, each placed by a function of time: f(i, t, q, T) fills q.x q.y q.z, q.s (size), and if wanted q.sx.. q.rx.. */
+export class Swarm {
+  constructor(geo, n, f, o = {}) {
+    const G = geo.index ? geo.clone() : geo, col = new Float32Array(n * 3), C = new THREE.Color(); for (let i = 0; i < n; i++) { C.set(typeof o.c === "function" ? o.c(i) : o.c ?? "#ffffff"); col.set([C.r, C.g, C.b], i * 3); } G.setAttribute("icol", new THREE.InstancedBufferAttribute(col, 3));
+    this.m = new THREE.InstancedMesh(G, clayMat({ inst: true, glow: o.glow ?? 5, side: o.both ? THREE.DoubleSide : THREE.FrontSide }), n); this.m.frustumCulled = false; if (o.shadow) this.m.layers.enable(1); Object.assign(this, { n, f, q: {}, M: new THREE.Matrix4(), r: new THREE.Quaternion(), e: new THREE.Euler(), a: new V3(), b: new V3() });
+  }
+  update(t, T) {
+    let any = false; const q = this.q; for (let i = 0; i < this.n; i++) { q.x = q.y = q.z = q.rx = q.ry = q.rz = 0; q.s = q.sx = q.sy = q.sz = 1; this.f(i, t, q, T); if (q.s > 1e-4) any = true; else q.s = 1e-5; this.r.setFromEuler(this.e.set(q.rx, q.ry, q.rz)); this.m.setMatrixAt(i, this.M.compose(this.a.set(q.x, q.y, q.z), this.r, this.b.set(q.s * q.sx, q.s * q.sy, q.s * q.sz))); }
     this.m.visible = any; if (any) this.m.instanceMatrix.needsUpdate = true;
   }
 }
