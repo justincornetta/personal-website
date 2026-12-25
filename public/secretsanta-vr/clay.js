@@ -168,8 +168,9 @@ export class Shadow {
   aim(pos, at, fov = 80, near = 0.2, far = 9) { const c = this.cam; c.fov = fov; c.near = near; c.far = far; c.position.copy(pos); c.up.set(0, 1, 0.001); c.lookAt(at); c.updateProjectionMatrix(); c.updateMatrixWorld(); U.uSMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }
   render(renderer, scene) {
     if (!this.on) return;
-    const xr = renderer.xr.enabled, bg = scene.background; renderer.xr.enabled = false; scene.background = null; scene.overrideMaterial = this.mat;
-    renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, this.cam); renderer.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg; renderer.xr.enabled = xr;
+    const xr = renderer.xr.enabled, bg = scene.background, was = renderer.getRenderTarget(); renderer.xr.enabled = false; // in a headset the picture is a render target too: hand it back afterwards
+    scene.background = null; scene.overrideMaterial = this.mat;
+    renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, this.cam); renderer.setRenderTarget(was); scene.overrideMaterial = null; scene.background = bg; renderer.xr.enabled = xr;
   }
 }
 
