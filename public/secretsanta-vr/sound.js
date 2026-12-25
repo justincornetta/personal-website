@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 const V3 = THREE.Vector3, tmp = new V3();
 export const Sound = {
-  ctx: null, buf: {}, sfx: null, live: [], on: true, music: null,
+  ctx: null, buf: {}, sfx: null, beds: {}, loops: {}, live: [], music: null, air: null,
   start() { // must be called from a tap or a trigger pull
     if (this.ctx) { this.ctx.resume(); return; }
     const c = (this.ctx = new (window.AudioContext || window.webkitAudioContext)()); this.out = c.createGain(); const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2; this.out.connect(comp).connect(c.destination);
@@ -25,7 +25,9 @@ export const Sound = {
   tick(cam) { if (!this.ctx) return; this.listener(cam); for (const i of this.live) if (i.p) this.where(i); },
   /** one effect by name, now or at a moment on the audio clock */
   play(name, from, vol = 1, o = {}) { const e = this.sfx?.[name]; if (!e || !this.buf.sfx) return null; return this.shot(this.buf.sfx, { off: e[0], dur: e[1], from, vol: vol * (e[2] ?? 1), ...o }); },
-  tune(name, { loop = false, vol = 1, fade = 1.2, at = 0 } = {}) { const c = this.ctx; if (!c) return; const t = Math.max(at, c.currentTime); if (this.music) { const m = this.music; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); m.g.gain.linearRampToValueAtTime(0, t + fade); try { m.s.stop(t + fade + 0.05); } catch {} this.music = null; } const b = name && this.buf[name]; if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = loop; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.5, fade)); s.connect(g).connect(this.mus); s.start(t); this.music = { s, g, name }; },
+  tune(name, { vol = 1, fade = 1.2, at = 0 } = {}) { const c = this.ctx; if (!c) return; const t = Math.max(at, c.currentTime); if (this.music) { const m = this.music; m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); m.g.gain.linearRampToValueAtTime(0, t + fade); try { m.s.stop(t + fade + 0.05); } catch {} this.music = null; } const b = name && this.buf[name]; if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; const lp = this.loops[name]; if (lp) { s.loop = true; s.loopStart = lp[0]; s.loopEnd = lp[1]; } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.5, fade)); s.connect(g).connect(this.mus); s.start(t, lp ? lp[0] : 0); this.music = { s, g, name }; },
+  /** the air of a place: fire, wind, computers, a crowd far off */
+  bed(name) { const c = this.ctx, e = this.beds[name], b = this.buf.amb; if (this.air?.name === name) return; if (this.air) { const a = this.air; a.g.gain.setTargetAtTime(0, c.currentTime, 0.25); try { a.s.stop(c.currentTime + 1.5); } catch {} this.air = null; } if (!c || !e || !b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopStart = e[0]; s.loopEnd = e[0] + e[1]; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(e[2] ?? 0.3, c.currentTime + 1.2); s.connect(g).connect(this.out); s.start(c.currentTime, e[0]); this.air = { s, g, name }; },
   duckTo(v, sec = 0.25) { if (this.ctx) this.duck.gain.setTargetAtTime(v, this.ctx.currentTime, sec); },
   hush() { for (const i of [...this.live]) { try { i.s.stop(); } catch {} } this.live.length = 0; },
   pause(on) { if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume(); },

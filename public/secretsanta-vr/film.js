@@ -27,7 +27,7 @@ export const LOOK = {
 
 class Shot {
   constructor(film, def) {
-    this.film = film; this.def = def; this.g = new THREE.Group(); this.props = new THREE.Group(); this.g.add(this.props); film.stage.add(this.g); this.actors = []; this.ticks = []; this.snd = []; this.holds = []; this.hot = []; this.lead = def.lead ?? 2.4; this.tail = def.tail ?? 1.2;
+    this.film = film; this.def = def; this.g = new THREE.Group(); this.props = new THREE.Group(); this.g.add(this.props); film.stage.add(this.g); this.actors = []; this.ticks = []; this.snd = []; this.cues = []; this.holds = []; this.hot = []; this.lead = def.lead ?? 2.4; this.tail = def.tail ?? 1.2;
     let push = this.lead, base = 0, n = 0; this.L = []; for (const src of [].concat(def.lines ?? def.id)) { for (const l of film.lines[src] || []) { push += def.gaps?.[n++] || 0; this.L.push({ ...l, src, at: base + l.t + push }); } const e = this.L[this.L.length - 1]; if (e) base = e.at + e.dur - push; } const z = this.L[this.L.length - 1]; this.dur = (z ? z.at + z.dur : this.lead) + this.tail; def.build(this); if (z) for (const l of this.L) if (!l.quiet) { const a = this.cast?.[l.who]; if (a) a.say(l.at, l, l.loud); }
   }
   t(i) { return this.L[i].at; }
@@ -43,6 +43,8 @@ class Shot {
   add(m, x = 0, y = 0, z = 0, ry = 0) { m.position.set(x, y, z); m.rotation.y = ry; this.props.add(m); return m; }
   tick(f) { this.ticks.push(f); return this; }
   sfx(t, name, from, vol = 1, o = {}) { this.snd.push({ t, name, from, vol, ...o }); return this; }
+  /** change the music at time t */
+  cue(t, name, o = {}) { this.cues.push({ t, name, o }); return this; }
   bits(geo, list, o) { const b = new Bits(geo, list, o); this.g.add(b.m); this.ticks.push((t) => b.update(t)); return b; }
   dots(n, f, o) { const d = new Dots(n, f, o); this.g.add(d.m); this.ticks.push((t, cam, T) => d.update(o?.idle ? T : t)); return d; }
   swarm(geo, n, f, o) { const d = new Swarm(geo, n, f, o); this.g.add(d.m); this.ticks.push((t, cam, T) => d.update(t, T)); return d; }
@@ -77,7 +79,7 @@ class Book {
   bend(k) { // k 0: lying right, 1: lying left
     const P = this.front.geometry.attributes.position, n = this.nx + 1, W = this.W, H = this.H; let x = 0, z = 0; const lift = Math.sin(k * Math.PI);
     for (let i = 0; i < n; i++) { const u = i / this.nx, a = Math.PI * clamp(k * 1.35 - 0.35 * u) + lift * 0.5 * (u - 0.4) * -1; if (i) { x += Math.cos(a) * (W / this.nx); z += Math.max(-0.01, Math.sin(a)) * (W / this.nx); } for (const [r, y] of [[0, H / 2], [1, -H / 2]]) P.setXYZ(r * n + i, x, y, z + 0.004 + (k > 0.5 ? 0.002 : 0)); }
-    P.needsUpdate = true; this.front.geometry.computeVertexNormals(); const N = this.front.geometry.attributes.normal; N.needsUpdate = true; const g = this.back.geometry; g.attributes.position.array.set(P.array); g.attributes.position.needsUpdate = true; for (let i = 0; i < N.count; i++) g.attributes.normal.setXYZ(i, N.getX(i), N.getY(i), N.getZ(i)); g.attributes.normal.needsUpdate = true;
+    P.needsUpdate = true; this.front.geometry.computeVertexNormals(); const N = this.front.geometry.attributes.normal; N.needsUpdate = true; const g = this.back.geometry; g.attributes.position.array.set(P.array); g.attributes.position.needsUpdate = true; for (let i = 0; i < N.count; i++) g.attributes.normal.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); g.attributes.normal.needsUpdate = true;
   }
 }
 
@@ -92,7 +94,7 @@ export class Film {
   async loadCast(names) { await Promise.all(names.map(async (n) => { if (!this.clay[n]) { this.clay[n] = await loadClay(`${BASE}clay/${n}.clay`); for (const g of Object.values(this.clay[n].geo)) g.userData.keep = true; } })); }
   look(n) {
     const L = LOOK[n]; if (this.lk === n) return; this.lk = n; const P = U.uLP.value, C = U.uLC.value; P[0].set(...L.key[0], L.key[2]); C[0].setRGB(...L.key[1]); L.more.forEach(([p, c, k], i) => { P[i + 1].set(...p, k); C[i + 1].setRGB(...c); }); U.uSky.value.setRGB(...L.sky); U.uGround.value.setRGB(...L.ground); U.uRim.value.setRGB(...L.rim); this.shadow.aim(new V3(...L.key[0]), new V3(...L.at), L.fov, 0.2, L.far || 8);
-    for (const k in this.set) { this.set[k].visible = k === n; this.set[k].material.uniforms.uTintC.value.setRGB(...(LOOK[k].tint || [1, 1, 1])); } this.sky.night.visible = !L.code && n !== "limbo"; this.sky.code.visible = !!L.code; for (const k in this.snow) this.snow[k].visible = k === n; this.limbo.visible = n === "limbo"; Sound.setRoom({ hill: 0.3, terminal: 1.5, vault: 1.0, cyber: 1.2, limbo: 1.8 }[n] ?? 0.45, { hill: 0.04, terminal: 0.3, cyber: 0.3, limbo: 0.35 }[n] ?? 0.16);
+    for (const k in this.set) { this.set[k].visible = k === n; this.set[k].material.uniforms.uTintC.value.setRGB(...(LOOK[k].tint || [1, 1, 1])); } this.sky.night.visible = !L.code && n !== "limbo"; this.sky.code.visible = !!L.code; for (const k in this.snow) this.snow[k].visible = k === n; this.limbo.visible = n === "limbo"; Sound.setRoom({ hill: 0.3, terminal: 1.5, vault: 1.0, cyber: 1.2, limbo: 1.8 }[n] ?? 0.45, { hill: 0.04, terminal: 0.3, cyber: 0.3, limbo: 0.35 }[n] ?? 0.16); Sound.bed(n);
   }
   extras() { const S = this.snow; S.hill = snow(1500, [16, 8, 16], { size: 0.022, at: [0, 0, -3] }); S.office = snow(500, [7, 5, 4], { size: 0.03, at: [-1.4, -0.5, -5.0] }); S.kitchen = snow(700, [9, 5, 4], { size: 0.03, at: [0.6, -0.5, -5.2] }); S.living = snow(400, [6, 5, 4], { size: 0.03, at: [-0.7, -0.5, -5.8] }); S.terminal = snow(1400, [24, 9, 12], { size: 0.06, at: [0, -1, -13.4] }); S.vault = snow(500, [8, 6, 8], { size: 0.04, at: [0, 0, -11.6] }); for (const k in S) { S[k].visible = false; this.scene.add(S[k]); } }
   /** put the viewer on their mark, facing the action */
@@ -101,7 +103,7 @@ export class Film {
   build(i) { this.shot?.close(); this.lk = null; this.i = i; this.shot = new Shot(this, this.defs[i]); this.t = 0; this.hi = 0; return this.shot; }
   /** book the sounds from time a until the next hold */
   book_(a) { const S = this.shot, h = S.holds[this.hi], b = h ? h.t : 1e9; Sound.hush(); if (!Sound.ctx) return; const c0 = Sound.ctx.currentTime + 0.04 - a; this.c0 = c0; for (const l of S.L) { const v = Sound.buf["v-" + l.src]; if (l.at >= a - 0.02 && l.at < b && v && !l.mute) { const who = S.cast?.[l.who]; Sound.shot(v, { at: c0 + l.at, off: l.off, dur: l.dur + 0.06, from: l.who === "narr" ? null : l.from || who, vol: l.vol ?? (l.who === "narr" ? 0.95 : 1.35), bus: Sound.voice, near: 2.2, wet: 0.35, tag: "v" }); } } for (const s of S.snd) if (s.t >= a - 0.02 && s.t < b) Sound.play(s.name, s.from, s.vol, { at: c0 + s.t, rate: s.rate, wet: s.wet, near: s.near, loop: s.loop }); }
-  roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.pop = 0; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { loop: true, vol: d.mvol ?? 0.6, fade: 1.2 }); this.next(i + 1); }
+  roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.pop = 0; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { vol: d.mvol ?? 0.6, fade: 0.8 }); if (this.onScene) this.onScene(i); else this.next(i + 1); }
   begin(a) { this.t = a; this.book_(a); }
   next(i) { const d = this.defs[i]; if (d) { this.book.art(d.art).catch(() => {}); if (d.set) this.loadSet(d.set).catch(() => {}); } }
   /** turn the page to scene i */
@@ -114,19 +116,19 @@ export class Film {
     this.T += dt; U.uTime.value = this.T % 3600; if (this.pop < 90) { this.pop += dt; if (this.pop > 4) this.pop = 99; U.uPop.value = this.pop; }
     const k = this.fadeK || 2.4; this.dark += clamp(this.goal - this.dark, -dt * k, dt * k); this.quad.visible = this.dark > 0.002; this.quad.material.opacity = this.dark;
     if (this.mode === "turn") this.stepTurn(dt); else if (this.mode === "play") {
-      const S = this.shot, h = S.holds[this.hi]; let t = this.t + dt; if (Sound.ctx && this.c0 !== undefined && Sound.ctx.state === "running") { const e = Sound.ctx.currentTime - this.c0 - t; t += Math.abs(e) > 0.2 ? e : e * 0.06; } if (h && t >= h.t) { t = h.t; h.wait = (h.wait || 0) + dt; S.def.idle?.(S, h, dt); if (h.auto && h.wait > h.auto) this.release(); } this.t = t; S.update(t, this.head, this.T);
+      const S = this.shot, h = S.holds[this.hi]; let t = this.t + dt; if (Sound.ctx && this.c0 !== undefined && Sound.ctx.state === "running") { const e = Sound.ctx.currentTime - this.c0 - t; t += Math.abs(e) > 0.2 ? e : e * 0.06; } if (h && t >= h.t) { t = h.t; h.wait = (h.wait || 0) + dt; S.def.idle?.(S, h, dt); if (h.auto && h.wait > h.auto) this.release(); } for (const c of S.cues) if (c.t > this.t && c.t <= t) Sound.tune(c.name, { vol: S.def.mvol ?? 0.6, fade: 0.8, ...c.o }); this.t = t; S.update(t, this.head, this.T);
       if (this.t >= S.dur) { if (S.def.last) this.finish(); else this.go(this.i + 1); }
     } else if (this.shot) { this.t += dt; this.shot.update(this.t, this.head, this.T); }
   }
   stepTurn(dt) {
     const a = this.st; this.st += dt; const u = this.st, at = (x) => a < x && u >= x;
     if (this.stage2 === 0) { if (this.shot) this.shot.update((this.t += dt), this.head, this.T); if (u >= 0 && this.dark >= 0.999) { const prev = this.book.cache[this.def?.art], d = this.defs[this.to]; this.stage2 = 1; this.shot?.close(); this.shot = null; this.st = 0; U.uPop.value = 99; this.pop = 99; this.look(d.set); this.warm = 2; this.prev = prev; } else if (u > 0) this.st = 0; return; }
-    if (this.stage2 === 1) { this.st = 0; if (--this.warm > 0) return; const d = this.defs[this.to], im = this.book.cache[d.art]; if (!this.set[d.set] || (!im && !d.noArt)) { this.warm = 1; this.look("limbo"); this.dust.update(this.T); return; } if (d.quick && this.set[d.set]) { this.roll(this.to); return; } if (!this.set[d.set].userData.seen) { this.set[d.set].userData.seen = 1; this.look(d.set); this.warm = 2; return; } this.stage2 = 2; this.book.open(this.prev, im, this.lines[[].concat(d.lines ?? d.id)[0]]?.slice(0, 2).map((l) => l.text).join(" ")); this.look("limbo"); this.mark([0, 0, 0]); this.goal = 0; this.book.bend(0); this.book.pic.visible = false; Sound.play("shimmer", null, 0.5); return; }
-    const B = this.book; this.dust.update(this.T); this.stream.update(this.T); B.g.position.y = 1.42 + Math.sin(this.T * 1.1) * 0.01; const k = EASE.io(clamp((u - 0.35) / 1.05)); B.bend(k); if (at(0.4)) Sound.play("page", [0.4, 1.4, -1.3], 1); if (at(1.35)) Sound.play("gliss", [0.4, 1.4, -1.3], 0.8);
+    if (this.stage2 === 1) { this.st = 0; if (--this.warm > 0) return; const d = this.defs[this.to], im = this.book.cache[d.art]; if (this.ready ? !this.ready(this.to) : !this.set[d.set] || (!im && !d.noArt)) { this.warm = 1; this.look("limbo"); this.dust.update(this.T); return; } if (d.quick && this.set[d.set]) { this.roll(this.to); return; } if (!this.set[d.set].userData.seen) { this.set[d.set].userData.seen = 1; this.look(d.set); this.warm = 2; return; } this.stage2 = 2; this.book.open(this.prev, im, this.lines[[].concat(d.lines ?? d.id)[0]]?.slice(0, 2).map((l) => l.text).join(" ")); this.look("limbo"); this.mark([0, 0, 0]); this.goal = 0; this.book.bend(0); this.book.pic.visible = false; Sound.play("shimmer", null, 0.5); return; }
+    const B = this.book; this.dust.update(this.T); this.stream.update(this.T); B.g.position.y = 1.42 + Math.sin(this.T * 1.1) * 0.01; B.g.position.z = !this.renderer.xr.isPresenting && this.camera.aspect < 1 ? -2.7 : -1.42; const k = EASE.io(clamp((u - 0.35) / 1.05)); B.bend(k); if (at(0.4)) Sound.play("page", [0.4, 1.4, -1.3], 1); if (at(1.35)) Sound.play("gliss", [0.4, 1.4, -1.3], 0.8);
     const z = ez(u, 1.4, 1.35, "io"); B.pic.visible = z > 0; if (z > 0) { B.pic.scale.setScalar(1 + z * 1.6); B.pic.position.set(B.W / 2 * (1 - z), 0.04 * z, 0.006 + z * 0.42); B.pic.material.uniforms.uGlow.value = z * z * 1.6; }
     if (at(2.35)) { this.goal = 1; this.fadeK = 2.8; } if (u > 2.4 && this.dark >= 0.999) { this.roll(this.to); Sound.play("poof", null, 0.7); }
   }
   /** for testing: jump straight to a moment */
   seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); }
-  draw() { this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
+  draw() { this.odd = !this.odd; if (!this.lite || this.odd) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
 }
