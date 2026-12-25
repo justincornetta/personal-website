@@ -98,7 +98,7 @@ g.shout = (from, lines) => {
 };
 g.dizzy = (p) => { for (let i = 0; i < 9; i++) g.later(i * 0.16, () => { const a = g.time * 6 + i; g.fx.add({ x: p.x + Math.cos(a) * 0.4, y: p.h + 0.1, z: p.z + Math.sin(a) * 0.4, vy: 0.2, g: 0, s: 0.07, life: 0.7, c: 0xffe07a, glow: true }); }); };
 
-// First hello with each of the eight pals counts towards the finale.
+// First hello with each of the pals counts towards the finale.
 g.meet = (id) => {
   if (!CAST.some((c) => c[0] === id) || g.met.has(id)) return false;
   g.met.add(id);
@@ -152,13 +152,13 @@ function makeSigns() {
   g.board = new Sign(village, bx, bz, 0.72, 800, 960, S, 1.42, (c, w, h) => {
     wood(c, w, h); title(c, "Gretchen's Pals", w, 112);
     CAST.forEach(([id, name], i) => {
-      const y = 206 + i * 78, met = g.met.has(id);
-      c.fillStyle = met ? "#3e8f3a" : "#e9dcc0"; c.fillRect(92, y - 24, 48, 48); c.strokeStyle = "#2b1d12"; c.lineWidth = 5; c.strokeRect(92, y - 24, 48, 48);
-      if (met) { c.strokeStyle = "#fff"; c.lineWidth = 9; c.beginPath(); c.moveTo(102, y); c.lineTo(113, y + 12); c.lineTo(131, y - 13); c.stroke(); }
-      c.textAlign = "left"; c.fillStyle = met ? "#2b1d12" : "#7d6a52"; c.font = "44px Monocraft, monospace"; c.fillText(name, 170, y + 2);
+      const y = 192 + (i * 640) / CAST.length, met = g.met.has(id);
+      c.fillStyle = met ? "#3e8f3a" : "#e9dcc0"; c.fillRect(96, y - 20, 40, 40); c.strokeStyle = "#2b1d12"; c.lineWidth = 5; c.strokeRect(96, y - 20, 40, 40);
+      if (met) { c.strokeStyle = "#fff"; c.lineWidth = 8; c.beginPath(); c.moveTo(104, y); c.lineTo(113, y + 10); c.lineTo(129, y - 11); c.stroke(); }
+      c.textAlign = "left"; c.fillStyle = met ? "#2b1d12" : "#7d6a52"; c.font = "40px Monocraft, monospace"; c.fillText(name, 166, y + 2);
     });
     c.textAlign = "center"; c.fillStyle = "#b3202a"; c.font = "34px Monocraft, monospace";
-    c.fillText(g.met.size === CAST.length ? "Everyone! Merry Christmas!" : g.met.size ? `${g.met.size} of ${CAST.length} met` : "Go say hi to all eight", w / 2, h - 96);
+    c.fillText(g.met.size === CAST.length ? "Everyone! Merry Christmas!" : g.met.size ? `${g.met.size} of ${CAST.length} met` : `Go say hi to all ${CAST.length}`, w / 2, h - 96);
   });
   g.how = new Sign(village, 3.05, 3.7, -0.78, 860, 720, S, 1.36, (c, w, h) => {
     wood(c, w, h); title(c, "How to play", w, 108);
@@ -508,7 +508,7 @@ function tick(dt) {
   // left alone, the village puts on its own show, like the screensaver
   if (!game && (autoAt -= dt) < 0) {
     autoAt = rnd(13, 22);
-    const free = g.pals.filter((p) => !p.busy && ["shark", "cactus", "ember", "sticker", "choccy", "bucket", "robot", "popper"].includes(p.id) && Math.hypot(p.x - g.head.x, p.z - g.head.z) > 1.4 && !(p.id === "ember" && g.menorahLit));
+    const free = g.pals.filter((p) => !p.busy && ["shark", "cactus", "ember", "sticker", "choccy", "bucket", "robot", "popper", "wallop", "otis", "earl"].includes(p.id) && Math.hypot(p.x - g.head.x, p.z - g.head.z) > 1.4 && !(p.id === "ember" && g.menorahLit));
     if (free.length) { const p = pick(free); p.busy = true; p.run(p.act(p, g, "auto", false)); }
   }
   if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (!game && Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.max(0, Math.min(1, g.party / 3, (48 - g.party) / 2)); if (g.party <= 0) Sound.tune("wish"); } else g.banner.visible = false;

@@ -102,6 +102,13 @@ const LIB = {
   tick() { tone({ f: 1400, dur: 0.03, vol: 0.06 }); },
   crackle() { noise({ dur: R(0.01, 0.04), f: R(1200, 4200), q: 2, vol: R(0.08, 0.4) }); },
   burst() { noise({ dur: 0.6, filter: "lowpass", f: 1400, f2: 200, vol: 0.5 }); for (let i = 0; i < 10; i++) noise({ t: 0.15 + R(0, 0.7), dur: 0.03, filter: "highpass", f: 3500, vol: 0.14 }); },
+  /* the pond folk */
+  wham() { noise({ dur: 0.05, filter: "highpass", f: 1800, vol: 0.8, a: 0.001 }); tone({ f: 210, f2: 38, dur: 0.34, vol: 0.95, a: 0.001 }); noise({ dur: 0.3, filter: "lowpass", f: 2600, f2: 260, vol: 0.7, a: 0.002 }); for (let i = 0; i < 9; i++) { const f = R(420, 1300); tone({ f, f2: f * 1.7, t: 0.12 + i * 0.05 + R(0, 0.03), dur: 0.05, vol: 0.12, a: 0.004 }); } },
+  yawn() { tone({ f: 150, f2: 92, dur: 1.15, type: "triangle", vol: 0.42, a: 0.22, lp: 620, vib: 4, vibDepth: 0.03 }); noise({ dur: 1.1, f: 620, f2: 300, q: 1.2, vol: 0.14, a: 0.3 }); },
+  corkpop() { tone({ f: 340, f2: 980, dur: 0.06, vol: 0.5, a: 0.001 }); noise({ dur: 0.05, f: 1500, q: 1, vol: 0.5, a: 0.001 }); noise({ t: 0.05, dur: 0.35, filter: "highpass", f: 4200, vol: 0.08, a: 0.02 }); },
+  tok() { tone({ f: 620, f2: 420, dur: 0.07, type: "triangle", vol: 0.5, a: 0.001 }); noise({ dur: 0.03, f: 1800, q: 2, vol: 0.35, a: 0.001 }); },
+  lid() { [[1240, 0.3, 0.16], [1980, 0.22, 0.1], [2870, 0.15, 0.06]].forEach(([f, dur, vol]) => { tone({ f, dur, vol, a: 0.001 }); tone({ f: f * 0.99, t: 0.07, dur: dur * 0.7, vol: vol * 0.5, a: 0.001 }); }); noise({ dur: 0.03, f: 2400, q: 1, vol: 0.4, a: 0.001 }); },
+  kettle() { for (let i = 0; i < 10; i++) noise({ t: i * 0.1, dur: 0.09, f: R(300, 700), q: 3, vol: 0.12 + i * 0.02 }); noise({ dur: 1.9, filter: "highpass", f: 3000, vol: 0.12, a: 0.7 }); tone({ f: 900, f2: 2350, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.13, a: 0.4, vib: 21, vibDepth: 0.02 }); tone({ f: 1350, f2: 3520, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.05, a: 0.5, vib: 23, vibDepth: 0.02 }); },
   whistle() { tone({ f: 500, f2: 1900, dur: 0.7, vol: 0.06, a: 0.05 }); },
 
   /* battle mode: guns */
