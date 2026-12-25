@@ -8,6 +8,7 @@ import { Sound } from "./sound.js";
 import { FILM } from "./scenes.js";
 import { P, Clump, make, paint, plate, INK } from "./props.js";
 import { Toys } from "./toys.js";
+import { Subs } from "./subs.js";
 
 const $ = (id) => document.getElementById(id), BASE = "/secretsanta-vr/", V3 = THREE.Vector3, UP = new V3(0, 1, 0), QA = location.hash.includes("qa");
 
@@ -86,9 +87,11 @@ function poke(t, h) { if ((t.a.busy || 0) > clock) return; t.a.busy = clock + 0.
 
 const toys = new Toys({ scene, film, buzz, sparkle, poke: (a, at) => { poke({ a, at }); for (const h of hands) buzz(h, 0.3, 40); } });
 
+const subs = new Subs(scene, camera);
+
 /* ---------------------------------------------------------------- the board with choices */
 const W = 1600, H = 1000, chapters = FILM.slice(1), names = { s1: "The plan", s2: "Gift experts", s3: "No tea", s4: "No soup", s5: "So sad", s6: "Ding!", s7: "December 23", s8: "Bargains", s9: "Too late", s10a: "Stowaway", s10b: "Lasers", s11: "The decoy", s12: "So much tape", s13: "Christmas Eve", bow: "Curtain call" };
-const rects = [["Keep watching", "resume", "#1f4d3a"], ["Next scene", "next", "#b23a3a"], ["Start over", "over", "#b23a3a"], ["Leave", "leave", "#5a5048"]].map(([t, act, c], i) => ({ t, act, c, x: 70, y: 210 + i * 178, w: 430, h: 144 }));
+const rects = [["Keep watching", "resume", "#1f4d3a"], ["Next scene", "next", "#b23a3a"], ["Start over", "over", "#b23a3a"], ["Subtitles", "subs", "#2c5d74"], ["Leave", "leave", "#5a5048"]].map(([t, act, c], i) => ({ t, act, c, x: 70, y: 172 + i * 146, w: 430, h: 122 }));
 chapters.forEach((d, i) => rects.push({ act: "scene", i: i + 1, t: names[d.id], d, x: 570 + (i % 4) * 246, y: 150 + ((i / 4) | 0) * 206, w: 228, h: 188 }));
 const board = (() => {
   const g = new THREE.Group(), w = 1.10, h = (w * H) / W; g.visible = false; scene.add(g); let tex = null, pic = null;
@@ -98,15 +101,15 @@ const board = (() => {
   const rr = (x, q, r) => { x.beginPath(); x.roundRect(q.x, q.y, q.w, q.h, r); };
   const draw = () => paint(W, H, (x) => {
     x.fillStyle = "#fbf6ec"; x.fillRect(0, 0, W, H); x.strokeStyle = "#d9b45c"; x.lineWidth = 5; x.strokeRect(24, 24, W - 48, H - 48); x.fillStyle = INK; x.font = "700 92px Fraunces, serif"; x.textAlign = "left"; x.fillText("Paused", 70, 122); x.textAlign = "center"; x.font = "600 34px Fredoka, sans-serif"; x.fillStyle = "#6b5f52"; x.fillText("Or jump to a scene", 1052, 98); if (film.bells.n) { x.fillStyle = "#a8741a"; x.font = "600 40px Fredoka, sans-serif"; x.fillText(`Golden bells: ${film.bells.n} of ${film.bells.of}`, 285, 950); }
-    for (const q of rects) if (q.act !== "scene") { x.fillStyle = q.c; rr(x, q, 40); x.fill(); x.fillStyle = "#fff"; x.font = "600 54px Fredoka, sans-serif"; x.fillText(q.act === "leave" && !inVR ? "Back to start" : q.t, q.x + q.w / 2, q.y + q.h / 2 + 3); } else { const im = film.book.cache[q.d.art]; x.save(); x.beginPath(); x.roundRect(q.x, q.y, q.w, 146, 14); x.fillStyle = "#cdbf9f"; x.fill(); x.clip(); if (im) x.drawImage(im, q.x, q.y - 3, q.w, 152); x.restore(); if (film.i === q.i) { x.strokeStyle = "#b23a3a"; x.lineWidth = 8; rr(x, { x: q.x, y: q.y, w: q.w, h: 146 }, 14); x.stroke(); } x.fillStyle = INK; x.font = "500 26px Fredoka, sans-serif"; x.fillText(q.t, q.x + q.w / 2, q.y + 168); }
+    for (const q of rects) if (q.act !== "scene") { x.fillStyle = q.c; rr(x, q, 40); x.fill(); x.fillStyle = "#fff"; x.font = "600 54px Fredoka, sans-serif"; x.fillText(q.act === "leave" && !inVR ? "Back to start" : q.act === "subs" ? `Subtitles: ${subs.on ? "on" : "off"}` : q.t, q.x + q.w / 2, q.y + q.h / 2 + 3); } else { const im = film.book.cache[q.d.art]; x.save(); x.beginPath(); x.roundRect(q.x, q.y, q.w, 146, 14); x.fillStyle = "#cdbf9f"; x.fill(); x.clip(); if (im) x.drawImage(im, q.x, q.y - 3, q.w, 152); x.restore(); if (film.i === q.i) { x.strokeStyle = "#b23a3a"; x.lineWidth = 8; rr(x, { x: q.x, y: q.y, w: q.w, h: 146 }, 14); x.stroke(); } x.fillStyle = INK; x.font = "500 26px Fredoka, sans-serif"; x.fillText(q.t, q.x + q.w / 2, q.y + 168); }
   });
   const redraw = () => { tex?.dispose(); tex = draw(); if (!pic) { pic = top(plate(tex, w, h, { glow: 0.5 }), 21); } else pic.material.uniforms.uMap.value = tex; pic.material.uniforms.uGlow.value = 0.25; };
   const n = new V3(), inv = new THREE.Matrix4(), o2 = new V3(), d2 = new V3();
   return {
-    g, async open() { redraw(); const hd = film.head, yaw = Math.atan2(-dir.x, -dir.z); g.position.set(hd.x - Math.sin(yaw) * 1.04, hd.y - 0.05, hd.z - Math.cos(yaw) * 1.04); g.rotation.set(0, yaw, 0); g.visible = true; g.updateMatrixWorld(true); this.hot = null; await Promise.all(chapters.map((d) => film.book.art(d.art).catch(() => {}))); if (g.visible) redraw(); },
+    g, redraw, async open() { redraw(); const hd = film.head, yaw = Math.atan2(-dir.x, -dir.z), far = inVR ? 1.04 : Math.max(1.04, 0.6 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect)); g.position.set(hd.x - Math.sin(yaw) * far, hd.y - 0.05, hd.z - Math.cos(yaw) * far); g.rotation.set(0, yaw, 0); g.visible = true; g.updateMatrixWorld(true); this.hot = null; await Promise.all(chapters.map((d) => film.book.art(d.art).catch(() => {}))); if (g.visible) redraw(); },
     pick(o, d) { inv.copy(g.matrixWorld).invert(); o2.copy(o).applyMatrix4(inv); d2.copy(d).transformDirection(inv); if (d2.z > -1e-3) return null; const k = (0.006 - o2.z) / d2.z; if (k < 0) return null; n.copy(o2).addScaledVector(d2, k); const x = (n.x / w + 0.5) * W, y = (0.5 - n.y / h) * H, q = rects.find((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h); return q ? { q, k, at: n.clone().applyMatrix4(g.matrixWorld), kind: "menu" } : Math.abs(n.x) < w / 2 && Math.abs(n.y) < h / 2 ? { k, at: n.clone().applyMatrix4(g.matrixWorld), kind: "menu" } : null; },
     hover(q) { rings.scene.visible = q?.act === "scene"; rings.other.visible = !!q && q.act !== "scene"; if (q) (q.act === "scene" ? rings.scene : rings.other).position.set(((q.x + q.w / 2) / W - 0.5) * w, (0.5 - (q.y + q.h / 2) / H) * h, 0); },
-    go(t) { if (!t.q) return; const a = t.q.act; close(); if (a === "next") skip(1); else if (a === "over") toCard(false); else if (a === "scene") { state = "film"; film.go(t.q.i); } else if (a === "leave") leave(); },
+    go(t) { if (!t.q) return; const a = t.q.act; if (a === "subs") { subs.flip(); redraw(); return; } close(); if (a === "next") skip(1); else if (a === "over") toCard(false); else if (a === "scene") { state = "film"; film.go(t.q.i); } else if (a === "leave") leave(); },
   };
 })();
 function open() { if (menu || state === "start" || state === "open") return; menu = board; board.open(); Sound.pause(true); hud(); }
@@ -159,6 +162,7 @@ function tick(dt) {
   if (menu) { film.T += dt; U.uTime.value = film.T % 3600; film.shot?.update(film.t, film.head, film.T); } else { const t0 = film.t, S0 = film.shot; film.step(dt); if (renderer.xr.isPresenting && film.shot === S0 && S0 && film.mode === "play") for (const e of S0.snd) if (e.t > t0 && e.t <= film.t && thumps[e.name]) for (const h of hands) buzz(h, thumps[e.name][0] * Math.min(1, e.vol), thumps[e.name][1]); }
   const line = state === "open" ? COVER.find(([at, , dur]) => at > 2 && opened > at - 0.12 && opened < at + dur + 0.12) : film.mode === "play" ? film.shot?.L.find((l) => film.t > l.at - 0.16 && film.t < l.at + l.dur + 0.12) : null; if (line !== talk) { talk = line; if (line) Sound.duckTo(line.mus ?? 0.25, line.fx ?? 0.85, 0.12); else Sound.duckTo(1, 1, 0.4); }
   const held = !menu && film.held; if (held?.at) { const p = held.at(); heldHint += dt; arrow.visible = true; arrow.position.set(p[0], p[1] + 0.34 + 0.03 * Math.sin(clock * 5), p[2]); arrow.rotation.y = clock * 1.6; arrow.scale.setScalar(Math.min(1, heldHint * 3)); } else { heldHint = 0; arrow.visible = false; }
+  subs.tick(dt, film.shot, film.t, state === "film" && film.mode === "play" && !menu && film.dark < 0.5);
   touches(dt); toys.update(dt, clock, hands, !!menu || state === "start"); starDots.update(clock); Sound.tick(camera);
 }
 /** the headset's own menu is open, or the page is out of sight: the film waits, like its sound */
@@ -170,7 +174,7 @@ const aimMouse = () => { mouse.h.o.copy(film.head); mouse.h.d.set((mouse.x / inn
 { const v = $("view"); let drag = null; v.addEventListener("pointerdown", (e) => { v.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, m: 0 }; look.vy = look.vp = 0; mouse.x = e.clientX; mouse.y = e.clientY; });
   v.addEventListener("pointermove", (e) => { mouse.on = e.pointerType === "mouse" && state !== "start"; mouse.x = e.clientX; mouse.y = e.clientY; if (!drag || state === "start") return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 0.0034; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (menu) return; look.yaw += dx * k; look.pitch = clamp(look.pitch + dy * k, -1.1, 0.9); look.vy = dx * k * 12; look.vp = dy * k * 12; });
   v.addEventListener("pointerup", () => { if (drag && drag.m < 9 && state !== "start") { aimMouse(); if (!press(mouse.h) && !menu) toys.toss(mouse.h.o, mouse.h.d); } drag = null; }); v.addEventListener("pointercancel", () => { drag = null; }); v.addEventListener("pointerleave", () => { mouse.on = false; });
-  addEventListener("keydown", (e) => { if (state === "start" || e.repeat) return; const k = e.key; if (k === " " || k === "Enter") { if (e.target.tagName === "BUTTON") return; e.preventDefault(); if (state === "card") play(); else if (menu) close(); else if (film.held) film.release(); else open(); } else if (k === "Escape" || k === "m") toggle(); else if (k === "ArrowRight") skip(1); else if (k === "ArrowLeft") skip(-1); }); }
+  addEventListener("keydown", (e) => { if (state === "start" || e.repeat) return; const k = e.key; if (k === " " || k === "Enter") { if (e.target.tagName === "BUTTON") return; e.preventDefault(); if (state === "card") play(); else if (menu) close(); else if (film.held) film.release(); else open(); } else if (k === "Escape" || k === "m") toggle(); else if (k === "c") { subs.flip(); if (menu) board.redraw(); } else if (k === "ArrowRight") skip(1); else if (k === "ArrowLeft") skip(-1); }); }
 function hud() { const on = state !== "start" && !inVR; $("hud").hidden = !on; $("menu").textContent = menu ? "Keep watching" : "Pause"; $("menu").hidden = $("next").hidden = state !== "film"; $("next").hidden ||= !!menu; $("hint").style.opacity = state === "card" ? 1 : 0; $("full").hidden = !document.documentElement.requestFullscreen; }
 $("menu").addEventListener("click", toggle); $("next").addEventListener("click", () => skip(1)); $("full").addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {})));
 /** a phone or laptop would go dark halfway through the film */
@@ -205,6 +209,6 @@ function warm() {
   film.extras(); FILM[0].ok = true; film.front = true; film.roll(0); film.shot.dur = 1e9; film.dark = film.goal = 0; warm(); if (!QA) renderer.setAnimationLoop(frame); document.body.classList.add("ready"); $("bar").hidden = true;
   const vr = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false; $("go").disabled = false; $("go").dataset.vr = vr ? "1" : ""; $("go").textContent = vr ? "Step inside" : "Watch on this screen"; $("flat").hidden = !vr; say(vr ? "Stand or sit with a little space around you. Sound on." : "To step inside the story, open this page in the browser on your Meta Quest. Sound on.");
   fetchScene(1)?.then(() => fetchScene(2)).catch(() => {});
-  window.SS = { film, FILM, toys, Sound, scene, camera, rig, renderer, hands, look, tick, frame, play, press, open, close, skip, toCard, enter, screen, pick, U, THREE, slow, pace, get state() { return state; }, get menu() { return menu; } };
+  window.SS = { film, FILM, toys, subs, Sound, scene, camera, rig, renderer, hands, look, tick, frame, play, press, open, close, skip, toCard, enter, screen, pick, U, THREE, slow, pace, get state() { return state; }, get menu() { return menu; } };
 })();
 void rnd;
