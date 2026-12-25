@@ -23,6 +23,7 @@ export const PUNCH = {
 // how quick they are, and how long a stagger or a tired spell lasts.
 export const TUNE = { yours: 0.33, theirs: 0.45, tempo: 1, daze: 1 };
 
+const ROOM = 0.37, SHORT = 0.15; // how near your eyes a body may come, and how far short of them a glove stops
 const SHOW = 0.13; // boxers go easier on each other, so a match you watch has time to be a match
 
 /* ---------------------------------------------------------------- one boxer */
@@ -41,9 +42,30 @@ export class Boxer {
     cg.setAttribute("itint", new THREE.InstancedBufferAttribute(tint, 4, true)); this.armM = new THREE.InstancedMesh(cg, voxMat(true), 12); this.armM.frustumCulled = false; this.armM.visible = false; ring.scene.add(this.armM);
     this.legs = def.legs ? this.makeLegs(def.legs) : [];
     this._top = V(); if (def.rig) def.rig(this, m);
-    ring.scene.add(this.root); this.x = CX; this.z = CZ; this.a = 0; this.reset();
+    this.outline(); ring.scene.add(this.root); this.x = CX; this.z = CZ; this.a = 0; this.reset();
   }
   part(vox, x, y, z, opt = {}) { const q = new THREE.Mesh(vox.mesh({ s: this.s, ...opt }), this.mat); q.position.set(x * this.big, y * this.big, z * this.big); this.top3.add(q); return q; }
+  // A few points all over them, horns and snouts included, and the size of a fist
+  outline() {
+    this.shell = []; const p = V();
+    this.top3.traverse((o) => {
+      if (!o.isMesh) return; const a = o.geometry.attributes.position, seen = new Map();
+      for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i); const k = `${Math.round(p.x / 0.07)},${Math.round(p.y / 0.07)},${Math.round(p.z / 0.07)}`; if (!seen.has(k)) seen.set(k, p.clone()); }
+      this.shell.push([o, [...seen.values()]]);
+    });
+    const a = this.hands[0].mesh.geometry.attributes.position; this.fist = 0; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i); if (p.z <= 0) this.fist = Math.max(this.fist, p.length()); }
+  }
+  // Nobody wants to look at the inside of a snowman: whatever they are up to, they back off from your eyes
+  giveRoom() {
+    const e = this.ring.g.head, r = this.root, p = V(); if (!r.visible || Math.hypot(this.x - e.x, this.z - e.z) > 2.6) return;
+    let ux = this.x - e.x, uz = this.z - e.z; const d = Math.hypot(ux, uz); if (d > 0.01) { ux /= d; uz /= d; } else { ux = -Math.sin(this.a); uz = -Math.cos(this.a); }
+    let back = 0; r.updateMatrixWorld(true);
+    for (const [o, pts] of this.shell) {
+      if (!o.visible) continue;
+      for (const q of pts) { p.copy(q).applyMatrix4(o.matrixWorld); const y = p.y - e.y, h2 = ROOM * ROOM - y * y; if (h2 <= 0) continue; const x = p.x - e.x, z = p.z - e.z, side = x * uz - z * ux, k = h2 - side * side; if (k > 0) back = Math.max(back, Math.sqrt(k) - x * ux - z * uz); }
+    }
+    if (back > 0) { this.x += ux * back; this.z += uz * back; r.position.x = this.x; r.position.z = this.z; }
+  }
   // In the ring everyone gets silk shorts, proper boots and enough leg to look you in the eye
   makeLegs(L) {
     const s = 0.045, H = Math.ceil(L / s) + 2, w = Math.max(3, Math.min(6, Math.round((this.rad * 0.62) / s))), d = Math.max(4, w), silk = this.gloves, cut = Math.round(H * 0.45), skin = this.arms;
@@ -235,13 +257,16 @@ export class Boxer {
     r.position.set(this.x, FLOOR + this.y + bob, this.z); r.rotation.y = this.a + this.spin;
     const fall = this.fall || 0; b.rotation.set(this.tip * 0.9 - fall * 1.45, 0, -this.lean * 0.85 + (this.moving ? Math.sin(this.phase) * 0.06 : 0) + this.roll, "YXZ"); b.position.y = fall * this.rad * 0.6;
     const q = this.squash + Math.sin(this.phase * 0.6) * 0.012; b.scale.set(1 - q * 0.5, 1 + q, 1 - q * 0.5); this.legs.forEach((l, i) => { l.rotation.x = this.moving ? Math.sin(this.phase + i * 3.14) * 0.5 : (i ? 0.16 : -0.16) * (1 - fall); }); this.mat.uniforms.uHi.value = this.flash * 0.8 + (this.tint || 0);
+    this.giveRoom();
+    const eye = this.ring.g.head, near = this.fist * 1.12 + SHORT, W = V();
     const A = this.armM.instanceMatrix.array, s = 0.06 * this.big, S = V(), E = V(), fw = V(Math.sin(this.a), 0, Math.cos(this.a)); let n = 0;
     for (const h of this.hands) {
-      const g = h.mesh; g.position.copy(h.w); g.rotation.set(h.own && this.state === "wind" ? 0.35 : this.guard && !h.own ? 0.75 : 0, this.a + Math.PI, 0, "YXZ"); g.visible = r.visible && !this.under;
+      const g = h.mesh; W.copy(h.w).sub(eye); if (W.length() < near) W.setLength(near); W.add(eye); g.position.copy(W); // (it still lands where it was going)
+      g.rotation.set(h.own && this.state === "wind" ? 0.35 : this.guard && !h.own ? 0.75 : 0, this.a + Math.PI, 0, "YXZ"); g.visible = r.visible && !this.under;
       const m = this.gmat[h.i].uniforms; m.uHi.value = h.hot ? 0.9 + Math.sin(this.phase * 6) * 0.3 : (h.glint || 0) * 0.45; if (h.own && this.state === "strike") g.scale.setScalar(1.12); else g.scale.setScalar(1);
       // an arm made of cubes, sagging at the elbow
-      this.at(0, this.shY, h.side * this.rad * this.wide, S); E.copy(S).add(h.w).multiplyScalar(0.5); E.y -= 0.14; E.addScaledVector(fw, -0.04);
-      for (let i = 0; i < 6; i++) { const u = i / 6.2, v = 1 - u, o = n++ * 16; A.fill(0, o, o + 16); A[o] = A[o + 5] = A[o + 10] = this.under ? 0 : s * (1 - u * 0.15); A[o + 12] = S.x * v * v + 2 * E.x * v * u + h.w.x * u * u; A[o + 13] = S.y * v * v + 2 * E.y * v * u + h.w.y * u * u; A[o + 14] = S.z * v * v + 2 * E.z * v * u + h.w.z * u * u; A[o + 15] = 1; }
+      this.at(0, this.shY, h.side * this.rad * this.wide, S); E.copy(S).add(W).multiplyScalar(0.5); E.y -= 0.14; E.addScaledVector(fw, -0.04);
+      for (let i = 0; i < 6; i++) { const u = i / 6.2, v = 1 - u, o = n++ * 16; A.fill(0, o, o + 16); A[o] = A[o + 5] = A[o + 10] = this.under ? 0 : s * (1 - u * 0.15); A[o + 12] = S.x * v * v + 2 * E.x * v * u + W.x * u * u; A[o + 13] = S.y * v * v + 2 * E.y * v * u + W.y * u * u; A[o + 14] = S.z * v * v + 2 * E.z * v * u + W.z * u * u; A[o + 15] = 1; }
       if (h.hot && this.ring.g.fx && Math.random() < 0.5) this.ring.g.fx.add({ x: h.w.x + rnd(-0.06, 0.06), y: h.w.y + 0.05, z: h.w.z + rnd(-0.06, 0.06), vy: 0.7, g: 0.6, s: rnd(0.03, 0.06), life: 0.35, c: pick([0xffe07a, 0xffa42e, 0xff5a2e]), glow: true, floor: false });
     }
     this.armM.instanceMatrix.needsUpdate = true;
