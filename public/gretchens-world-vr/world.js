@@ -6,6 +6,11 @@ import { Vox, hash, jit, shade, WIN, LAMP, TWK, U, WORLD_MAT, groundMat, voxMat 
 const S = 0.1; // one world cube is 10 cm
 const X0 = -14, Z0 = -12, W = 280, H = 78, D = 220;
 export const RADIUS = 12.6; // how far you can walk from the middle
+// Could anyone ever look at a face here? You stay inside an oval and your eyes
+// stay below EYE, so the tops of high things and the far sides of far things
+// are never drawn at all. (n is the way the face looks)
+const EYE = 3.2, REACH = RADIUS + 1.6;
+const inSight = (x, y, z, nx, ny, nz) => (ny > 0.5 ? y < EYE : ny < -0.5 ? y > 0.15 : nx * x + nz * z < REACH * (Math.abs(nz) > 0.5 ? 0.85 : 1));
 const gx = (x) => Math.round((x - X0) / S), gz = (z) => Math.round((z - Z0) / S);
 
 const SNOW = jit(0xf4f8ff, 0.02), WOOD = jit(0x7a4a24, 0.09), DARK = jit(0x4a2c17, 0.08), PINE = jit(0x8f5a2e, 0.08);
@@ -263,8 +268,11 @@ export class World {
     for (let y = 3; y < 15; y++) for (let i = 0, o = W * D * y; i < W * D; i++) if (g[o + i]) this.tall[i] = 1;
     const sun = (x, y, z, nx, ny, nz) => (nx * sd.x + ny * sd.y + nz * sd.z <= 0 ? 0 : lit(x + 0.5 + nx * 0.6, y + 0.5 + ny * 0.6, z + 0.5 + nz * 0.6));
     this.tris = 0;
-    for (let a = 0; a < 4; a++) for (let b = 0; b < 2; b++) {
-      const geo = v.mesh({ s: S, ox: -X0 / S, oz: -Z0 / S, x0: (a * W) / 4, x1: ((a + 1) * W) / 4, z0: (b * D) / 2, z1: ((b + 1) * D) / 2, sun, ground: true });
+    const N3 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], cut = (n, k, of) => Math.round((n * k) / of);
+    const seen = (x, y, z, f) => inSight(X0 + (x + 0.5) * S, (y + (f === 2 ? 1 : 0)) * S, Z0 + (z + 0.5) * S, ...N3[f]);
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 3; b++) { // in pieces, so that what's behind you isn't drawn
+      const geo = v.mesh({ s: S, ox: -X0 / S, oz: -Z0 / S, x0: cut(W, a, 6), x1: cut(W, a + 1, 6), z0: cut(D, b, 3), z1: cut(D, b + 1, 3), sun, ground: true, seen });
+      if (!geo.index.count) continue;
       const mesh = new THREE.Mesh(geo, WORLD_MAT);
       mesh.matrixAutoUpdate = false;
       this.scene.add(mesh);
@@ -336,8 +344,17 @@ export class World {
     const height = (x, z) => { const r = Math.hypot(x, z * 1.12), t = Math.max(0, Math.min(1, (r - 14.6) / 20)); return r < 15 ? -0.05 : Math.round((t * t * (3 - 2 * t) * (3.2 + 7.5 * nz(x / 9 + 40, z / 9 + 40)) + 0.35 * nz(x / 2.4, z / 2.4) * Math.min(1, t * 9)) * 5) / 5; };
     this.height = height;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hs[i + N * j] = height((i + 0.5) * C - half, (j + 0.5) * C - half);
-    const pos = [], nor = [], col = [], bake = [], idx = [];
-    const quad = (p, n, c, ao) => { const b = pos.length / 3; for (const q of p) { pos.push(...q); nor.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); col.push((c >> 16) & 255, (c >> 8) & 255, c & 255, 0); bake.push(ao, 255, 0, 0); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+    // Hills and pines are welded together into eight slices of horizon: only the
+    // slices in front of you are drawn, and only the sides that face the town.
+    const slices = Array.from({ length: 8 }, () => ({ pos: [], nor: [], col: [], bake: [], idx: [], ends: [] }));
+    const slice = (x, z) => slices[Math.floor((Math.atan2(z, x) / 6.28319 + 1) * 8) % 8];
+    const quad = (p, n, c, ao) => {
+      const x = (p[0][0] + p[2][0]) / 2, z = (p[0][2] + p[2][2]) / 2;
+      if (!inSight(x, n[1] ? p[0][1] : 1, z, ...n)) return;
+      const t = slice(x, z), b = t.pos.length / 3;
+      for (const q of p) { t.pos.push(...q); t.nor.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); t.col.push((c >> 16) & 255, (c >> 8) & 255, c & 255, 0); t.bake.push(ao, 255, 0, 0); }
+      t.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const h = hs[i + N * j], x0 = i * C - half, x1 = x0 + C, z0 = j * C - half, z1 = z0 + C;
       if (Math.max(Math.abs(x0), Math.abs(x1)) < 15.3 && Math.max(Math.abs(z0), Math.abs(z1)) < 15.3 && h < 0) continue;
@@ -349,14 +366,7 @@ export class World {
       if (j < N - 1) side(hs[i + N * (j + 1)], [x0, z1], [x1, z1], [0, 0, 1]);
       if (j > 0) side(hs[i + N * (j - 1)], [x1, z0], [x0, z0], [0, 0, -1]);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(nor), 4, true));
-    geo.setAttribute("acol", new THREE.BufferAttribute(new Uint8Array(col), 4, true));
-    geo.setAttribute("bake", new THREE.BufferAttribute(new Uint8Array(bake), 4, true));
-    geo.setIndex(idx);
-    this.scene.add(new THREE.Mesh(geo, WORLD_MAT));
-    this.tris += idx.length / 3;
+    for (const t of slices) t.hills = t.idx.length;
 
     // snowy pines on the hills
     const p = new Vox(13, 24, 13);
@@ -369,15 +379,36 @@ export class World {
     for (let i = 0; spots.length < 74 && i < 900; i++) {
       const a = hash(i, 21, 1) * 6.283, r = 15.4 + hash(i, 22, 1) * 20, x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.hypot(x, z * 1.12) < 15.4 || spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 1.7)) continue;
-      spots.push([x, z, 0.75 + hash(i, 23, 1) * 0.75]);
+      spots.push([x, z, 0.75 + hash(i, 23, 1) * 0.75, (spots.length * 7) % 4]);
     }
-    const pines = new THREE.InstancedMesh(p.mesh({ s: 0.2 }), WORLD_MAT, spots.length);
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
-    spots.forEach(([x, z, k], i) => pines.setMatrixAt(i, M.compose(new THREE.Vector3(x, height(Math.floor((x + half) / C) * C + C / 2 - half, Math.floor((z + half) / C) * C + C / 2 - half), z), Q.setFromAxisAngle(UP, ((i * 7) % 4) * 1.5708), new THREE.Vector3(k, k, k))));
-    pines.computeBoundingSphere();
-    this.pines = pines;
-    this.scene.add(pines);
-    this.tris += (pines.geometry.index.count / 3) * spots.length;
+    const tree = p.mesh({ s: 0.2 }), A = tree.attributes, P = A.position.array, I = tree.index.array;
+    spots.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])); // near ones first, so that far ones can go first (see thin)
+    for (const [x, z, k, turn] of spots) {
+      const y = height(Math.floor((x + half) / C) * C + C / 2 - half, Math.floor((z + half) / C) * C + C / 2 - half), c = [1, 0, -1, 0][turn], s = [0, 1, 0, -1][turn], t = slice(x, z);
+      for (let f = 0; f < P.length / 12; f++) {
+        const n = [0, 1, 2].map((i) => A.normal.array[f * 16 + i] / 127), nx = n[0] * c + n[2] * s, nz = n[2] * c - n[0] * s, mid = [0, 1, 2].map((i) => ((P[f * 12 + i] + P[f * 12 + 6 + i]) / 2) * k);
+        if (!inSight(x + mid[0] * c + mid[2] * s, y + mid[1], z + mid[2] * c - mid[0] * s, nx, n[1], nz)) continue;
+        const b = t.pos.length / 3;
+        for (let q = f * 4; q < f * 4 + 4; q++) {
+          const a = P[q * 3] * k, d = P[q * 3 + 2] * k;
+          t.pos.push(x + a * c + d * s, y + P[q * 3 + 1] * k, z + d * c - a * s); t.nor.push(nx * 127, n[1] * 127, nz * 127, 0);
+          for (let i = 0; i < 4; i++) { t.col.push(A.acol.array[q * 4 + i]); t.bake.push(A.bake.array[q * 4 + i]); }
+        }
+        for (let i = 0; i < 6; i++) t.idx.push(b + I[f * 6 + i] - f * 4);
+      }
+      t.ends.push(t.idx.length);
+    }
+    this.far = slices.map((t) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(t.pos, 3));
+      geo.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(t.nor), 4, true));
+      geo.setAttribute("acol", new THREE.BufferAttribute(new Uint8Array(t.col), 4, true));
+      geo.setAttribute("bake", new THREE.BufferAttribute(new Uint8Array(t.bake), 4, true));
+      geo.setIndex(t.idx);
+      this.scene.add(new THREE.Mesh(geo, WORLD_MAT));
+      this.tris += t.idx.length / 3;
+      return { geo, hills: t.hills, ends: t.ends };
+    });
 
     // sky: gradient, far ridges, stars, aurora
     const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 40, 24), new THREE.ShaderMaterial({
@@ -482,7 +513,7 @@ export class World {
   // Three steps down in detail for a struggling headset, far things first.
   thin(level) {
     this.flakes.geometry.instanceCount = [1500, 800, 500, 300][level];
-    this.pines.count = [this.pines.count, 48, 30, 16][level];
+    for (const { geo, hills, ends } of this.far) { const n = Math.round(ends.length * [1, 0.65, 0.4, 0.2][level]); geo.setDrawRange(0, n ? ends[n - 1] : hills); }
     if (level > 1) for (const c of this.clouds) c.visible = false;
   }
 
