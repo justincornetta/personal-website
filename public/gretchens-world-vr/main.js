@@ -162,6 +162,7 @@ function makeSigns() {
     const p = s.p.m.position, W = Math.ceil((w * S) / 0.05) + 4, H = Math.round((p.y + (h * S) / 2) / 0.05) + 2, v = new Vox(W, H + 2, 3);
     v.box(0, 0, 0, 1, H, 2, 0x5a3517).box(W - 2, 0, 0, W - 1, H, 2, 0x5a3517).box(0, H, 0, W - 1, H, 2, 0x5a3517).box(0, H + 1, 0, W - 1, H + 1, 2, 0xf4f8ff).box(2, H - Math.round((h * S) / 0.05) - 1, 0, W - 3, H - 1, 0, 0x4a2c17);
     const m = new THREE.Mesh(v.mesh({ s: 0.05 }), voxMat()); m.position.set(p.x - Math.sin(a) * 0.045, 0, p.z - Math.cos(a) * 0.045); m.rotation.y = a; scene.add(m);
+    (g.signs = g.signs || []).push(m, s.p.m);
   }
   // the greeting in the sky, for the finale
   const b = canvasPlane(2048, 420, 0.0062);
@@ -408,7 +409,7 @@ function stage(fighting) {
   for (const p of g.presents) p.mesh.visible = !fighting;
   for (const b of g.balls) { b.live = false; b.mesh.visible = false; }
   for (const h of hands) { if (h.held) release(h); h.beam.visible = h.dot.visible = false; }
-  g.snowman.visible = true; g.star.visible = true; g.party = 0; g.banner.visible = false; g.board.p.m.visible = true;
+  g.snowman.visible = true; g.party = 0; g.banner.visible = false; for (const m of g.signs) m.visible = !fighting; // the signs would only block your view
   marker.visible = false; document.body.classList.toggle("fighting", fighting);
   if (!fighting) { U.uLP.value[7].set(PLACES.menorah[0], 1.75, PLACES.menorah[1], 5); g.nightGoal = 0; }
 }
