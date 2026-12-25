@@ -5,6 +5,9 @@ import { cubeGeo, voxMat } from "./voxel.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const setTint = (arr, i, c, glow) => { arr[i * 4] = (c >> 16) & 255; arr[i * 4 + 1] = (c >> 8) & 255; arr[i * 4 + 2] = c & 255; arr[i * 4 + 3] = glow ? 170 : 0; };
+// How much of a loose bit to show: it shrinks away as it comes up to your eyes.
+// In a headset, a cube on the end of your nose hurts to look at.
+export const shy = (eye, p, near, full) => Math.min(1, Math.max(0, (Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - near) / (full - near)));
 function tinted(n) {
   const geo = cubeGeo(1);
   geo.setAttribute("itint", new THREE.InstancedBufferAttribute(new Uint8Array(n * 4), 4, true));
@@ -15,8 +18,8 @@ function tinted(n) {
 }
 
 export class Particles {
-  constructor(scene, n = 800) {
-    this.m = tinted(n); this.n = n; this.live = [];
+  constructor(scene, eye, n = 800) {
+    this.m = tinted(n); this.n = n; this.live = []; this.eye = eye;
     scene.add(this.m);
   }
   add(p) { if (this.live.length < this.n) this.live.push({ vx: 0, vy: 0, vz: 0, s: 0.04, life: 1, t: 0, g: -6, drag: 0.6, c: 0xffffff, glow: false, floor: true, ...p }); }
@@ -38,7 +41,7 @@ export class Particles {
       p.vx *= d; p.vz *= d; p.vy = p.vy * d + p.g * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.floor && p.y < p.s / 2) { p.y = p.s / 2; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; }
-      const s = p.s * Math.min(1, (1 - p.t / p.life) * 3), o = k * 16;
+      const s = p.s * Math.min(1, (1 - p.t / p.life) * 3) * shy(this.eye, p, 0.25, 0.55), o = k * 16;
       M.fill(0, o, o + 16);
       M[o] = M[o + 5] = M[o + 10] = s; M[o + 12] = p.x; M[o + 13] = p.y; M[o + 14] = p.z; M[o + 15] = 1;
       setTint(C.array, k, p.c, p.glow);

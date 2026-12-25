@@ -2,20 +2,21 @@
 // bites taken out of whoever got hit. Blocky and silly on purpose.
 import * as THREE from "three";
 import { cubeGeo, voxMat } from "./voxel.js";
+import { shy } from "./fx.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 // Chunks that tumble, bounce, come to rest and shrink away later.
 export class Gibs {
-  constructor(scene, world, n = 620) {
+  constructor(scene, world, eye, n = 620) {
     const geo = cubeGeo(1);
     this.tint = new THREE.InstancedBufferAttribute(new Uint8Array(n * 4), 4, true);
     geo.setAttribute("itint", this.tint);
     this.m = new THREE.InstancedMesh(geo, voxMat(true), n);
     this.m.instanceMatrix.array.fill(0);
     this.m.frustumCulled = false; this.m.visible = false;
-    this.n = n; this.i = 0; this.world = world; this.onLand = null;
+    this.n = n; this.i = 0; this.world = world; this.eye = eye; this.onLand = null;
     this.p = Array.from({ length: n }, () => ({ on: 0 }));
     scene.add(this.m);
   }
@@ -27,7 +28,7 @@ export class Gibs {
     this.tint.needsUpdate = true; this.write(i, p); this.m.visible = true;
   }
   write(i, p) {
-    const M = this.m.instanceMatrix.array, o = i * 16, c = Math.cos(p.r), s = Math.sin(p.r), t = 1 - c, { ax: x, ay: y, az: z } = p, k = p.s * p.k;
+    const M = this.m.instanceMatrix.array, o = i * 16, c = Math.cos(p.r), s = Math.sin(p.r), t = 1 - c, { ax: x, ay: y, az: z } = p, k = p.s * p.k * shy(this.eye, p, 0.4, 0.85);
     M[o] = (t * x * x + c) * k; M[o + 1] = (t * x * y + s * z) * k; M[o + 2] = (t * x * z - s * y) * k; M[o + 3] = 0;
     M[o + 4] = (t * x * y - s * z) * k; M[o + 5] = (t * y * y + c) * k; M[o + 6] = (t * y * z + s * x) * k; M[o + 7] = 0;
     M[o + 8] = (t * x * z + s * y) * k; M[o + 9] = (t * y * z - s * x) * k; M[o + 10] = (t * z * z + c) * k; M[o + 11] = 0;

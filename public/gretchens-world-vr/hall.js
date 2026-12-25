@@ -318,7 +318,7 @@ export class Hall {
       if (this.clock > this.tipAt) { this.tipAt = this.clock + 4.2; this.tip++; this.said = null; }
       const tips = (q.tips && q.tips(this.vr)) || [""], tip = tips[this.tip % tips.length], key = this.words + tip;
       if (key !== this.said) { this.said = key; this.text([[this.words, 132, 74, "#fff"], [tip, 268, 48, "#9dffe6"]], q.col); }
-      this.panel.m.position.set(0, 0.6, -1.42); this.panel.m.rotation.set(-0.42, 0, 0); this.panel.m.visible = true;
+      this.panel.m.position.set(0, 0.62, -1.22); this.panel.m.rotation.set(-0.42, 0, 0); this.panel.m.visible = true; // clear of the stands behind it
     } else this.panel.m.visible = false;
     if (this.ready && this.t > (town ? 0.7 : 1.9)) { this.state = "dive"; this.t = 0; this.shut = false; this.from = m.clone(); this.size0 = q.size; Sound.play("dive"); for (const h of this.kit.hands) this.kit.buzz(h, 0.5, 260); }
   }

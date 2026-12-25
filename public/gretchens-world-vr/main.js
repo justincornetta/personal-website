@@ -50,7 +50,7 @@ g.later = (secs, fn) => timers.push({ t: secs, fn });
 function build() {
   setNight(0);
   g.world = new World(village);
-  g.fx = new Particles(scene);
+  g.fx = new Particles(scene, g.head);
   g.bubbles = new Bubbles(scene);
   g.shadows = new Shadows(village);
   makePals(g);

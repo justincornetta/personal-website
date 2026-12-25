@@ -131,7 +131,7 @@ export class Battle {
   async load(progress) {
     progress(0.02, "Drawing a map of the town");
     this.nav = new Nav(this.world); this.navAt = 0; this.next = {};
-    this.gibs = new Gibs(this.scene, this.world); this.splats = new Splats(this.scene);
+    this.gibs = new Gibs(this.scene, this.world, this.head); this.splats = new Splats(this.scene);
     this.gibs.onLand = (p) => { if (Math.random() < p.wet) this.splats.put(p.x, p.z, rnd(0.05, 0.13), p.c > 0xffffff ? p.c & 0xffffff : p.c); };
     await this.breathe();
     progress(0.06, "Sharpening the axes"); this.shapes = shapes(); this.shots = new Shots(this); await this.breathe();
