@@ -63,7 +63,6 @@ function mbox(m, t, vol, dest) { // a music-box note
   tone({ f, t, dur: 1.3, vol, a: 0.002, dest });
   tone({ f: f * 4, t, dur: 0.22, vol: vol * 0.22, a: 0.001, dest });
 }
-const pop = (t, f = 380, vol = 0.3) => tone({ f, f2: f * 2.6, t, dur: 0.1, vol, glide: 0.07 });
 const shimmer = (t, notes, gap, vol = 0.1) => notes.forEach((m, i) => tone({ f: hz(m), t: t + i * gap, dur: 0.5, vol, a: 0.002 }));
 const hum = (t, f, len, end = 0.9, vol = 0.22) => { tone({ f, f2: f * end, t, dur: len, type: "triangle", vol, a: 0.05, lp: 700, vib: 5, vibDepth: 0.015 }); tone({ f: f * 2, f2: f * 2 * end, t, dur: len, vol: vol * 0.25, a: 0.05 }); };
 
@@ -120,12 +119,15 @@ function panner(p, ref = 2.2, roll = 1.1) {
 function place(n, p) {
   if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z);
 }
-function at(p, fn, secs = 4) {
+// loudness balance, measured: small sounds up, so everything carries outdoors
+const GAIN = { step: 2.2, squeak: 1.8, crumble: 2.4, build: 2, flame: 1.7, peel: 2.4, slosh: 2, squirt: 2, clink: 2, beepboop: 1.9, fuse: 1.7, giggle: 2, hush: 1.8, throw: 2.6, splat: 1.7, land: 2.6, crackle: 2, whistle: 1.6, burst: 1.7, bell3: 0.75, ding: 0.55, boom: 0.85 };
+function at(p, fn, secs = 4, gain = 1) {
   if (!ctx || !on || ctx.state !== "running") return;
-  const n = p ? panner(p) : master;
-  out = n;
+  const n = p ? panner(p) : master, v = ctx.createGain();
+  v.gain.value = gain; v.connect(n);
+  out = v;
   try { fn(); } finally { out = master; }
-  if (p) setTimeout(() => n.disconnect(), secs * 1000);
+  setTimeout(() => { v.disconnect(); if (p) n.disconnect(); }, secs * 1000);
 }
 
 // "We Wish You a Merry Christmas" and the "Jingle Bells" chorus (traditional tunes)
@@ -179,8 +181,8 @@ export const Sound = {
     s.buffer = noiseBuf; s.loop = true; b.type = "lowpass"; b.frequency.value = 210; g.gain.value = 0.7;
     s.connect(b).connect(g).connect(p); s.start();
   },
-  crackle(dist) { if (fireAt && dist < 6 && Math.random() < 0.3) at(fireAt, LIB.crackle, 1); },
-  play(name, p) { if (LIB[name]) at(p, LIB[name], name === "bell3" ? 7 : 4); },
+  crackle(dist) { if (fireAt && dist < 6 && Math.random() < 0.3) at(fireAt, LIB.crackle, 1, GAIN.crackle); },
+  play(name, p) { if (LIB[name]) at(p, LIB[name], name === "bell3" ? 7 : 4, GAIN[name] || 1); },
   talk(pitch, n, p) { at(p, () => talk(pitch, n), 3); },
   tune(name) { tune = name; if (ctx) { if (music) { const m = music; m.disconnect(); music = panner({ x: m.positionX ? m.positionX.value : 0, y: 2.5, z: m.positionZ ? m.positionZ.value : 0 }, name === "jingle" ? 9 : 4.5, 0.6); } nextAt = ctx.currentTime + 0.3; } },
   listen(pos, fwd, up) {

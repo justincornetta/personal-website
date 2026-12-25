@@ -69,7 +69,7 @@ export class World {
         put(wx + a, wy + b, 0, bar ? FRAME : null);
         put(wx + a, wy + b, 1, bar ? FRAME : GLASS);
       }
-      for (let a = -1; a <= ww; a++) put(wx + a, wy - 2, -2, SNOW), put(wx + a, wy - 2, -1, FRAME);
+      for (let a = -1; a <= ww; a++) { put(wx + a, wy - 2, -2, SNOW); put(wx + a, wy - 2, -1, FRAME); }
     }
     if (door) {
       const [dx, dw, dh, open] = door;
@@ -119,7 +119,7 @@ export class World {
     v.cyl(wx, wz, 0, 7, 8.4, 8.4, (x, y, z) => STONE(x, y, z)).cyl(wx, wz, 2, 7, 6, 6, null).cyl(wx, wz, 0, 4, 6, 6, 0x3b7fc4);
     v.box(wx - 8, 0, wz, wx - 7, 21, wz + 1, WOOD).box(wx + 6, 0, wz, wx + 7, 21, wz + 1, WOOD).box(wx - 8, 16, wz, wx + 7, 17, wz + 1, DARK);
     v.box(wx, 9, wz, wx, 16, wz, 0xcbb58a).box(wx - 2, 7, wz - 2, wx + 1, 10, wz + 1, PINE);
-    for (let k = 0; k < 7; k++) v.box(wx - 10 + k, 21 + k, wz - 7, wx + 9 - k, 21 + k, wz + 8, WOOD), v.box(wx - 10 + k, 22 + k, wz - 7, wx - 9 + k, 22 + k, wz + 8, SNOW), v.box(wx + 8 - k, 22 + k, wz - 7, wx + 9 - k, 22 + k, wz + 8, SNOW);
+    for (let k = 0; k < 7; k++) v.box(wx - 10 + k, 21 + k, wz - 7, wx + 9 - k, 21 + k, wz + 8, WOOD).box(wx - 10 + k, 22 + k, wz - 7, wx - 9 + k, 22 + k, wz + 8, SNOW).box(wx + 8 - k, 22 + k, wz - 7, wx + 9 - k, 22 + k, wz + 8, SNOW);
     // bell frame (the bell swings, so it is its own model)
     const bx = gx(PLACES.bell[0]), bz = gz(PLACES.bell[1]);
     v.box(bx - 9, 0, bz - 1, bx - 8, 24, bz, WOOD).box(bx + 7, 0, bz - 1, bx + 8, 24, bz, WOOD).box(bx - 11, 25, bz - 1, bx + 10, 26, bz, DARK).box(bx - 11, 27, bz - 1, bx + 10, 27, bz, SNOW);
@@ -171,7 +171,7 @@ export class World {
     for (let lx = cx - 4; lx <= cx + 3; lx++) { P(lx, 0, 4, 0x3a2413); P(lx, 0, 5, 0x5a3517); P(lx, 1, 4, 0x5a3517); }
     [-8, -4, 3, 7].forEach((o, i) => { // stockings
       const c = [0xe0313a, 0x3cb043, 0x3b7fc4, 0xf5c542][i];
-      for (let y = 9; y < 13; y++) P(cx + o, y, 8, y === 12 ? 0xffffff : c), P(cx + o + 1, y, 8, y === 12 ? 0xffffff : c);
+      for (let y = 9; y < 13; y++) for (const k of [0, 1]) P(cx + o + k, y, 8, y === 12 ? 0xffffff : c);
       P(cx + o + 2, 9, 8, c);
     });
     // stone chimney stack outside
@@ -277,7 +277,7 @@ export class World {
       const pond = Math.hypot((x - PLACES.pond[0]) / 1.25, z - PLACES.pond[1]) - 1.9 + (h3 - 0.5) * 0.25;
       if (pond < 0) { const crack = hash((i + j) >> 3, 7, (i - j + 900) >> 3) > 0.86; r = crack ? 214 : 150 + h2 * 16; gg = crack ? 236 : 201 + h2 * 12; b = 240; }
       else if (pond < 0.18) { r = 250; gg = 253; b = 255; }
-      if (x > bx0 && x < bx1 && z > bz0 && z < bz1) { // cabin floorboards and rug
+      if (x > bx0 - 0.12 && x < bx1 + 0.12 && z > bz0 - 0.12 && z < bz1 + 0.12) { // cabin floorboards and rug
         const pl = Math.floor(x / 0.25), e = hash(pl, 4, j >> 5); r = 122 + e * 26; gg = 76 + e * 17; b = 42 + e * 9;
         if (i % 4 === 0 && Math.abs(x / 0.25 - Math.round(x / 0.25)) < 0.13) { r *= 0.7; gg *= 0.7; b *= 0.7; }
         const u = Math.abs(x - 9.7) / 0.95, w2 = Math.abs(z - 1.4) / 1.3;
@@ -353,6 +353,7 @@ export class World {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
     spots.forEach(([x, z, k], i) => pines.setMatrixAt(i, M.compose(new THREE.Vector3(x, height(Math.floor((x + half) / C) * C + C / 2 - half, Math.floor((z + half) / C) * C + C / 2 - half), z), Q.setFromAxisAngle(UP, ((i * 7) % 4) * 1.5708), new THREE.Vector3(k, k, k))));
     pines.computeBoundingSphere();
+    this.pines = pines;
     this.scene.add(pines);
     this.tris += (pines.geometry.index.count / 3) * spots.length;
 
@@ -454,6 +455,13 @@ export class World {
     }));
     this.flakes.frustumCulled = false;
     this.scene.add(this.flakes);
+  }
+
+  // Three steps down in detail for a struggling headset, far things first.
+  thin(level) {
+    this.flakes.geometry.instanceCount = [1500, 800, 500, 300][level];
+    this.pines.count = [this.pines.count, 48, 30, 16][level];
+    if (level > 1) for (const c of this.clouds) c.visible = false;
   }
 
   update(t, head) {

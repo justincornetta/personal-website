@@ -14,7 +14,7 @@ export function shark() {
   v.ball(8.5, 6, 10, 7, 5, 9, (x, y, z) => (y < 4 || (z > 15 && y < 8) ? B(x, y, z) : G(x, y, z)));
   for (let k = 0; k < 6; k++) v.box(8 - (k > 3 ? 1 : 0), 6 + k, 3 - (k >> 1), 8 + (k > 3 ? 1 : 0), 7 + k, 4 - (k >> 1), k > 4 ? D : G); // tail
   v.box(5, 11, 0, 11, 11, 1, D).box(4, 12, 0, 5, 13, 0, D).box(11, 12, 0, 12, 13, 0, D);
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) v.box(8 + s * (6 + k) - (s < 0 ? 0 : -0), 5 - (k >> 1), 8 - k, 8 + s * (6 + k), 6 - (k >> 1), 12 - k, D); // side fins
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) v.box(8 + s * (6 + k), 5 - (k >> 1), 8 - k, 8 + s * (6 + k), 6 - (k >> 1), 12 - k, D); // side fins
   v.ball(8.5, 12, 15, 5.8, 5.6, 6, G);
   v.ball(8.5, 10.5, 19, 4.7, 3.7, 5.4, (x, y, z) => (y >= 12 ? G(x, y, z) : B(x, y, z)));
   for (let z = 14; z < 25; z++) for (let x = 2; x < 15; x++) { // the grin: teeth over a red mouth
@@ -25,7 +25,6 @@ export function shark() {
   }
   for (const x of [3, 13]) { v.box(x, 13, 16, x, 14, 17, INK); v.set(x, 14, 17, WHITE); }
   v.set(2, 13, 16, null);
-  for (let k = 0; k < 6; k++) v.box(8, 16 + (k >> 1) * 1, 9 + k, 8, Math.min(19, 17 + (k >> 1)), 10 + k, null);
   for (let k = 0; k < 5; k++) v.box(8, 15 + k, 9 + (k >> 1), 8, 15 + k, 14 - k, k > 3 ? D : G); // dorsal fin
   v.box(4, 0, 10, 6, 0, 15, 0xff9a2e).box(10, 0, 10, 12, 0, 15, 0xff9a2e); // duck feet, still
   return { v, s: 0.045 };
@@ -76,7 +75,7 @@ export function ember() {
   v.ball(8.5, 7, 9.5, 5.4, 6.4, 5, (x, y, z) => (z > 11 && Math.abs(x - 8) < 4 ? (y % 2 ? C(x, y, z) : 0xf0c078) : P(x, y, z)));
   v.box(4, 0, 9, 6, 2, 14, P).box(10, 0, 9, 12, 2, 14, P).box(4, 0, 15, 6, 0, 15, WHITE).box(10, 0, 15, 12, 0, 15, WHITE);
   for (let k = 0; k < 7; k++) v.box(7, 3 + (k > 3 ? k - 3 : 0), 5 - k, 9, 5 + (k > 3 ? k - 3 : 0), 5 - k, P);
-  v.box(6, 8, -1 + 1, 10, 9, 0, T).box(7, 10, 0, 9, 10, 0, T);
+  v.box(6, 8, 0, 10, 9, 0, T).box(7, 10, 0, 9, 10, 0, T);
   v.ball(8.5, 16.5, 11.5, 5.6, 4.8, 5, P).ball(8.5, 15, 17, 3.8, 2.9, 3.6, P);
   v.box(7, 16, 20, 7, 16, 20, INK).box(9, 16, 20, 9, 16, 20, INK).box(6, 13, 20, 10, 13, 20, 0x54319c);
   for (const x of [4, 12]) { v.box(x, 17, 15, x, 19, 15, WHITE).box(x, 17, 16, x, 18, 16, INK); }
@@ -92,9 +91,9 @@ export function ember() {
 // Sticker Guy: an actual die-cut sticker, white border and all
 export function sticker() {
   const v = new Vox(27, 33, 5), cx = 13.5, cy = 18.5;
-  const R = (a) => { const k = Math.abs((((a / 6.2832) * 5 + 0.25 + 10) % 1) - 0.5) * 2; return 8.2 + 4.2 * k * k; };
+  const R = (a) => { const k = Math.abs((((a / 6.2832) * 5 + 10.75) % 1) - 0.5) * 2; return 7.4 + 5.2 * k * k; }; // one point straight up
   for (let y = 5; y < 33; y++) for (let x = 0; x < 27; x++) {
-    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, q = Math.hypot(dx, dy), r = R(Math.atan2(dy, dx) - 1.5708 + 0.6283);
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, q = Math.hypot(dx, dy), r = R(Math.atan2(dy, dx));
     if (q < r + 1.6) v.box(x, y, 1, x, y, 3, q < r ? (q > r - 1.2 ? 0x16a394 : jit(0x25c7b4, 0.03)) : WHITE);
   }
   // one eye wide open, one not having it, and a flat little mouth
@@ -161,7 +160,7 @@ export function cornbot() {
   v.box(7, 0, 5, 8, 7, 8, M).box(12, 0, 5, 13, 7, 8, M).box(6, 0, 5, 8, 1, 10, 0x59606b).box(12, 0, 5, 14, 1, 10, 0x59606b);
   v.cyl(10.5, 7, 8, 27, 5.2, 4.9, K).ball(10.5, 28, 7, 4.9, 5, 4.9, K);
   for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + 0.35, n = i % 2 ? 9 : 12; if (Math.sin(a) > 0.86) continue; for (let k = 0; k < n; k++) { const r = 5.4 + (k > n - 4 ? (k - n + 4) * 0.7 : 0); for (const o of [-0.16, 0, 0.16]) v.set(Math.floor(10.5 + Math.cos(a + o) * r), 7 + k, Math.floor(7 + Math.sin(a + o) * r), H); } }
-  v.box(6, 20, 10, 14, 27, 12, (x, y, z) => (z === 12 || y === 20 || y === 27 || x === 6 || x === 14 ? 0x2c3140 : 0x2c3140));
+  v.box(6, 20, 10, 14, 27, 12, 0x2c3140);
   v.box(8, 23, 13, 9, 25, 13, LAMP + 0x7df3ff).box(11, 23, 13, 12, 25, 13, LAMP + 0x7df3ff).box(8, 21, 13, 12, 21, 13, LAMP + 0x7df3ff).set(7, 22, 13, LAMP + 0x7df3ff); v.set(13, 22, 13, LAMP + 0x7df3ff);
   v.box(5, 17, 2, 15, 18, 12, (x, y, z) => (Math.hypot(x - 10, z - 7) > 4.4 ? RED : undefined)).box(12, 12, 12, 13, 17, 12, RED).box(12, 11, 12, 13, 11, 12, WHITE);
   v.box(10, 33, 6, 10, 35, 6, M).box(9, 36, 5, 11, 37, 7, LAMP + 0xff6b5a);
@@ -225,7 +224,7 @@ export function snowman() {
   v.cyl(12.5, 8.5, 21, 22, 5.4, 5.4, RED).box(15, 15, 13, 16, 21, 14, RED);
   v.box(10, 26, 12, 10, 27, 13, INK).box(14, 26, 12, 14, 27, 13, INK).box(12, 25, 13, 12, 25, 16, 0xff8a1e);
   for (const y of [14, 17, 20]) v.set(12, y, 14, INK);
-  for (let k = 0; k < 7; k++) v.set(6 - k + 0, 18 + (k >> 1), 8, 0x5a3517), v.set(18 + k, 18 + (k >> 1), 8, 0x5a3517);
+  for (let k = 0; k < 7; k++) { v.set(6 - k, 18 + (k >> 1), 8, 0x5a3517); v.set(18 + k, 18 + (k >> 1), 8, 0x5a3517); }
   return { v, s: 0.045 };
 }
 

@@ -33,7 +33,7 @@ export class Pal {
   top() { return this._top.set(this.x, this.y + this.h * (this.flat ? 0.4 : 1) + 0.1, this.z); }
   mid() { return this._mid.set(this.x, this.y + this.h * 0.5, this.z); }
   get r() { return Math.max(this.rad, this.h * 0.5) * 1.06; }
-  say(text, secs, sub) { this.g.bubbles.say(this, text, secs || 1.6 + text.length * 0.05, sub); Sound.talk(this.pitch, Math.min(9, 2 + (text.length / 5) | 0), this.mid()); }
+  say(text, secs, sub = this.sub) { this.sub = ""; this.g.bubbles.say(this, text, (secs || 1.6 + text.length * 0.05) + (sub ? 0.8 : 0), sub); Sound.talk(this.pitch, Math.min(9, 2 + (text.length / 5) | 0), this.mid()); }
   sfx(n) { Sound.play(n, this.mid()); }
   run(gen) { this.script = gen; this.tw = null; this.wait = 0; }
   poke(how) {
@@ -241,7 +241,7 @@ export function makePals(g) {
   // The robot really does deliver
   const rm = M.robot();
   const robot = add({
-    id: "robot", name: "Delivery Robot", model: rm, x: -1.8, z: 3.6, a: 0.9, roam: 2.2, speed: 0.9, gait: 0, pitch: 880, h: 0.95, rad: 0.42,
+    id: "robot", name: "Delivery Robot", model: rm, x: -4.6, z: 4.6, a: 1.2, roam: 1.9, speed: 0.9, gait: 0, pitch: 880, h: 0.95, rad: 0.42,
     hello: ["Delivering...", "Recalculating route.", "You will be spared when I take over."],
     *act(p, g) {
       p.sfx("beepboop"); p.say("Delivery for Gretchen!");
@@ -262,12 +262,19 @@ export function makePals(g) {
   // Cornbot shows you around
   const cm = M.cornbot();
   let tip = 0;
-  const TIPS = ["Point at anyone and pull the trigger. They love it.", "Eight pals to meet. The board on your left keeps score.", "Left stick walks, right stick turns. Or point at the snow and pull the trigger.", "Squeeze the grip to make a snowball. Let go to throw it.", "The Glims only glow at night. Ring the bell!", "Gretchen's cabin is on the right. The door's open."];
+  const TIPS = () => [
+    g.vr ? "Point at anyone and pull the trigger. They love it." : "Click on anyone. They love it.",
+    "Eight pals to meet. The board keeps score.",
+    g.vr ? "Left stick walks, right stick turns. Or point at the snow and pull the trigger." : "Click the snow to walk there.",
+    g.vr ? "Squeeze the grip to make a snowball. Let go to throw it." : "Press Space to throw a snowball.",
+    "The Glims only glow at night. Ring the bell!",
+    "Gretchen's cabin is on the right. The door's open.",
+  ];
   const corn = add({
-    id: "cornbot", name: "Cornbot", model: cm, x: 1.35, z: 3.1, a: 0.45, roam: 0, pitch: 480, h: 1.42, rad: 0.36,
+    id: "cornbot", name: "Cornbot", model: cm, x: 1.45, z: 2.5, a: -0.35, roam: 0, pitch: 480, h: 1.42, rad: 0.36,
     *act(p, g) {
       p.wave = 1.6; p.sfx("beepboop");
-      p.say(g.done ? "You met everyone! Best. Christmas. Ever." : TIPS[tip++ % TIPS.length], 5);
+      p.say(g.done ? "You met everyone! Best. Christmas. Ever." : TIPS()[tip++ % 6], 5);
       yield* hop(p, 0.14, 0.3, 1);
       yield 1.2;
     },
