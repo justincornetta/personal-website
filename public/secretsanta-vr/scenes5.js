@@ -15,7 +15,7 @@ const SCRAP = () => { const s = new THREE.Shape(); [[0, 0.05], [0.04, 0.032], [0
 
 /* ---------------------------------------------------------------- 12. a LOT of tape */
 export const s12 = {
-  id: "s12", set: "living", art: "page-12.jpg", music: "wrap", you: [-0.9, 0.2, -0.55], lead: 5.0, tail: 4.2, gaps: { 1: 0.5, 2: 1.3, 3: 0.35, 4: 0.5, 5: 0.6, 6: 0.3, 7: 1.0, 8: 0.3 },
+  id: "s12", set: "living", art: "page-12.jpg", music: "wrap", mvol: 0.72, you: [-0.9, 0.2, -0.55], lead: 5.0, tail: 4.2, gaps: { 1: 0.5, 2: 1.3, 3: 0.35, 4: 0.5, 5: 0.6, 6: 0.3, 7: 1.0, 8: 0.3 },
   build(s) {
     const F = ahead(s), me = [-0.9, 0.2], C = s.corn(["main", "coat", "hat", "stache", "bow"], 1.5); s.who({ cornbot: C }); C.late = true; const [t0, t1, t2, t3, t4, t5, t6, t7, t8] = s.L.map((l) => l.at), part = (n, on) => { C.pup.part[n].visible = on; }, W = F.at(1.72, -0.12), fw = face(W, me), G = presents(), X = crates();
     // home at last

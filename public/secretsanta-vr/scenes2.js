@@ -100,7 +100,7 @@ export const s4 = {
 
 /* ---------------------------------------------------------------- 5. the saddest song */
 export const s5 = {
-  id: "s5", set: "kitchen", art: "page-05.jpg", music: "violin", mvol: 0.5, you: [0.05, 0.72, 0.0], lead: 2.4, tail: 2.6, gaps: { 1: 0.3, 2: 0.4, 3: 0.7, 4: 0.8, 5: 0.7, 6: 1.4, 7: 0.4 },
+  id: "s5", set: "kitchen", art: "page-05.jpg", music: "violin", mvol: 0.75, you: [0.05, 0.72, 0.0], lead: 2.4, tail: 2.6, gaps: { 1: 0.3, 2: 0.4, 3: 0.7, 4: 0.8, 5: 0.7, 6: 1.4, 7: 0.4 },
   build(s) {
     kitchen(s); const A = s.human("ashley"), V = s.human("vito"), D = s.dog(); s.who({ ashley: A, vito: V }); dream(s, [0.05, 0.72]); const [t0, t1, t2, t3, t4, t5, t6, t7] = s.L.map((l) => l.at), az = -0.80;
     // the empty cup and the empty bowl

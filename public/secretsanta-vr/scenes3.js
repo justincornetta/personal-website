@@ -13,7 +13,7 @@ export function idea(s, a, t0, end, k0 = 1, up = 0.30) { const B = P.bulb(), G =
 
 /* ---------------------------------------------------------------- 6. DING */
 export const s6 = {
-  id: "s6", set: "office", art: "page-06.jpg", music: "plan", you: [0.12, 0.38, 0.0], lead: 2.6, tail: 1.6, gaps: { 1: 0.5, 2: 0.5, 3: 0.4, 4: 0.5, 5: 1.3, 7: 0.6 },
+  id: "s6", set: "office", art: "page-06.jpg", music: "secret", you: [0.12, 0.38, 0.0], lead: 2.6, tail: 1.6, gaps: { 1: 0.5, 2: 0.5, 3: 0.4, 4: 0.5, 5: 1.3, 7: 0.6 },
   build(s) {
     const O = office(s, { screens: ["idle", "gifts"], chair: [-0.14, 0, -1.22, 0.08] }), J = s.human("justin", ["main", "cap", "under"]), C = s.corn(["main"], 0.92); s.who({ justin: J, cornbot: C }); s.add(P.stool(), 0.56, 0, -1.02);
     const [, t1, t2, t3, t4, t5, , t7, t8] = s.L.map((l) => l.at), snap = s.w(0, 3) - 0.05, ding = s.w(1, 4);
@@ -39,7 +39,7 @@ export const s6 = {
 /* ---------------------------------------------------------------- 7. the calendar */
 const calendar = (day) => paint(560, 660, (x, w, h) => { x.fillStyle = "#fbf5e6"; x.fillRect(0, 0, w, h); x.fillStyle = "#b8302c"; x.fillRect(0, 0, w, 130); x.fillStyle = "#fff"; x.font = "700 78px Fredoka, sans-serif"; x.fillText("DECEMBER", w / 2, 70); x.font = "600 44px Fredoka, sans-serif"; for (let d = 1; d <= 31; d++) { const i = d + 1, a = 50 + (i % 7) * 77, b = 186 + Math.floor(i / 7) * 92; x.fillStyle = d === 25 ? "#b8302c" : "#3a332c"; x.fillText(d, a, b); if (d < day) { x.strokeStyle = "#b9ad98"; x.lineWidth = 6; x.beginPath(); x.moveTo(a - 22, b - 22); x.lineTo(a + 22, b + 22); x.moveTo(a + 22, b - 22); x.lineTo(a - 22, b + 22); x.stroke(); } if (d === day) { x.strokeStyle = "#e0392f"; x.lineWidth = 9; x.beginPath(); x.ellipse(a, b, 42, 40, 0.2, 0.3, 6.9); x.stroke(); } if (d === 25) { x.font = "30px serif"; x.fillStyle = "#1f4d3a"; x.fillText("★", a, b + 36); x.font = "600 44px Fredoka, sans-serif"; } } });
 export const s7 = {
-  id: "s7", set: "office", art: "page-07.jpg", music: "clock", you: [0.02, 0.55, 0.0], lead: 2.4, tail: 2.2, gaps: { 1: 0.4, 2: 0.7, 3: 0.7, 4: 0.7, 5: 1.0, 6: 0.2, 7: 0.3, 8: 0.3 },
+  id: "s7", set: "office", art: "page-07.jpg", music: "clock", mvol: 0.85, you: [0.02, 0.55, 0.0], lead: 2.4, tail: 2.2, gaps: { 1: 0.4, 2: 0.7, 3: 0.7, 4: 0.7, 5: 1.0, 6: 0.2, 7: 0.3, 8: 0.3 },
   build(s) {
     const O = office(s, { screens: ["gifts"], chair: [0.34, 0, -0.98, -0.18] }), J = s.human("justin", ["main", "cap", "under"]), C = s.corn(["main"], 0.86); s.who({ justin: J, cornbot: C }); s.add(P.stool(), -0.52, 0, -0.78); const [t0, t1, t2, t3, t4, t5, t6, t7, t8] = s.L.map((l) => l.at);
     // cocoa, twice
@@ -107,7 +107,7 @@ export const s8 = {
 /** an ear of corn with its arms up, as an outline (r, for each angle) */
 const cornShape = (n, k, cx, cy, P2) => { for (let i = 0; i < n; i++) { const a = -(i / n) * PI * 2, g = (c, w, h) => { let d = Math.abs(a + PI - (c + PI)) % (PI * 2); d = Math.min(d, PI * 2 - d); return h * Math.exp(-((d / w) ** 2)); }, e = 1 / Math.hypot(Math.cos(a) / 0.185, Math.sin(a) / 0.29), r = (e + g(PI / 2, 0.16, 0.10) + g(PI / 2 + 0.34, 0.10, 0.07) + g(PI / 2 - 0.34, 0.10, 0.07) + g(0.42, 0.14, 0.17) + g(PI - 0.42, 0.14, 0.17) + g(-PI / 2 + 0.30, 0.12, 0.07) + g(-PI / 2 - 0.30, 0.12, 0.07)) * k, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (i) P2.lineTo(x, y); else P2.moveTo(x, y); } P2.closePath(); return P2; };
 export const s9 = {
-  id: "s9", set: "office", art: "page-09.jpg", music: "panic", you: [-0.02, 0.66, -0.20], lead: 2.2, tail: 2.8, gaps: { 1: 0.4, 2: 0.3, 3: 0.9, 4: 0.7, 5: 0.6, 6: 0.3, 8: 0.5, 9: 0.2, 11: 0.6, 12: 0.7, 13: 0.4, 14: 0.4 },
+  id: "s9", set: "office", art: "page-09.jpg", music: "panic", mvol: 0.8, you: [-0.02, 0.66, -0.20], lead: 2.2, tail: 2.8, gaps: { 1: 0.4, 2: 0.3, 3: 0.9, 4: 0.7, 5: 0.6, 6: 0.3, 8: 0.5, 9: 0.2, 11: 0.6, 12: 0.7, 13: 0.4, 14: 0.4 },
   build(s) {
     const O = office(s, { screens: ["gifts"], chair: [-1.15, 0, -1.42, 0.9] }), J = s.human("justin", ["main", "cap", "under"]), C = s.corn(["main"], 0.92); s.who({ justin: J, cornbot: C }); void O; s.add(P.stool(), 0.66, 0, -0.74); const [t0, t1, t2, t3, t4, t5, t6, t7, t8, , t10, t11, t12, t13, t14] = s.L.map((l) => l.at); s.loud(0, 4);
     // still so proud of himself
