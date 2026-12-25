@@ -80,6 +80,11 @@ describe("requests", () => {
   });
   test("an answer without a change leaves the version alone", async () => { const s = await shop(), id = s.history.now.id; s.work.ask(ask("answer [Which one?]")); const v = await s.idle(); assert.equal(v.phase, "said"); assert.equal(v.now.id, id); });
   test("the same request sent twice counts once", async () => { const s = await shop(), r = ask("replace [68, 1,] with [70, 1,] in main.js"); s.work.ask(r); s.work.ask(r); await s.idle(); assert.equal(s.history.list.length, 2); });
+  test("Claude can go on editing after an undo", async () => {
+    const s = await shop(); s.work.ask(ask("replace [68, 1,] with [70, 1,] in main.js")); await s.idle(); await s.work.undo();
+    s.work.ask(ask("replace [68, 1,] with [72, 1,] in main.js")); const v = await s.idle();
+    assert.equal(v.phase, "done", v.text); assert.match(s.read("main.js"), /72, 1,/);
+  });
   test("two requests in a row become two versions", async () => { const s = await shop(); s.work.ask(ask("replace [68, 1,] with [70, 1,] in main.js")); s.work.ask(ask("replace [70, 1,] with [72, 1,] in main.js")); await s.until((v) => v.now.say.includes("[72") && !v.busy); assert.equal(s.history.list.length, 3); });
   test("broken code goes back to Claude before you see it", async () => {
     const s = await shop({ FAKE_FIX: JSON.stringify([["scene.add(rigg)", "scene.add(rig)"]].map((q) => [...q, "main.js"])) });

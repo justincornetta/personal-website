@@ -65,9 +65,7 @@ export class History {
     const there = this.list[this.at + step];
     if (!there) return false;
     await this.discard();
-    // (restore leaves files alone that the other version didn't have, so clear out first)
-    await this.git(["rm", "-rq", "--cached", "--", this.folder]);
-    await this.git(["clean", "-fdqx", "--", this.folder]);
+    // File by file: Claude Code is at work inside this folder, so the folder itself has to stay
     await this.git(["restore", `--source=${there.sha}`, "--staged", "--worktree", "--", this.folder]);
     // Going back is a commit too, so nothing is ever lost.
     if (await this.dirty()) await this.commit(`In VR: ${step < 0 ? "undo" : "redo"}`);

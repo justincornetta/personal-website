@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; }
+#stage, #versions iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+#versions iframe { background: transparent; color-scheme: normal; }
+#versions .waiting { visibility: hidden; pointer-events: none; }

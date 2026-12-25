@@ -135,14 +135,18 @@ for (const type of ["sessionstart", "sessionend"]) real.xr.addEventListener(type
 /* ---------------------------------------------------------------- every frame */
 const limbo = { scene: new T.Scene(), rig: new T.Group(), camera: new T.PerspectiveCamera(68, 1, 0.05, 50) }; // nowhere: what you see with no game to look at
 limbo.rig.add(limbo.camera); limbo.scene.add(limbo.rig); limbo.camera.position.y = 1.6;
-let inFrame = false, drew = false, screen = null, lost = 0, before = 0;
+let inFrame = false, drew = false, screen = null, lost = 0, before = 0, frames = 0, waiting = [];
 
 export const stage = {
-  T, real, canvas, now: null, frozen: false, dark: false, ui: new T.Group(),
+  // now: the version on stage. frozen: it stands still. dark: it runs, but you
+  // don't see it yet. ui: builder mode's own things, drawn on top of everything
+  real, canvas, now: null, frozen: false, dark: false, ui: new T.Group(),
   each() {}, press() {}, session() {}, crashed() {},
   get vr() { return real.xr.isPresenting; },
   // What you're looking at: the scene, the camera, and the play space you stand in
   get view() { return stage.now && stage.now.last && !stage.dark ? stage.now.last : [limbo.scene, limbo.camera]; },
+  // Resolves after n more frames have been drawn
+  settle: (n) => new Promise((ok, no) => waiting.push({ at: frames + n, ok, no })),
   freeze(on) { stage.frozen = on; if (stage.now) stage.now.hush(on); },
   source: (hand) => live.find((s) => s && s.handedness === hand) || null,
   // Where a controller is and where it points, in the world
@@ -161,7 +165,7 @@ stage.ui.name = "builder mode";
 
 function frame(t, xr) {
   const v = stage.now, dt = Math.min(0.1, Math.max(0.001, (t - before) / 1000));
-  if (stage.frozen || stage.dark) lost += t - before; // so the game never notices that time stood still
+  if (stage.frozen) lost += t - before; // so the game never notices that time stood still
   before = t; inFrame = true; drew = false; screen = real.getRenderTarget();
   try {
     if (v) follow(v);
@@ -170,8 +174,9 @@ function frame(t, xr) {
     if (stage.vr) real.xr.updateCamera(camera);
     if (stage.dark && v && v.last && v.last[1].parent) { v.last[1].parent.matrixWorld.decompose(limbo.rig.position, limbo.rig.quaternion, limbo.rig.scale); }
     stage.each(dt, t);
-    if (stage.now && stage.now.loop && !stage.frozen && !stage.dark) { try { as(stage.now, () => stage.now.loop(t - lost, xr)); } catch (e) { stage.crashed(stage.now, e); } }
+    if (stage.now && stage.now.loop && !stage.frozen) { try { as(stage.now, () => stage.now.loop(t - lost, xr)); } catch (e) { if (stage.dark) for (const w of waiting.splice(0)) w.no(e); else stage.crashed(stage.now, e); } }
     if (!drew) { const [scene, camera] = stage.view; show(stage.dark ? null : stage.now, scene, camera); }
+    frames++; waiting = waiting.filter((w) => frames < w.at || w.ok());
   } finally { inFrame = false; }
 }
 function show(v, scene, camera) {
@@ -183,7 +188,7 @@ function show(v, scene, camera) {
 function render(v, scene, camera) {
   if (v !== stage.now) { apply(v); try { aside(speck, scene, camera); } finally { apply(stage.now); } return; } // getting ready, out of sight
   if (inFrame ? real.getRenderTarget() !== screen : real.getRenderTarget()) { draw(scene, camera); return; } // a picture of its own
-  if (!inFrame && stage.vr) { aside(speck, scene, camera); return; }
+  if (stage.dark || (!inFrame && stage.vr)) { v.last = [scene, camera]; aside(speck, scene, camera); return; }
   v.last = [scene, camera];
   show(v, scene, camera);
 }
