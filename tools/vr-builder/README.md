@@ -1,0 +1,88 @@
+# Builder mode
+
+Change the VR game from inside it. You hold a button, point at something and say what you'd like. Claude Code changes the code on a small server of your own, and the new version loads around you while you stay in VR.
+
+None of this is part of the public site. It works on a copy of the game that only you can open.
+
+## Using it
+
+| | In the headset | On a screen |
+| --- | --- | --- |
+| Ask for a change | Hold **Y** on the left controller, point, talk, let go | Hold **B**, point with the mouse, talk, let go |
+| "Exactly this one" | Pull the trigger while you hold Y, for up to three things | Click while you hold B |
+| Undo, redo, stop, try again, type | Tap **Y** | Tap **N** |
+
+- You play on while Claude works. In a fight, a change waits until the fight is over, or until you choose "Load it now".
+- You stay where you were, with the same health and enemies.
+- A change that crashes is taken out again by itself, and Claude gets to fix it.
+- It needs the controllers. Bare hands have no Y button.
+
+## How it works
+
+1. **The page** (`client/`) owns the screen, the headset and the microphone. Every version of the game runs in a frame of its own with a stand-in for the renderer, so a new one can take over without leaving VR.
+2. **The server** (`server.mjs`) serves the page and the game, turns speech into text, hands requests to Claude Code, checks the code that comes back, and keeps each change as a git commit. Undo and redo go from one to the other.
+3. **The front door** (`door/`) is a small page that's always up. It asks for your passphrase, wakes the server and sends you in. The server sleeps when nobody's playing.
+
+| File | What it does |
+| --- | --- |
+| `work.mjs` | One request after the other: listen, change, check, keep. Takes back what crashes |
+| `claude.mjs` | Talks to Claude Code, which runs as it comes, signed in with your own subscription |
+| `prompt.md` | What Claude is told about its job |
+| `check.mjs` | Finds slips in the code that would break the game: bad syntax, names nobody defined, imports that aren't there |
+| `history.mjs` | The versions, as commits in the copy |
+| `speech.mjs` | Speech to text on the server itself |
+| `pass.mjs` | The signed passes between the front door and the server |
+| `client/stage.js` | Shares one renderer and one VR session between versions |
+| `client/point.js` | What you point at, what it's called, which code made it, and a picture of it |
+| `client/games.js` | What's special about each game: when it's ready, and how to put you back where you were |
+| `client/stay.js` | Keeps the server awake while you play, and has it started afresh before its time is up |
+
+## Trying it on your own computer
+
+It needs Node.js 22 or newer, and [Claude Code](https://code.claude.com/docs) installed and signed in. Give it a spare copy of this repository, because every change becomes a commit on whatever branch that copy is on.
+
+```sh
+npm ci
+npm start -- --repo ../../../a-spare-copy
+```
+
+Then open http://localhost:8080. Without `BUILDER_KEY` it only answers this computer. `--game` picks another folder in `public/`, `--model` and `--effort` are passed on to Claude Code, and `--speech` is a folder with the speech model (without it, type).
+
+## Setting up a server
+
+This uses [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), where the free plan covers roughly 100 hours of play a month (as of late 2026) and pauses instead of charging. Any Linux server with an https address would do, but then the front door needs changing.
+
+1. Make a sandbox that keeps its files (2 processors, 4 GB of memory, port 8080, snapshots that never expire), in a Vercel project of its own.
+2. On it, run `sh setup.sh <repository> <branch with the game> <branch with builder mode>`.
+3. Sign in to Claude Code there, from your own terminal: `npx sandbox exec -it --project <project> --scope <team> <sandbox> -- claude auth login`. That's Anthropic's own sign-in. Nothing in here sees it or passes it on.
+4. Deploy `door/` to that project: root directory `tools/vr-builder/door`, files outside it included, output directory `public`. It needs three environment variables:
+   - `DOOR_SECRET`: a long random text, such as the output of `openssl rand -hex 32`
+   - `SANDBOX`: the sandbox's name
+   - `SIGN_IN`: the command from step 3, which is shown when the sign-in is about to run out
+5. Make the link for choosing the passphrase. It works once, within a week:
+
+   ```sh
+   DOOR_SECRET=… node -e 'import("./door/door.mjs").then((d) => console.log(d.setupLink(process.argv[1], process.env.DOOR_SECRET)))' https://<front door>
+   ```
+
+## Looking after it
+
+- **Changes made in VR** only live on the server until somebody brings them into the game's branch. `sync.sh` does the server's half: it brings in what's new in the branch, and prints what the branch doesn't have yet. The steps are at the top of that file.
+- **Claude's sign-in** runs out after about four weeks. Builder mode says so from five days before. Sign in again with the command from step 3.
+- **A forgotten passphrase**, or signing every device out: make a new link with step 5. If `DOOR_SECRET` is gone too, set a new one and deploy the front door again first.
+- **A newer builder mode**: run `setup.sh` again, and deploy the front door again if `door/` or `pass.mjs` changed. It's used from the next time the server wakes up.
+- **When something's wrong**, look in `~/.vr-builder/log` on the server.
+
+## What keeps it safe
+
+- The passphrase isn't kept anywhere, only a scrypt hash of it that's no use without `DOOR_SECRET`. After ten wrong tries the door stays shut for an hour.
+- Claude Code can only read and change files inside the game's folder of that one copy. It can't run commands or open web pages, and it can't see its own sign-in.
+- The game's code never runs on the server. In the browser, it can't load from or send to any other site.
+- The server has no key to the repository, so it can't push anything. What gets into the game goes through a pull request like everything else.
+- Recordings are turned into text on the server and then dropped. The text, the pictures and the code go to Claude, as with any use of Claude Code.
+
+## Tests
+
+`npm test` covers the server, the front door and `sync.sh`, with a stand-in for Claude.
+
+Speech to text is [NVIDIA's parakeet-tdt-0.6b-v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
