@@ -4,8 +4,9 @@ import { U, Shadow, clayMat, loadClay } from "./clay.js";
 import { Human, Corn, Dog, EASE, clamp } from "./actor.js";
 import { Puppet } from "./clay.js";
 import { sky, snow, Dots, Bits, Swarm, rnd } from "./fx.js";
-import { Clump, mesh, make, plate, paint, painted, INK } from "./props.js";
+import { make, plate, paint, painted, INK } from "./props.js";
 import { Sound } from "./sound.js";
+import { furnish } from "./decor.js";
 
 const V3 = THREE.Vector3, UP = new THREE.Vector3(0, 1, 0), BASE = "/secretsanta-vr/", ART = "/secretsanta/art/";
 /** 0 to 1 as time passes from a to a+d */
@@ -71,7 +72,7 @@ class Book {
     this.g.add(make((c) => { c.box(W * 2 + 0.09, H + 0.07, 0.022, { c: "#7a1f24", at: [0, 0, -0.030], e: 0.01, gloss: 0.3 }); for (const s of [1, -1]) c.box(W, H, 0.022, { c: "#efe6d2", at: [s * W / 2, 0, -0.012], e: 0.008 }); c.box(0.03, H + 0.075, 0.03, { c: "#5c161a", at: [0, 0, -0.034] }); }));
     this.blank = paint(960, 686, (x, w, h) => { this.cream(x, w, h); }); this.blank.userData.keep = true;
     this.left = plate(this.blank, W, H, { bump: 0.25 }); this.left.position.set(-W / 2, 0, 0.0025); this.right = plate(this.blank, W, H, { bump: 0.25 }); this.right.position.set(W / 2, 0, 0.0025); this.g.add(this.left, this.right);
-    this.nx = 26; const mk = (back) => { const g = new THREE.PlaneGeometry(W, H, this.nx, 1), m = plate(this.blank, W, H, { nx: this.nx, bump: 0.2 }); m.material.side = back ? THREE.BackSide : THREE.FrontSide; m.frustumCulled = false; if (back) { const u = m.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); } this.g.add(m); return m; }; this.front = mk(false); this.back = mk(true);
+    this.nx = 26; const mk = (back) => { const m = plate(this.blank, W, H, { nx: this.nx, bump: 0.2 }); m.material.side = back ? THREE.BackSide : THREE.FrontSide; m.frustumCulled = false; if (back) { const u = m.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); } this.g.add(m); return m; }; this.front = mk(false); this.back = mk(true);
     this.pic = plate(this.blank, 0.90, 0.60, { glow: 1 }); this.pic.material.uniforms.uGlow.value = 0; this.pic.position.set(W / 2, 0, 0.006); this.g.add(this.pic); this.cache = {};
   }
   cream(x, w, h) { x.fillStyle = "#f7efdd"; x.fillRect(0, 0, w, h); x.strokeStyle = "#d9b45c"; x.lineWidth = 3; x.strokeRect(26, 26, w - 52, h - 52); x.lineWidth = 1.2; x.strokeRect(36, 36, w - 72, h - 72); }
@@ -92,7 +93,7 @@ export class Film {
     this.dust = new Dots(150, (i, t, o) => { const a = rnd(i) * 6.28 + t * (0.25 + 0.3 * rnd(i + 7)), r = 0.7 + 2.6 * rnd(i + 3); o.x = Math.sin(a) * r; o.y = 0.2 + ((rnd(i + 1) * 3 + t * 0.25) % 3); o.z = -Math.cos(a) * r - 0.6; o.s = 0.02 + 0.03 * rnd(i + 2); o.r = 1; o.g = 0.78; o.b = 0.36; o.a = 0.5 + 0.5 * Math.sin(t * 3 + i); }, { add: true }); this.limbo.add(this.dust.m);
     this.stream = new Dots(170, (i, t, o) => { const u = this.st ?? 0, b = rnd(i) * 1.1, k = clamp((u - 1.35 - b) / 1.1); if (k <= 0 || k >= 1) { o.a = 0; return; } const a = rnd(i + 2) * 6.28, r = (0.15 + 1.3 * rnd(i + 4)) * k; o.x = 0.45 + Math.cos(a) * r - 0.45 * k; o.y = 1.42 + Math.sin(a) * r * 0.75 + k * 0.2; o.z = -1.35 + k * (1.1 + rnd(i + 9)); o.s = 0.03 + 0.035 * rnd(i + 5); o.r = 1; o.g = 0.8; o.b = 0.42; o.a = Math.sin(k * Math.PI); }, { add: true }); this.limbo.add(this.stream.m);
   }
-  async loadSet(n) { if (this.set[n]) return; const t = await loadClay(`${BASE}sets/${n}.clay`); const x = await new THREE.TextureLoader().loadAsync(`${BASE}sets/${n}.webp`); x.flipY = true; x.colorSpace = THREE.NoColorSpace; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; const m = new THREE.Mesh(t.geo.main, clayMat({ lm: x, lmk: t.lmk * LOOK[n].gain, glow: 3, bump: 0.62 })); m.geometry.userData.keep = true; if (LOOK[n].tint) m.material.uniforms.uTintC.value.setRGB(...LOOK[n].tint); m.frustumCulled = false; m.visible = false; this.scene.add(m); this.set[n] = m; }
+  async loadSet(n) { if (this.set[n]) return; const t = await loadClay(`${BASE}sets/${n}.clay`); const x = await new THREE.TextureLoader().loadAsync(`${BASE}sets/${n}.webp`); x.flipY = true; x.colorSpace = THREE.NoColorSpace; x.generateMipmaps = false; x.minFilter = THREE.LinearFilter; const m = new THREE.Mesh(t.geo.main, clayMat({ lm: x, lmk: t.lmk * LOOK[n].gain, glow: 3, bump: 0.62 })); m.geometry.userData.keep = true; if (t.geo.back) { const b = new THREE.Mesh(t.geo.back, m.material); b.geometry.userData.keep = true; m.add(b); } if (LOOK[n].tint) m.material.uniforms.uTintC.value.setRGB(...LOOK[n].tint); m.frustumCulled = false; m.visible = false; this.scene.add(m); this.set[n] = m; m.userData.live = furnish(this, n); }
   async loadCast(names) { await Promise.all(names.map(async (n) => { if (!this.clay[n]) { this.clay[n] = await loadClay(`${BASE}clay/${n}.clay`); for (const g of Object.values(this.clay[n].geo)) g.userData.keep = true; } })); }
   look(n) {
     const L = LOOK[n]; if (this.lk === n) return; this.lk = n; const P = U.uLP.value, C = U.uLC.value; P[0].set(...L.key[0], L.key[2]); C[0].setRGB(...L.key[1]); L.more.forEach(([p, c, k], i) => { P[i + 1].set(...p, k); C[i + 1].setRGB(...c); }); U.uSky.value.setRGB(...L.sky); U.uGround.value.setRGB(...L.ground); U.uRim.value.setRGB(...L.rim); this.shadow.aim(new V3(...L.key[0]), new V3(...L.at), L.fov, 0.2, L.far || 8);
@@ -105,8 +106,10 @@ export class Film {
   build(i) { this.shot?.close(); this.lk = null; this.i = i; this.shot = new Shot(this, this.defs[i]); this.t = 0; this.hi = 0; return this.shot; }
   /** book the sounds from time a until the next hold */
   book_(a) { const S = this.shot, h = S.holds[this.hi], b = h ? h.t : 1e9; Sound.hush(); if (!Sound.ctx) return; const c0 = Sound.ctx.currentTime + 0.04 - a; this.c0 = c0; for (const l of S.L) { const v = Sound.buf["v-" + l.src]; if (l.at >= a - 0.02 && l.at < b && v && !l.mute) { const who = S.cast?.[l.who]; Sound.shot(v, { at: c0 + l.at, off: l.off, dur: l.dur + 0.06, from: l.who === "narr" ? null : l.from || who, vol: l.vol ?? (l.who === "narr" ? 0.95 : 1.35), bus: Sound.voice, near: 2.2, wet: 0.35, tag: "v" }); } } for (const s of S.snd) if (s.t >= a - 0.02 && s.t < b) Sound.play(s.name, s.from, s.vol * (this.def.fxvol ?? 1), { at: c0 + s.t, rate: s.rate, wet: s.wet, near: s.near, loop: s.loop }); }
-  roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.pop = 0; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { vol: d.mvol ?? 0.6, fade: 0.8 }); if (this.onScene) this.onScene(i); else this.next(i + 1); }
+  roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.prime(); this.pop = 0; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { vol: d.mvol ?? 0.6, fade: 0.8 }); if (this.onScene) this.onScene(i); else this.next(i + 1); }
   begin(a) { this.t = a; this.book_(a); }
+  /** all that a scene will ever show goes to the graphics chip now, in the dark, so nothing stutters when it first appears */
+  prime() { this.renderer.compile(this.shot.g, this.camera, this.scene); for (const p of this.shot.pics) if (p.isTexture) this.renderer.initTexture(p); }
   next(i) { const d = this.defs[i]; if (d) { this.book.art(d.art).catch(() => {}); if (d.set) this.loadSet(d.set).catch(() => {}); } }
   /** turn the page to scene i */
   turn(i) { this.mode = "turn"; this.st = -0.55; this.to = i; this.goal = 1; this.fadeK = 2.4; this.stage2 = 0; Sound.hush(); Sound.play("whoosh", null, 0.5); Sound.tune(null, { fade: 0.8 }); }
@@ -117,6 +120,7 @@ export class Film {
   step(dt) {
     this.T += dt; U.uTime.value = this.T % 3600; if (this.pop < 90) { this.pop += dt; if (this.pop > 4) this.pop = 99; U.uPop.value = this.pop; }
     const k = this.fadeK || 2.4; this.dark += clamp(this.goal - this.dark, -dt * k, dt * k); this.quad.visible = this.dark > 0.002; this.quad.material.opacity = this.dark;
+    this.set[this.lk]?.userData.live(this.T);
     if (this.mode === "turn") this.stepTurn(dt); else if (this.mode === "play") {
       const S = this.shot, h = S.holds[this.hi]; let t = this.t + dt; if (Sound.ctx && this.c0 !== undefined && Sound.ctx.state === "running") { const e = Sound.ctx.currentTime - this.c0 - t; t += Math.abs(e) > 0.2 ? e : e * 0.06; } if (h && t >= h.t) { t = h.t; h.wait = (h.wait || 0) + dt; S.def.idle?.(S, h, dt); if (h.auto && h.wait > h.auto) this.release(); } for (const c of S.cues) if (c.t > this.t && c.t <= t) Sound.tune(c.name, { vol: S.def.mvol ?? 0.6, fade: 0.8, ...c.o }); this.t = t; S.update(t, this.head, this.T);
       if (this.t >= S.dur) { if (S.def.last) this.finish(); else this.go(this.i + 1); }
@@ -131,7 +135,7 @@ export class Film {
     if (at(2.35)) { this.goal = 1; this.fadeK = 2.8; } if (u > 2.4 && this.dark >= 0.999) { this.roll(this.to); Sound.play("poof", null, 0.7); }
   }
   /** for testing: jump straight to a moment */
-  seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); }
+  seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); this.set[this.lk]?.userData.live(t); }
   /** the shadow moves on twos as well, and slower still when the headset is short of breath */
   draw() { this.fr = (this.fr || 0) + 1; if (this.mode === "qa" || this.fr === 1 || this.fr % (2 + (this.lite || 0)) === 0) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
 }

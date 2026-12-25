@@ -3,6 +3,7 @@ import sys, os
 import numpy as np
 from sdf import V, srgb, rot
 from kit import Set, rng
+import dress
 
 PLASTER, WOOD, DARK = "#b08d5c", "#6d4526", "#4a2d1a"
 def shell(s, x0, x1, z0, z1, h, col=PLASTER, holes_back=(), holes_right=(), holes_left=(), floor=None, ceil="#7d6140", front=True, beams=True):
@@ -12,8 +13,9 @@ def shell(s, x0, x1, z0, z1, h, col=PLASTER, holes_back=(), holes_right=(), hole
     s.box(((x0 + x1) / 2, h + .04, (z0 + z1) / 2), ((x1 - x0) / 2 + .1, .04, (z1 - z0) / 2 + .1), ceil, .01, seg=.5, dent=.008, pop=((0, 0, 0), .05))
     if beams:
         for x in np.linspace(x0 + .5, x1 - .5, 4): s.box((x, h - .07, (z0 + z1) / 2), (.07, .08, (z1 - z0) / 2), DARK, .02, grain=2, seg=.5, dent=.008, pop=((x, 0, 0), .15))
-    for a, b in (((x0, z0 + .055), (x1, z0 + .055)),): s.box(((a[0] + b[0]) / 2, .06, a[1]), ((b[0] - a[0]) / 2, .06, .018), DARK, .008, grain=0, seg=.5)
-    for x in (x0 + .055, x1 - .055): s.box((x, .06, (z0 + z1) / 2), (.018, .06, (z1 - z0) / 2), DARK, .008, grain=2, seg=.5)
+    for a, b, holes in (((x0, z0), (x1, z0), holes_back), ((x1, z0), (x1, z1), holes_right), ((x0, z1), (x0, z0), holes_left)):   # skirting boards, left out at the doors
+        a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); d = (b - a) / L; n = np.array([-d[1], d[0]]); e = [0] + [u for o in sorted(holes) if o[2] <= 0 for u in o[:2]] + [L]
+        for p, q in zip(e[::2], e[1::2]): m = a + d * (p + q) / 2 + n * .055; s.box((m[0], .06, m[1]), tuple(np.insert(np.abs(d) * (q - p) / 2 + np.abs(n) * .018, 1, .06)), DARK, .008, grain=0 if abs(d[0]) > .5 else 2, seg=.5)
 
 def rug(s, c, w, d, cols, ry=0, y=.006):
     R = rot(0, ry, 0); s.group(c, .35)
@@ -86,11 +88,9 @@ def office():
     for z in (-1.09, -.11): s.box((2.545, 1.03, z), (.06, 1.03, .05), WOOD, .014, grain=1, seg=.4)
     s.box((2.545, 2.09, -.6), (.06, .05, .56), WOOD, .014, grain=2); s.end()
     s.box((3.7, 1.2, -.6), (.05, 1.4, 1.2), "#8a6a44", .01, seg=.4, pop=((3.7, 0, -.6), 0)); s.planks(2.6, 3.7, -1.7, .5, w=.18, col="#6b4326")
-    s.group((-.55, 1.2, 2.33), .5)  # art on the wall behind you
-    for x, c in ((-1.2, "#3b5f7d"), (.2, "#6d3a3a"), (1.4, "#3f6246")): s.box((x, 1.6, 2.33), (.24, .19, .016), WOOD, .01); s.box((x, 1.6, 2.315), (.20, .15, .010), c, .005)
-    s.end()
     s.light((-1.40, 1.10, -2.02), "#ffb666", 11, .05).light((-.2, 2.30, -.5), "#ffc98a", 34, .22).light((1.75, 1.0, -1.4), "#ffb45a", 9, .3).light((2.0, 1.7, -1.4), "#ffb45a", 6, .3)
     s.light((-1.5, 1.7, -3.3), "#86a6ff", 60, kind="AREA", at=(-.8, .6, 0), area=(1.6, 1.4)).light((3.2, 2.0, -.6), "#ffcf96", 7, .1).light((0, 3.5, -7), "#7f9dff", 160, .5).light((0, 2.2, 1.6), "#ffc080", 9, .3)
+    dress.office(s)
     return s
 
 def cabinet(s, x, y, z, w, h, d, col, door=True, knob=1, shelf_=False, fr=None):
@@ -116,8 +116,8 @@ def kitchen():
         for j in range(14): s.box((-2.6 + (i + .5) * .3786, -.012, -2.6 + (j + .5) * .3571), (.184, .012, .1735), srgb("#a88d66") * q.uniform(.82, 1.12), .008, gloss=.35, jit=.02, dent=.002, pop=((0, 0, 0), 0))
     s.box((0, -.04, 0), (2.8, .012, 2.6), "#5e4a33", .004, pop=((0, 0, 0), 0))
     s.window((-1.68, 1.61, z0), 1.0, .98)
-    # tiles behind the counter
-    for i in range(29):
+    # tiles behind the counter, up to the door frame
+    for i in range(27):
         for j in range(4): s.box((-2.5 + i * .137, .985 + j * .137, z0 + .058), (.0655, .0655, .008), srgb("#d9c59a") * q.uniform(.88, 1.06), .006, gloss=.5, jit=.01, dent=.001, pop=((0, .9, z0), .25)) if not (-2.24 < -2.5 + i * .137 < -1.10 and j > .4) else None
     for x, w in ((-2.30, .50), (-1.78, .52), (-1.26, .50), (-.76, .50)): cabinet(s, x, .47, z0 + .33, w, .74, .27, G, knob=1 if x < -1.5 else -1)
     cabinet(s, .98, .47, z0 + .33, .46, .74, .27, G)
@@ -164,6 +164,7 @@ def kitchen():
     s.bulbs((-2.55, 2.42, z0 + .12), (2.6, 2.42, z0 + .12), .06, 24); s.garland((1.10, 2.24, z0 + .10), (2.34, 2.24, z0 + .10), .05, 22)
     s.light((-2.33, 1.22, z0 + .32), "#ffb666", 9, .07).light((.1, 2.35, -.7), "#ffcb8c", 40, .2).light((.9, 1.50, z0 + .30), "#ffc67c", 4.5, .12).light((-.5, 1.50, z0 + .30), "#ffc67c", 4.5, .12)
     s.light((1.72, 1.6, z0 - 1.5), "#86a6ff", 60, .3).light((-1.7, 1.9, z0 - .8), "#86a6ff", 30, kind="AREA", at=(-1, .5, 0), area=(1.4, 1.2)).light((0, 4, -8), "#7f9dff", 260, .6).light((0, 2.1, 1.5), "#ffc080", 9, .3)
+    dress.kitchen(s)
     return s
 
 def cyber():
@@ -205,7 +206,7 @@ def terminal():
         for j in range(14): s.box((x0 + (i + .5) * .75, -.012, z0 + (j + .5) * .7143), (.370, .012, .352), srgb("#8d8478") * q.uniform(.86, 1.08), .006, gloss=.75, jit=.01, dent=.001, pop=((0, 0, 0), 0))
     s.box((0, -.04, -2), (7.6, .012, 5.1), "#4a453e", .004, pop=((0, 0, 0), 0))
     s.box((0, .22, z0), (7.5, .22, .10), "#56514b", .02, seg=.6); s.box((0, 3.75, z0), (7.5, .45, .10), "#56514b", .02, seg=.6)
-    for x in np.linspace(x0, x1, 9): s.box((x, 2.0, z0), (.075, 1.85, .10), "#3d3a38", .015, seg=.6, pop=((x, 0, z0), .3))
+    for x in np.linspace(x0, x1, 9): s.box((x, 1.87, z0), (.075, 1.45, .09), "#3d3a38", .015, seg=.6, pop=((x, 0, z0), .3))
     s.box((0, 2.0, z0), (7.5, .035, .05), "#3d3a38", .01, seg=.8)
     for a, b in (((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): s.wall(a, b, H, "#a0927e", holes=((3.2, 4.9, 0, 2.5),) if a == (x1, z0) else ((5.1, 6.8, 0, 2.5),) if b == (x0, z0) else ())
     s.box((0, H + .04, -2), (7.6, .04, 5.1), "#6f675c", .01, seg=1, pop=((0, 0, 0), .05))
@@ -220,8 +221,9 @@ def terminal():
     s.group((5.9, 0, -3.4), .5); s.box((5.75, .55, -3.95), (.32, .55, .50), "#5e6b78", .03, gloss=.4, seg=.4); s.box((5.75, 1.12, -3.95), (.38, .03, .56), "#d8cfc0", .015, gloss=.6); s.end()
     [s.box((7.45, 1.28, -2.95 + g * .90), (.09, 1.28, .06), "#d9b23f", .02, seg=.4) for g in (1, -1)]; s.box((7.45, 2.58, -2.95), (.09, .06, .96), "#d9b23f", .02)
     for g in (1, -1): s.box((9.4, 1.3, -2.95 + g * 1.1), (1.9, 1.4, .05), "#8b95a0", .01, seg=.6)
-    s.box((9.4, -.03, -2.95), (1.95, .03, 1.1), "#474d55", .01, seg=.6); s.box((9.4, 2.7, -2.95), (1.95, .05, 1.1), "#6b747e", .01, seg=.6); [s.box((8.2 + i * .9, 2.63, -2.95), (.10, .02, .5), "#fff2d8", .01, glow=.4) for i in range(3)]
-    s.box((-9.5, 1.3, -2.8), (.05, 1.5, 1.4), "#6b6255", .01, seg=.6); s.box((-8.5, -.03, -2.9), (1.0, .03, 1.2), "#474d55", .01)
+    s.box((9.425, -.03, -2.95), (1.925, .03, 1.1), "#474d55", .01, seg=.6); s.box((9.44, 2.7, -2.95), (1.92, .05, 1.1), "#6b747e", .01, seg=.6); [s.box((8.2 + i * .9, 2.63, -2.95), (.10, .02, .5), "#fff2d8", .01, glow=.4) for i in range(3)]
+    s.box((-9.5, 1.3, -2.95), (.05, 1.4, 1.15), "#6b6255", .01, seg=.6); s.box((-8.5, -.03, -2.95), (1.0, .03, 1.1), "#474d55", .01); s.box((-8.52, 2.7, -2.95), (1.0, .05, 1.1), "#6b747e", .01, seg=.6)
+    for g in (1, -1): s.box((-8.52, 1.3, -2.95 + g * 1.1), (1.0, 1.4, .05), "#6b6255", .01, seg=.6)
     # hanging sign frame (face is drawn live), bins, planters, tree
     s.group((2.4, 4, -2.6), .7); s.box((2.4, 2.98, -2.6), (.92, .27, .07), "#1d1e21", .04, gloss=.5); [s.box((2.4 + g * .7, 3.7, -2.6), (.018, .48, .018), "#2a2c30", .006) for g in (1, -1)]; s.end()
     s.tree((-6.3, 0, -5.9), 2.7, .85, lights=80, balls=28, seed=6)
@@ -235,6 +237,7 @@ def terminal():
     for x in (-4.8, -1.6, 1.6, 4.8):
         for z in (-4.2, -1.8, .6): s.light((x, 3.85, z), "#ffdcae", 30, kind="AREA", at=(x, 0, z), area=(2.2, .4))
     s.light((0, 8, z0 - 8), "#8fa9ff", 900, 1.5).light((-5.9, 1.4, -5.2), "#ffb45a", 16, .3).light((9.2, 2.3, -2.9), "#ffe3bb", 26, .2).light((-8.6, 2.2, -2.9), "#ffe3bb", 18, .2)
+    dress.terminal(s)
     return s
 
 def vault():
@@ -258,6 +261,7 @@ def vault():
     s.sheet(lambda u, w: (-8 + 16 * u, -.02, z0 - .1 - 12 * w), 12, 8, "#b9c6da", pop=((0, 0, z0), 0), dent=.02); s.box((0, -.01, z0 - 2.4), (7, .012, 1.2), "#4a505a", .005, dent=0); plane(s, (1.0, 2.2, z0 - 7.5), .8, .5)
     for z in (-5.6, -2.9, -.2): s.box((0, H - .02, z), (.30, .025, .08), "#ffd9a0", .015, glow=.35); s.light((0, H - .12, z), "#ffc98a", 17, .12)
     s.light((0, 1.9, -3.3), "#ffd27a", 11, .15).light((0, 3.5, z0 - 3), "#93abff", 220, .5).light((-1.5, .35, -1), "#ff3a2a", 2.5, .2).light((1.5, .5, -4.6), "#ff3a2a", 2.5, .2)
+    dress.vault(s)
     return s
 
 def living():
@@ -277,7 +281,7 @@ def living():
     for i, (dx, y, a) in enumerate(((-.10, .12, .3), (.12, .13, -.25), (0, .21, .1))): s.cyl((F + dx, y, z0 + .28), .045, .20, "#4a2f1e", R=rot(0, a, np.pi / 2), seg=12)
     s.end()
     for i in range(3): X = F - .5 + i * .5; s.group((X, 1.44, z0 + .5), .8); s.tube([(X, 1.42, z0 + .485), (X, 1.24, z0 + .49), (X + .01, 1.14, z0 + .495), (X + .085, 1.09, z0 + .50)], [.052, .050, .052, .040], ("#a5282c", "#2f6b45", "#a5282c")[i], 10, knit=1, gloss=0); s.ball((X + .10, 1.088, z0 + .50), .040, "#f0e8dc", 10, knit=1); s.cyl((X, 1.44, z0 + .485), .060, .032, "#f0e8dc", b=.014, seg=12, knit=1); s.end()
-    s.garland((F - .9, 1.575, z0 + .36), (F + .9, 1.575, z0 + .36), .03, 36); [s.cyl((F + x, 1.61, z0 + .22), .022, .07, "#efe6d2", seg=10) or s.ball((F + x, 1.70, z0 + .22), .011, "#ffd27a", 8, (1, 1.8, 1), glow=1) for x in (-.6, .6, .72)]
+    s.garland((F - .9, 1.575, z0 + .36), (F + .9, 1.575, z0 + .36), .03, 36); [s.cyl((F + x, 1.61, z0 + .22), .022, .07, "#efe6d2", seg=10) or s.ball((F + x, 1.70, z0 + .22), .011, "#ffd27a", 8, (1, 1.8, 1), sss=.5, glow=1) for x in (-.6, .6, .72)]
     # the tree and its presents
     s.tree((.98, 0, -2.45), 2.35, .82, lights=110, balls=40, seed=2, dens=1.35)
     for x, z, h, c, r in ((.38, -1.72, (.12, .09, .11), "#3d5a8a", "#e0e4ea"), (1.72, -2.05, (.15, .16, .14), "#a92b30", "#d8ab45"), (1.62, -1.62, (.10, .07, .12), "#7a4a8a", "#d8ab45")): s.gift((x, 0, z), h, c, r, .3 + x, 1.0)
@@ -299,6 +303,7 @@ def living():
     s.group((-.75, .6, z0), .5); [s.box((x, 1.65, z0 + .065), (.16, .20, .016), WOOD, .01) or s.box((x, 1.65, z0 + .082), (.125, .165, .008), c, .004) for x, c in ((-1.62 + .15, "#c9d3da"),)]; s.end()
     s.light((F, .30, z0 + .55), "#ff8a3a", 24, .12).light((F, .55, z0 + .85), "#ff9a4a", 14, .2).light((2.78, .90, -2.0), "#ffb666", 13, .09).light((.4, 2.45, -.4), "#ffca90", 42, .25).light((.95, 1.2, -1.45), "#ffb45a", 13, .3).light((.95, 2.0, -1.7), "#ffb45a", 9, .3)
     s.light((-.75, 1.8, z0 - .8), "#86a6ff", 60, kind="AREA", at=(-.3, .5, 0), area=(1.7, 1.5)).light((0, 4, -9), "#7f9dff", 260, .6).light((0, 2.2, 1.6), "#ffc080", 12, .3).light((D, 2.1, z0 - .8), "#ffcf96", 9, .1)
+    dress.living(s)
     return s
 
 def hill():
@@ -315,6 +320,7 @@ def hill():
         a = -1.2 + i * .4; r = 17 + 2 * (i % 2); x, z = np.sin(a) * r, -1 - np.cos(a) * r; y = h(x, z) - .3; R = rot(0, -a, 0); s.box((x, y + .8, z), (.9, .8, .7), ("#7a4a32", "#5d6a78", "#8a6a44")[i % 3], .05, R); s.sheet(lambda u, w: tuple(V(x, y + 1.55 + .9 * (1 - abs(2 * u - 1)), z) + R @ V((2 * u - 1) * 1.15, 0, (2 * w - 1) * .95)), 2, 1, "#edf2fb", both=True); [s.box(V(x, y + .85, z) + R @ V(dx, 0, .72), (.18, .22, .02), "#ffcf7a", .02, R, glow=.8) for dx in (-.4, .4)]
     for x, z, sz, c in ((-1.15, -2.5, .20, "#a92b30"), (-1.55, -2.2, .14, "#2f6b45"), (1.25, -2.45, .18, "#3d5a8a"), (1.62, -2.1, .13, "#c9a24a")): s.gift((x, h(x, z) - .02, z), (sz, sz * .8, sz), c, ("#d8ab45", "#c33b36")[c == "#c9a24a"], x, .9)
     s.light((-6, 9, 4), "#a9bfff", 1500, 1.2).light((0, 2.6, -1.2), "#ffd9a0", 36, .5).light((-2.9, 1.4, -2.4), "#ffb45a", 26, .4).light((2.9, 1.4, -2.4), "#ffb45a", 26, .4).light((0, 14, -14), "#8fa9ff", 2600, 2)
+    dress.hill(s, h)
     return s
 
 def theater():
@@ -401,7 +407,9 @@ def theater():
     return s
 
 ALL = dict(office=(office, 1024), kitchen=(kitchen, 1024), cyber=(cyber, 1024), terminal=(terminal, 1024), vault=(vault, 1024), living=(living, 1024), hill=(hill, 1024), theater=(theater, 1024))
+# where a viewer's head can be (x, y, z ranges): the marks of the scenes played there, and a good step to every side
+EYES = dict(office=((-1.7, 1.8), (.1, 2.5), (-1.5, 2.0)), kitchen=((-2.0, 2.3), (.1, 2.5), (-1.4, 2.0)), terminal=((.5, 4.1), (.1, 2.7), (-2.7, 1.4)), vault=((-1.4, 1.4), (.1, 2.6), (-2.4, 1.0)), living=((-2.6, 1.8), (.1, 2.5), (-1.5, 1.9)), hill=((-1.9, 1.9), (.1, 2.8), (-1.9, 2.4)), cyber=((-1.8, 1.8), (.1, 2.6), (-1.7, 1.9)), theater=((-1.8, 1.8), (-.25, 2.3), (-1.0, 2.2)))
 if __name__ == "__main__":
-    out, final = sys.argv[1], "--final" in sys.argv; names = [a for a in sys.argv[2:] if a[0] != "-"] or list(ALL)
+    out, final, draft, shape = sys.argv[1], "--final" in sys.argv, "--draft" in sys.argv, "--shape" in sys.argv; names = [a for a in sys.argv[2:] if a[0] != "-"] or list(ALL)
     for n in names:
-        f, r = ALL[n]; f().bake(out, r * 3 // 2 if final else r, 32 if final else 24)
+        f, r = ALL[n]; w = f(); w.eyes = EYES.get(n); w.bake(out, r * 3 // 2 if final else r * 3 // 4 if draft else r, 24 if final else 8 if draft else 16, shape_only=shape)   # --shape: new shapes' colours on the light that is already there

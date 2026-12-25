@@ -35,18 +35,28 @@ def weigh(clay, segs, tau=.16):
         return W
     return f
 
+EYE_RINGS, EYE_SPOKES = [0, .10, .26, .262, .50, .53, .56, .62, .9, 1.25, 1.65], 28
+
 def eyeball(c, r, iris):
-    ang = [0, .10, .26, .262, .50, .53, .56, .62, .9, 1.25, 1.65]; m = 28; v, col = [], []
+    ang, m = EYE_RINGS, EYE_SPOKES; v, col = [], []
     pup, wh, ir = V(.03, .02, .02), V(.96, .94, .90), srgb(iris)
     cols = [pup, pup, pup, ir * .75, ir * 1.25, ir * .5, V(.12, .08, .07), wh * .93, wh, wh, wh * .85]
     for a, k in zip(ang, cols):
         for j in range(m):
             q = 2 * np.pi * j / m; rr = r * (1.03 if a < .5 else 1.0)
-            v.append([np.sin(a) * np.cos(q) * rr, np.sin(a) * np.sin(q) * rr, np.cos(a) * rr])
-            glint = a in (.262, .26, .5) and .6 < q < 1.7; col.append(np.clip(k, 0, 1) if not glint else V(.62, .52, .46) if a != .26 else V(.8, .76, .72))
+            v.append([np.sin(a) * np.cos(q) * rr, np.sin(a) * np.sin(q) * rr, np.cos(a) * rr]); col.append(np.clip(k, 0, 1))
     v = np.array(v, np.float32); n = v / np.linalg.norm(v, axis=1, keepdims=True)
     t = [[i * m + j, (i + 1) * m + j, (i + 1) * m + (j + 1) % m] for i in range(len(ang) - 1) for j in range(m)] + [[i * m + j, (i + 1) * m + (j + 1) % m, i * m + (j + 1) % m] for i in range(len(ang) - 1) for j in range(m)]
     return v + V(*c), np.array(t), n, np.array(col, np.float32)
+
+def sparkle(c, r):
+    """the light caught in an eye: a round one up on the side of the lamp and a small one opposite, set on the eyeball like two drops of glaze"""
+    v, t, n, col = [], [], [], []
+    for a, q, k, w, m in ((.30, 1.05, .115, V(1, .98, .94), 14), (.35, 4.25, .052, V(.80, .74, .68), 9)):
+        d = V(np.sin(a) * np.cos(q), np.sin(a) * np.sin(q), np.cos(a)); x = np.cross(V(0, 1, 0), d); x /= np.linalg.norm(x); y = np.cross(d, x); o = len(v)
+        v.append(d * r * 1.046); n.append(d); col.append(w)
+        for j in range(m): e = 2 * np.pi * j / m; p = d + (x * np.cos(e) + y * np.sin(e)) * k; p /= np.linalg.norm(p); v.append(p * r * 1.034); n.append(p); col.append(w); t.append([o, o + 1 + j, o + 1 + (j + 1) % m])
+    return np.array(v, np.float32) + V(*c), np.array(t), np.array(n, np.float32), np.array(col, np.float32)
 
 def eyelid(c, r, skin, lash):
     """upper lid: a half shell whose free edge sits level when at rest; the bone tips it open or shut"""
@@ -197,7 +207,7 @@ def person(p):
     nw = weigh(c, [("chest", (0, 1.0, 0), (0, 1.10, 0), .06), ("neck", (0, 1.15, 0), (0, 1.21, .003), .05), ("head", (0, 1.25, .01), (0, 1.32, .01), .05)])
     c.add(cap((0, 1.08, -.004), (0, 1.27, .006), .056 if not fem else .046, .050 if not fem else .042), skin * .95, T(500), .008, nw, sss=.8, gloss=.2)
     for s, g in (("L", 1), ("R", -1)):
-        e = B["eye" + s]; v, t, n, col = eyeball(e, .0365, p.get("iris", "#4a2a17")); c.raw(v, t, n, col, "eye" + s, mat=(0, 1, 0, .10))
+        e = B["eye" + s]; v, t, n, col = eyeball(e, .0365, p.get("iris", "#4a2a17")); c.raw(v, t, n, col, "eye" + s, mat=(0, 1, 0, .10)); c.raw(*sparkle(e, .0365), "eye" + s, mat=(0, 1, 0, .85))
         lash = V(.07, .04, .035) if fem else skin * .55; v, t, n, col = eyelid(e, .0365, skin * (.90 if not fem else .84) + (V(.02, 0, 0)), lash); c.raw(v, t, n, col, "lid" + s, mat=(0, .2, .9, 0))
         bt = p.get("brow", .0105 if not fem else .0070); q = B["brow" + s]
         c.add(chain([q + V(-g * .031, -.004, .010), q + V(-g * .008, .006, .010), q + V(g * .020, .004, -.004), q + V(g * .036, -.007, -.022)], [bt * .9, bt * 1.1, bt, bt * .5]), hairc * .9 if p.get("browc") is None else p["browc"], T(260), .004, "brow" + s, knit=.35, dent=.0014)
@@ -296,7 +306,7 @@ def baby():
     def paint(v, n, col): k = np.exp(-(((np.abs(v[:, 0]) - .052) / .024) ** 2 + ((v[:, 1] - .300) / .02) ** 2)) * (v[:, 2] > .03); return col * (1 - .4 * k[:, None]) + V(.92, .42, .38) * .4 * k[:, None]
     c.add(h2, skin, 2600, .0040, "head", sss=1, gloss=.25, paint=paint, dent=.0007)
     for s, g in (("L", 1), ("R", -1)):
-        e = b[5 if g > 0 else 6][2]; v, t, n, col = eyeball(e, .0245, "#4a3423"); c.raw(v, t, n, col, "eye" + s, mat=(0, 1, 0, .1)); v, t, n, col = eyelid(e, .0245, skin * .92, V(.25, .14, .1)); c.raw(v, t, n, col, "lid" + s, mat=(0, .2, .9, 0))
+        e = b[5 if g > 0 else 6][2]; v, t, n, col = eyeball(e, .0245, "#4a3423"); c.raw(v, t, n, col, "eye" + s, mat=(0, 1, 0, .1)); c.raw(*sparkle(e, .0245), "eye" + s, mat=(0, 1, 0, .85)); v, t, n, col = eyelid(e, .0245, skin * .92, V(.25, .14, .1)); c.raw(v, t, n, col, "lid" + s, mat=(0, .2, .9, 0))
         c.add(chain([(g * .018, .372, .092), (g * .034, .378, .086), (g * .050, .372, .074)], [.003, .0042, .0025]), "#a87c55", 80, .002, "head")
         A = V(*b[3 if g > 0 else 4][2]); c.add(chain([A, A + V(g * .055, -.03, .02), A + V(g * .085, -.01, .05)], [.030, .027, .024], .01), lav, 380, .006, "arm" + s, knit=.5); c.add(ell(A + V(g * .096, .002, .062), (.020, .020, .020)), skin, 200, .004, "arm" + s, sss=1)
         H = V(*b[9 if g > 0 else 10][2]); c.add(chain([H, H + V(g * .03, -.01, .075), H + V(g * .035, -.055, .10)], [.040, .036, .030], .01), lav, 380, .006, "leg" + s, knit=.5); c.add(ell(H + V(g * .035, -.078, .112), (.024, .022, .032)), "#efe4ea", 200, .005, "leg" + s, knit=.5)

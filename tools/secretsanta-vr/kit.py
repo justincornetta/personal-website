@@ -19,10 +19,11 @@ def denoise(L, cov):
     return np.maximum(out, 0)
 
 class Set:
-    def __init__(s, name): s.name, s.items, s.lights, s.grp, s.info = name, [], [], None, {}
+    def __init__(s, name): s.name, s.items, s.lights, s.grp, s.info, s.part, s.eyes = name, [], [], None, {}, 0, None   # part 1: a mesh of its own behind the viewer, skipped while nobody looks; eyes: the box a viewer's head can be in
     # ---- bookkeeping
     def group(s, pivot, delay=0.0): s.grp = (V(*pivot), delay); return s
     def end(s): s.grp = None; return s
+    # sss on something that glows: 1 for the bulbs of light strings (they twinkle), .5 for candle flames (they flicker); see clay.js
     def put(s, v, t, col, n=None, R=None, at=(0, 0, 0), knit=0, gloss=.10, sss=0, glow=0, emit=0, det=None, grain=None, dent=.002, jit=.035, smooth=True, pop=None):
         v = np.asarray(v, np.float32); t = np.asarray(t, np.int32)
         d = v.copy() if det is None else det
@@ -40,11 +41,11 @@ class Set:
         c = np.clip(c * (1 + rng.uniform(-jit, jit)) * (1 + .05 * noise(v, 7))[:, None], 0, 1)
         g = s.grp or (V(float(v[:, 0].mean()), max(0, float(v[:, 1].min())), float(v[:, 2].mean())), .25 + rng.uniform(0, .5))
         if pop: g = (V(*pop[0]), pop[1])
-        s.items.append(dict(v=v, t=t, n=n.astype(np.float32), c=c, m=(knit, gloss, sss, glow), e=emit, d=d, p=np.r_[g[0], g[1]].astype(np.float32))); return s
+        s.items.append(dict(v=v, t=t, n=n.astype(np.float32), c=c, m=(knit, gloss, sss, glow), e=emit, d=d, p=np.r_[g[0], g[1]].astype(np.float32), k=s.part)); return s
     # ---- shapes
     def box(s, c, h, col, r=.012, R=None, seg=None, **k):
-        h = np.array(h, float); r = min(r, h.min() * .95); A = []
-        if h.max() < .031 and k.get("dent") == 0:   # tiny parts: a plain six-sided box is enough
+        h = np.array(h, float); r = min(r, h.min() * .95); A = []; plain = k.pop("plain", False)
+        if plain or (h.max() < .031 and k.get("dent") == 0):   # tiny parts: a plain six-sided box is enough
             v, n, t = [], [], []
             for ax in range(3):
                 for sg in (1, -1):
@@ -103,12 +104,22 @@ class Set:
                 s.box(ctr, h, col, .006, grain=0 if along == "x" else 2, jit=.16, dent=.0015, seg=.8, pop=((0, 0, 0), 0), **k)
     def wall(s, a, b, h, col, th=.10, holes=(), y0=0, **k):
         """wall from a=(x,z) to b=(x,z) seen from its left side; holes: (from, to, bottom, top) in metres along it"""
-        a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); d = (b - a) / L; cuts = sorted(holes); x = 0; R = rot(0, -np.arctan2(d[1], d[0]), 0)
-        def panel(u0, u1, v0, v1):
-            if u1 - u0 < .01 or v1 - v0 < .01: return
-            m = a + d * (u0 + u1) / 2; s.box((m[0], (v0 + v1) / 2, m[1]), ((u1 - u0) / 2, (v1 - v0) / 2, th / 2), col, .004, R, seg=.34, dent=.010, pop=((m[0], 0, m[1]), .05), **k)
-        for u0, u1, v0, v1 in cuts: panel(x, u0, y0, h); panel(u0, u1, y0, v0); panel(u0, u1, v1, h); x = u1
-        panel(x, L, y0, h)
+        a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); d = (b - a) / L; mid = (a + b) / 2; R = rot(0, -np.arctan2(d[1], d[0]), 0); k = dict(dict(dent=.010, jit=0, pop=((mid[0], 0, mid[1]), .05)), **k); at = (mid[0], 0, mid[1])
+        def ticks(v):   # no step longer than a foot
+            v = sorted(set(np.round(v, 4))); return np.concatenate([np.linspace(p, q, max(1, int(np.ceil((q - p) / .34))), endpoint=False) for p, q in zip(v, v[1:])] + [[v[-1]]])
+        holes = [(p, q, y0 - .03 if v0 <= y0 else v0, v1) for p, q, v0, v1 in holes]   # a door goes right down, under the floor boards
+        # one unbroken face with the holes left out: put together from panels, every joint would show as a dark line
+        t = th / 2; X = ticks([0, L] + [e for o in holes for e in o[:2]]); Y = ticks([y0 - .03, h + .03] + [min(max(e, y0 - .03), h + .03) for o in holes for e in o[2:]]); m = len(Y); U, W = np.meshgrid(X - L / 2, Y, indexing="ij")
+        i, j = np.meshgrid(np.arange(len(X) - 1), np.arange(m - 1), indexing="ij"); cx, cy = (X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2; solid = np.ones(i.shape, bool)
+        for u0, u1, v0, v1 in holes: solid &= ~((cx > u0) & (cx < u1) & (cy > v0) & (cy < v1))
+        q = (i * m + j)[solid]
+        for g in (1, -1): s.put(np.stack([U, W, np.full_like(U, g * t)], -1).reshape(-1, 3), np.r_[np.c_[q, q + m, q + m + 1], np.c_[q, q + m + 1, q + 1]][:, ::g], col, np.tile(V(0, 0, g), (U.size, 1)), R, at, **k)
+        # the outside is closed all round, or the light out there would shine into the corners
+        e, lo, hi = L / 2, y0 - .03, h + .03
+        for p, q, n in (((-e, hi), (-e, lo), (-1, 0, 0)), ((e, lo), (e, hi), (1, 0, 0)), ((e, hi), (-e, hi), (0, 1, 0)), ((-e, lo), (e, lo), (0, -1, 0))): s.put(np.array([(*p, t), (*q, t), (*q, -t), (*p, -t)]), [[0, 2, 1], [0, 3, 2]], col, np.tile(V(*n), (4, 1)), R, at, **k)
+        for u0, u1, v0, v1 in holes:   # the thickness of the wall, seen round each hole
+            x0, x1 = u0 - L / 2, u1 - L / 2
+            for p, q, n in (((x0, v0), (x0, v1), (1, 0, 0)), ((x1, v1), (x1, v0), (-1, 0, 0)), ((x0, v1), (x1, v1), (0, -1, 0)), ((x1, v0), (x0, v0), (0, 1, 0))): s.put(np.array([(*p, t), (*q, t), (*q, -t), (*p, -t)]), [[0, 2, 1], [0, 3, 2]], col, np.tile(V(*n), (4, 1)), R, at, **k)
     def window(s, c, w, h, R=None, snow=True, col="#6d4526"):
         R = np.eye(3, dtype=np.float32) if R is None else R; at = lambda x, y, z=0: tuple(V(*c) + R @ V(x, y, z)); g = ((c[0], 0, c[2]), .3)
         for x, y, hx, hy in ((0, h / 2 + .03, w / 2 + .09, .05), (0, -h / 2 - .02, w / 2 + .12, .045), (-w / 2 - .03, 0, .05, h / 2 + .06), (w / 2 + .03, 0, .05, h / 2 + .06)): s.box(at(x, y, .02), (hx, hy, .085), col, .014, R, grain=0 if hx > hy else 1, pop=g, seg=.4, dent=.006)
@@ -131,7 +142,7 @@ class Set:
             e = ((i + .5) / balls) ** 1.1 * .86; a = i * 2.39996 + 1; rr = r * (1 - e) ** .92 * 1.0 + .03; s.ball((x + np.sin(a) * rr, y0 + e * h * .84 - .03, z + np.cos(a) * rr), .030 * h ** .5, ("#b3252b", "#d6a337", "#2f7a4a", "#c8413c", "#dfe4ea")[i % 5], 12, gloss=.9)
         P = []
         for i in range(lights):
-            e = (i + .5) / lights * .93; a = i * .62 * 60 / max(lights, 1) * 1.0 + .3; rr = r * (1 - e) ** .92 * 1.02 + .035; p = (x + np.sin(a) * rr, y0 + e * h * .84, z + np.cos(a) * rr); P.append(p); s.ball(p, .0125 * h ** .5, ("#ffd27a", "#ffd27a", "#ffcf6a")[i % 3], 6, glow=glow, emit=0)
+            e = (i + .5) / lights * .93; a = i * .62 * 60 / max(lights, 1) * 1.0 + .3; rr = r * (1 - e) ** .92 * 1.02 + .035; p = (x + np.sin(a) * rr, y0 + e * h * .84, z + np.cos(a) * rr); P.append(p); s.ball(p, .0125 * h ** .5, ("#ffd27a", "#ffd27a", "#ffcf6a")[i % 3], 6, sss=1, glow=glow, emit=0)
         if star:
             v, t = [], []
             for zz in (1, -1): v.append((0, 0, zz * .30))
@@ -144,11 +155,11 @@ class Set:
         for i in range(n):
             f = (i + .5) / n; p = a + (b - a) * f - V(0, sag * 4 * f * (1 - f), 0)
             for k in range(2): s.ball(p + V(*rng.uniform(-.014, .014, 3)), r * rng.uniform(.85, 1.2), srgb(col) * rng.uniform(.75, 1.25), 7, (1.0, .7, .8), rot(*rng.uniform(-1, 1, 3)), gloss=.06, **({"pop": pop} if pop else {}))
-            if lights and i % 3 == 1: s.ball(p + V(rng.uniform(-.02, .02), rng.uniform(-.03, .01), .034), .0125, "#ffd27a", 6, glow=.55, **({"pop": pop} if pop else {}))
+            if lights and i % 3 == 1: s.ball(p + V(rng.uniform(-.02, .02), rng.uniform(-.03, .01), .034), .0125, "#ffd27a", 6, sss=1, glow=.55, **({"pop": pop} if pop else {}))
             if balls and i % 7 == 4: s.ball(p + V(0, -.036, .02), .023, ("#b3252b", "#d6a337")[(i // 7) % 2], 10, gloss=.9, **({"pop": pop} if pop else {}))
     def bulbs(s, a, b, sag=.12, n=14, cols=("#ff5a4a", "#ffc93c", "#58c46a", "#5aa7ff", "#ff8ad0"), pop=((0, 0, 0), .9)):
         a, b = V(*a), V(*b); P = [a + (b - a) * f - V(0, sag * 4 * f * (1 - f), 0) for f in np.linspace(0, 1, 17)]; s.tube(P, .004, "#20301f", 5, pop=pop, dent=0)
-        for i in range(n): f = (i + .5) / n; p = a + (b - a) * f - V(0, sag * 4 * f * (1 - f) + .026, 0); s.ball(p, .017, cols[i % len(cols)], 9, (.85, 1.35, .85), glow=.58, pop=pop); s.cyl(p + V(0, .024, 0), .008, .007, "#20301f", b=.002, seg=8, pop=pop, dent=0)
+        for i in range(n): f = (i + .5) / n; p = a + (b - a) * f - V(0, sag * 4 * f * (1 - f) + .026, 0); s.ball(p, .017, cols[i % len(cols)], 9, (.85, 1.35, .85), sss=1, glow=.58, pop=pop); s.cyl(p + V(0, .024, 0), .008, .007, "#20301f", b=.002, seg=8, pop=pop, dent=0)
     def lamp(s, c, h=.44, shade="#f3cf8e", base="#4a3a30", R=.135):
         x, y, z = c; s.group((x, y, z), .7); s.turn(c, [(1e-3, 0), (.065, 0), (.070, .012), (.030, .03), (.045, h * .22), (.050, h * .32), (.020, h * .46), (.012, h * .62)], base, 16, gloss=.4)
         s.turn((x, y + h * .52, z), [(R, 0), (R * .64, h * .48)], shade, 22, glow=.34, emit=0); s.turn((x, y + h * .52, z), [(R * .985, 0), (R * .625, h * .48)][::-1], shade, 22, glow=.5); s.end()
@@ -172,8 +183,24 @@ class Set:
         s.ball(V(*c) + V(0, r * .20, 0), r * .22, col, 10, gloss=.6)
     def light(s, p, col, power, size=.06, kind="POINT", at=None, area=(1, 1)): s.lights.append((kind, p, col, power, size, at, area)); return s
 
+    def focus(s, v, t, vis, uv):
+        """room in the light picture goes where it is seen up close: islands shrink with their distance from the viewer, wide ones (floors, the snow) are squeezed toward their far ends"""
+        from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+        w = np.repeat(vis, 3); q = uv[w].astype(np.float64); li = t[vis].ravel(); eye = V(np.mean(s.eyes[0]), 1.5, np.mean(s.eyes[2])); P = v[li]
+        _, inv = np.unique(np.c_[li, np.round(q * 2e6).astype(np.int64)], axis=0, return_inverse=True); f = inv.ravel().reshape(-1, 3); n = f.max() + 1
+        k, lab = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(n, n)), False); lab = lab[f.ravel()]
+        d = np.linalg.norm(P - eye, axis=1); o = np.lexsort((d, lab)); near = o[np.r_[True, np.diff(lab[o]) > 0]]; d0 = d[near][lab]; u = q - q[near][lab]
+        A, U = P.reshape(-1, 3, 3), q.reshape(-1, 3, 2); a3 = np.linalg.norm(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]), axis=1).sum(); e, g = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; m = np.sqrt(a3 / np.abs(e[:, 0] * g[:, 1] - e[:, 1] * g[:, 0]).sum())
+        out = uv.copy(); out[w] = q[near][lab] + u * (2.4 / (np.maximum(d0, 1) + 1.4) / (1 + np.linalg.norm(u, axis=1) * m / (d0 + 3)))[:, None]; return out
+    def trace(s, img, path):
+        """fills the light picture and saves it; the brightest light that fits in it comes back"""
+        import bpy; from PIL import Image; from scipy.ndimage import median_filter
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=3, use_clear=True); res = img.size[0]
+        px = np.zeros(res * res * 4, np.float32); img.pixels.foreach_get(px); L = px.reshape(res, res, 4)[..., :3]
+        cov = L.sum(2) > 0; md = np.stack([median_filter(L[..., i], 5) for i in range(3)], -1); L = np.where(cov[..., None], np.minimum(L, md.max(2, keepdims=True) * 3 + .02), L); L = denoise(L, cov)
+        k = float(np.percentile(L[cov].max(1), 99.6)); I = np.sqrt(np.clip(L / k, 0, 1)); Image.fromarray((I[::-1] * 255 + .5).astype(np.uint8)).save(path, quality=90, method=5); return k
     # ---- light it for real
-    def bake(s, out, res=1024, samples=160, world=(.10, .13, .25), ws=.12, amb=1.0, quick=False):
+    def bake(s, out, res=1024, samples=160, world=(.10, .13, .25), ws=.12, amb=1.0, shape_only=False):
         import bpy
         t0 = time.time(); o, V_, T_, N_, C_, M_, D_, P_, E_ = 0, [], [], [], [], [], [], [], []
         for it in s.items:
@@ -185,9 +212,17 @@ class Set:
         ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT"); lin = np.c_[c ** 2.0, np.ones(len(c))]; ca.data.foreach_set("color", lin.astype(np.float32).ravel())
         ea = me.attributes.new("Emit", "FLOAT", "POINT"); ea.data.foreach_set("value", e)
         ob = bpy.data.objects.new("set", me); sc.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
-        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
-        bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=2.2 / res, rotate=True, shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT")
-        uv = np.zeros(len(t) * 6, np.float32); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
+        # sides that look away from everywhere a head can be keep blocking light, but get no room in the light picture and are not saved
+        vis = np.ones(len(t), bool)
+        if s.eyes: A = v[t[:, 0]]; fn = np.cross(v[t[:, 1]] - A, v[t[:, 2]] - A); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12; vis = np.max([((V(x, y, z) - A) * fn).sum(1) for x in s.eyes[0] for y in s.eyes[1] for z in s.eyes[2]], 0) > -.01
+        me.polygons.foreach_set("select", vis); sc.tool_settings.mesh_select_mode = (False, False, True); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0, area_weight=.3, correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
+        if s.eyes: bpy.ops.object.mode_set(mode="OBJECT"); uv = np.zeros(len(t) * 6, np.float32); L = me.uv_layers.active.data; L.foreach_get("uv", uv); L.foreach_set("uv", s.focus(v, t, vis, uv.reshape(-1, 2)).ravel()); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(margin=1.0 / res, margin_method="FRACTION", rotate=True, shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT")
+        uv = np.zeros(len(t) * 6, np.float32); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); uv[np.repeat(~vis, 3)] = -9; me.uv_layers.active.data.foreach_set("uv", uv.ravel())
+        old = None
+        if shape_only:   # same shapes, new colours or shine: keep the light picture that is there
+            import gzip, json; b = gzip.open(f"{out}/{s.name}.clay").read(); old = json.loads(b[4:4 + int.from_bytes(b[:4], "little")])["lmk"]
         img = bpy.data.images.new("lm", res, res, float_buffer=True, alpha=False); mt = bpy.data.materials.new("m"); mt.use_nodes = True; nt = mt.node_tree; nt.nodes.clear()
         at = nt.nodes.new("ShaderNodeAttribute"); at.attribute_name = "Col"; ae = nt.nodes.new("ShaderNodeAttribute"); ae.attribute_name = "Emit"; df = nt.nodes.new("ShaderNodeBsdfDiffuse"); em = nt.nodes.new("ShaderNodeEmission"); ad = nt.nodes.new("ShaderNodeAddShader"); ou = nt.nodes.new("ShaderNodeOutputMaterial"); ti = nt.nodes.new("ShaderNodeTexImage"); ti.image = img; nt.nodes.active = ti
         nt.links.new(at.outputs["Color"], df.inputs["Color"]); nt.links.new(at.outputs["Color"], em.inputs["Color"]); nt.links.new(ae.outputs["Fac"], em.inputs["Strength"]); nt.links.new(df.outputs[0], ad.inputs[0]); nt.links.new(em.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], ou.inputs[0]); me.materials.append(mt)
@@ -201,19 +236,18 @@ class Set:
                 import mathutils; q = mathutils.Vector((aim[0] - pos[0], -(aim[2] - pos[2]), aim[1] - pos[1])); lo.rotation_euler = q.to_track_quat("-Z", "Y").to_euler()
         w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (*world, 1); w.node_tree.nodes["Background"].inputs[1].default_value = ws
         sc.render.engine = "CYCLES"; sc.cycles.samples = samples; sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 4; sc.cycles.use_adaptive_sampling = False; sc.cycles.sample_clamp_indirect = 3; sc.render.bake.margin = 3; sc.render.threads_mode = "AUTO"
-        tb = time.time(); bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=3, use_clear=True)
-        px = np.zeros(res * res * 4, np.float32); img.pixels.foreach_get(px); L = px.reshape(res, res, 4)[..., :3]; t1 = time.time()
-        # which texels belong to which island? smooth noise only inside the light picture's own shapes
-        cov = L.sum(2) > 0; from scipy.ndimage import median_filter
-        md = np.stack([median_filter(L[..., i], 5) for i in range(3)], -1); L = np.where(cov[..., None], np.minimum(L, md.max(2, keepdims=True) * 3 + .02), L); L = denoise(L, cov)
-        k = float(np.percentile(L[cov].max(1), 99.6)); I = np.sqrt(np.clip(L / k, 0, 1)); from PIL import Image
-        Image.fromarray((I[::-1] * 255 + .5).astype(np.uint8)).save(f"{out}/{s.name}.webp", quality=90, method=5)
+        tb = t1 = time.time(); k = old
+        if old is None: k, t1 = s.trace(img, f"{out}/{s.name}.webp"), time.time()
         # split points where the light picture is cut, then pack
-        li = t.ravel(); key = np.c_[li, np.round(uv * 65535).astype(np.int64)]; _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); src = li[ix]; uu = uv[ix]; tt = inv.ravel().reshape(-1, 3)
-        v, n, c, m, d, p = v[src], n[src], c[src], m[src], d[src], p[src]; blob = []; e = dict(name="main", n=len(v), tris=len(tt))
+        n_all, t, uv = len(t), t[vis], uv[np.repeat(vis, 3)]; li = t.ravel(); key = np.c_[li, np.round(uv * 65535).astype(np.int64)]; _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); src = li[ix]; uu = uv[ix]; tt = inv.ravel().reshape(-1, 3)
+        v, n, c, m, d, p = v[src], n[src], c[src], m[src], d[src], p[src]; k_ = np.concatenate([np.full(len(it["v"]), it["k"]) for it in s.items])[src]; blob, parts = [], []
         def put(a): b = a.tobytes(); b += b"\0" * (-len(b) % 4); o = sum(map(len, blob)); blob.append(b); return o
-        lo, hi = v.min(0), v.max(0); sq = hi - lo; e["lo"], e["sc"] = lo.round(5).tolist(), sq.round(5).tolist(); z1 = lambda a, ty: np.concatenate([a, np.zeros((len(a), 1))], 1).astype(ty)
-        d = d - np.floor(d / 1.0) * 0 ; d = np.clip(d * 8192, -32767, 32767)
-        e["pos"] = put(z1(np.round((v - lo) / sq * 65535), np.uint16)); e["nor"] = put(z1(np.round(n * 127), np.int8)); e["col"] = put(np.round(np.c_[c, np.ones(len(c))] * 255).astype(np.uint8)); e["mat"] = put(np.round(m * 255).astype(np.uint8)); e["det"] = put(z1(np.round(d), np.int16)); e["uv"] = put(np.round(uu * 65535).astype(np.uint16)); e["pop"] = put(p.astype(np.float32))
-        e["big"] = len(v) > 65535; e["idx"] = put(tt.astype(np.uint32 if e["big"] else np.uint16)); write(f"{out}/{s.name}.clay", dict(name=s.name, bones=[["root", -1, [0, 0, 0]]], parts=[e], lmk=k, info=s.info), b"".join(blob))
-        print(f"{s.name}: {len(tt)} tris, {len(v)} verts, uv {tb - t0:.0f}s light {t1 - tb:.0f}s, k {k:.2f} mean {L[cov].mean():.2f}, {os.path.getsize(out + '/' + s.name + '.webp') // 1024}KB + {os.path.getsize(out + '/' + s.name + '.clay') // 1024}KB", flush=True)
+        d = np.clip(d * 8192, -32767, 32767); z1 = lambda a, ty: np.concatenate([a, np.zeros((len(a), 1))], 1).astype(ty)
+        for i, name in enumerate(("main", "back")):
+            w = k_ == i
+            if not w.any(): continue
+            ti = (np.cumsum(w) - 1)[tt[w[tt[:, 0]]]]; vi = v[w]; lo, hi = vi.min(0), vi.max(0); sq = hi - lo; e = dict(name=name, n=len(vi), tris=len(ti), lo=lo.round(5).tolist(), sc=sq.round(5).tolist())
+            e["pos"] = put(z1(np.round((vi - lo) / sq * 65535), np.uint16)); e["nor"] = put(z1(np.round(n[w] * 127), np.int8)); e["col"] = put(np.round(np.c_[c[w], np.ones(len(vi))] * 255).astype(np.uint8)); e["mat"] = put(np.round(m[w] * 255).astype(np.uint8)); e["det"] = put(z1(np.round(d[w]), np.int16)); e["uv"] = put(np.round(uu[w] * 65535).astype(np.uint16)); e["pop"] = put(p[w].astype(np.float32))
+            e["big"] = len(vi) > 65535; e["idx"] = put(ti.astype(np.uint32 if e["big"] else np.uint16)); parts.append(e)
+        write(f"{out}/{s.name}.clay", dict(name=s.name, bones=[["root", -1, [0, 0, 0]]], parts=parts, lmk=k, info=s.info), b"".join(blob))
+        print(f"{s.name}: {len(tt)} tris ({n_all - len(tt)} never seen), {len(v)} verts, uv {tb - t0:.0f}s light {t1 - tb:.0f}s, k {k:.2f}, {os.path.getsize(out + '/' + s.name + '.webp') // 1024}KB + {os.path.getsize(out + '/' + s.name + '.clay') // 1024}KB", flush=True)

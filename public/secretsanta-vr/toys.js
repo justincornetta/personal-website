@@ -14,12 +14,12 @@ export const BELLS = {
 };
 /** what a snowball can land on: the room, then its big furniture, each as [low corner, high corner] */
 const SOLID = {
-  hill: [[[-40, 0, -40], [40, 60, 40]], [[-0.80, 0, -2.34], [0.80, 2.30, -2.22]]],
-  office: [[[-2.52, 0, -2.52], [2.52, 2.62, 2.32]], [[-2.05, 0, -2.52], [0.12, 0.77, -1.68]], [[-2.58, 0, -1.12], [-2.32, 1.76, 0.02]], [[-2.35, 0, 0.75], [-1.55, 0.72, 1.55]], [[1.66, 0.2, -2.4], [2.40, 1.35, -1.6]]],
-  kitchen: [[[-2.62, 0, -2.50], [2.62, 2.58, 2.32]], [[-2.56, 0, -2.52], [1.18, 0.92, -1.90]], [[-2.58, 0, -1.60], [-1.92, 1.77, -0.90]], [[1.20, 0.68, -1.02], [2.24, 0.75, -0.22]]],
-  living: [[[-3.30, 0, -3.30], [3.30, 2.76, 2.32]], [[-3.36, 0, -2.05], [-2.92, 2.0, -0.55]], [[-3.15, 0, 0.35], [-2.35, 0.72, 1.15]]],
+  hill: [[[-40, 0, -40], [40, 60, 40]], [[-0.80, 0, -2.34], [0.80, 2.30, -2.22]], [[-1.15, 0, 5.3], [2.6, 3.4, 8.3]]],
+  office: [[[-2.52, 0, -2.52], [2.52, 2.62, 2.32]], [[-2.05, 0, -2.52], [0.12, 0.77, -1.68]], [[-2.58, 0, -1.12], [-2.32, 1.76, 0.02]], [[-2.35, 0, 0.75], [-1.55, 0.72, 1.55]], [[1.66, 0.2, -2.4], [2.40, 1.35, -1.6]], [[-0.52, 0, 1.92], [1.18, 0.72, 2.32]], [[2.07, 0, 1.69], [2.52, 1.18, 2.15]]],
+  kitchen: [[[-2.62, 0, -2.50], [2.62, 2.58, 2.32]], [[-2.56, 0, -2.52], [1.18, 0.92, -1.90]], [[-2.58, 0, -1.60], [-1.92, 1.77, -0.90]], [[1.20, 0.68, -1.02], [2.24, 0.75, -0.22]], [[-0.16, 0, 1.89], [1.40, 0.90, 2.32]], [[-0.16, 0.90, 2.12], [1.40, 2.15, 2.32]], [[-2.55, 0, -0.53], [-2.07, 0.86, 0.97]]],
+  living: [[[-3.30, 0, -3.30], [3.30, 2.76, 2.32]], [[-3.36, 0, -2.05], [-2.92, 2.0, -0.55]], [[-3.15, 0, 0.35], [-2.35, 0.72, 1.15]], [[-0.12, 0, 1.77], [1.36, 0.76, 2.32]], [[-0.12, 0.76, 2.03], [1.36, 1.26, 2.32]], [[0.26, 0.40, 1.20], [0.98, 0.52, 1.53]], [[-2.13, 0, 1.90], [-0.51, 0.75, 2.32]], [[3.00, 0, 0.85], [3.30, 2.05, 1.35]]],
   vault: [[[-1.62, 0, -9.0], [1.62, 3.06, 2.12]], [[-0.45, 0, -3.72], [0.45, 0.66, -2.88]]],
-  terminal: [[[-7.4, 0, -6.6], [7.4, 4.15, 2.92]]], cyber: [[[-9, 0, -9], [9, 30, 9]]],
+  terminal: [[[-7.4, 0, -6.6], [7.4, 4.15, 2.92]], [[5.10, 0, 1.74], [7.10, 1.08, 2.22]], [[-1.86, 0, 2.23], [-0.98, 2.0, 2.92]], [[-2.86, 0, 2.23], [-1.98, 2.0, 2.92]], [[-5.62, 0, -0.37], [-1.48, 0.42, 1.47]]], cyber: [[[-9, 0, -9], [9, 30, 9]]],
   theater: [[[-4.65, -0.35, -3.45], [4.65, 3.95, 4.35]], [[-4.7, -0.4, -4.5], [4.7, 0, -1.0]]],
 };
 const a = new V3(), b = new V3(), c = new V3(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), UP = new V3(0, 1, 0);
@@ -56,7 +56,7 @@ export class Toys {
     if (!best) return; const sp = clamp(hs, 2.4 + best.d * 0.8, 10), T = best.d / sp; q.v.set(lerp(q.v.x, (best.x / best.d) * sp, 0.88), lerp(q.v.y, (best.w.p.y - q.p.y) / T + 0.5 * G * T, 0.85), lerp(q.v.z, (best.z / best.d) * sp, 0.88));
   }
   /** everyone and everything that minds being hit */
-  marks() { const S = this.film.shot, L = []; if (!S) return L; for (const w of S.actors) if (w.root.visible && w.head && w.root.scale.y > 0.2) L.push({ p: w.head, r: 0.17 * w.root.scale.x, a: w }); for (const w of S.targets || []) if (!w.on || w.on()) L.push({ p: w.o.getWorldPosition(w.p ||= new V3()).add(a.set(0, w.up ?? 0.14, 0)), r: w.r ?? 0.2, w }); return L; }
+  marks() { const S = this.film.shot, L = []; if (!S) return L; for (const w of S.actors) if (w.root.visible && w.head && w.root.scale.y > 0.2) L.push({ p: w.head, r: 0.17 * w.root.scale.x, a: w }); for (const w of [...(S.targets || []), ...(this.film.set[this.film.lk]?.userData.marks || [])]) if (!w.on || w.on()) L.push({ p: w.o.getWorldPosition(w.p ||= new V3()).add(a.set(0, w.up ?? 0.14, 0)), r: w.r ?? 0.2, w }); return L; }
   splat(q, n, who) { q.st = 3; q.t = this.clock; q.n.copy(n); q.who = null; this.burst(q.p, 14, c.copy(q.v).multiplyScalar(-0.10)); Sound.play("splat", q.p, who ? 0.9 : 0.55, { rate: who ? 1.1 : 1.35 }); if (who) { const o = who.a ? who.a.b.head || who.a.b.top || who.a.root : who.w.o; q.who = o; o.updateWorldMatrix(true, false); q.off.copy(q.p); o.worldToLocal(q.off); if (who.a) { who.a.ow = performance.now(); this.poke(who.a, q.p); } else who.w.hit?.(q.p); } }
   step(q, dt) {
     const S = this.film.shot, room = SOLID[this.film.def?.set] || SOLID.cyber, set = S?.walls ? room.concat(S.walls(this.film.t)) : room, n = Math.max(1, Math.ceil((q.v.length() * dt) / 0.06)), d = dt / n;

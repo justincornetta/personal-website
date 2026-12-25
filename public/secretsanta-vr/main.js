@@ -6,14 +6,14 @@ import { Film } from "./film.js";
 import { PX, Dots, rnd } from "./fx.js";
 import { Sound } from "./sound.js";
 import { FILM } from "./scenes.js";
-import { P, Clump, make, mesh, paint, plate, INK } from "./props.js";
+import { P, Clump, make, paint, plate, INK } from "./props.js";
 import { Toys } from "./toys.js";
 
 const $ = (id) => document.getElementById(id), BASE = "/secretsanta-vr/", V3 = THREE.Vector3, UP = new V3(0, 1, 0), QA = location.hash.includes("qa");
 
 /* ---------------------------------------------------------------- picture */
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: QA });
-renderer.setClearColor(0x0a1230); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType("local-floor"); renderer.xr.setFoveation(1);
+renderer.setClearColor(0x0a1230); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType("local-floor"); renderer.xr.setFoveation(0.6);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, 0.05, 80), rig = new THREE.Group(); rig.add(camera); scene.add(rig); camera.position.y = 1.6;
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 1, depthTest: false, depthWrite: false })); quad.position.z = -0.4; quad.renderOrder = 1000; quad.frustumCulled = false; camera.add(quad);
 const film = new Film({ scene, renderer, camera, rig, quad }); film.defs = FILM;
@@ -111,6 +111,7 @@ const board = (() => {
 })();
 function open() { if (menu || state === "start" || state === "open") return; menu = board; board.open(); Sound.pause(true); hud(); }
 function close() { if (!menu) return; menu = null; board.g.visible = false; Sound.pause(false); hud(); }
+function toggle() { if (menu) close(); else open(); }
 function skip(n) { if (state !== "film" || film.mode === "turn") return; const i = film.i + n; if (i < 1) return toCard(false); film.go(i); }
 
 /* ---------------------------------------------------------------- the card, and pressing Play */
@@ -135,7 +136,7 @@ function touches(dt) {
     if (t?.touch && !h.near && (t.kind === "play" || t.kind === "hold" || t.kind === "poke" || t.kind === "bell")) { h.near = true; h.sq = 1; press(h); } else if (!t?.touch) h.near = false; // reaching out and touching works too
     const gp = h.src.gamepad; if (gp && !h.src.hand) {
       const b = (n) => { const on = !!gp.buttons[n]?.pressed, hit = on && !h.was[n]; h.was[n] = on; return hit; };
-      if (b(4)) { if (menu) close(); else if (state === "card") play(h); else if (film.held) press(h); else open(); } if (b(5)) menu ? close() : open();
+      if (b(4)) { if (menu) close(); else if (state === "card") play(h); else if (film.held) press(h); else open(); } if (b(5)) toggle();
       const x = gp.axes[2] ?? 0; h.stick = Math.abs(x) > 0.85 && !menu ? h.stick + dt : x && Math.abs(x) > 0.4 ? h.stick : 0; if (h.stick > 0.45 && h.stick < 90) { h.stick = 99; buzz(h, 0.5, 50); skip(Math.sign(x)); }
     } else if (h.src.hand && h.down && !h.ball && !menu && state === "film" && !film.held && performance.now() - h.down > 1100) { h.down = 0; open(); } // a long pinch with nothing in it opens the menu
   }
@@ -143,7 +144,7 @@ function touches(dt) {
   if (menu) board.hover(hot?.q); const S = film.shot; if (state === "card") for (const q of S.hot) q.hover?.(!!(hands.some((h) => h.src && h.t?.kind === "play") || F?.kind === "play"));
 }
 /** if the headset can't keep up, give up a little quality at a time, the least visible things first. One long hitch doesn't count, a run of late frames does */
-const slow = { n: 0, late: 0, level: 0, zoom: 1 }, GIVE = [() => (film.lite = 1), () => (slow.zoom = 0.86), () => (U.uFine.value = 0), () => (slow.zoom = 0.74), () => { film.lite = 2; film.shadow.on = false; U.uShadow.value = 0; }];
+const slow = { n: 0, late: 0, level: 0, zoom: 1 }, GIVE = [() => { film.lite = 1; renderer.xr.setFoveation(1); }, () => (slow.zoom = 0.86), () => (U.uFine.value = 0), () => (slow.zoom = 0.74), () => { film.lite = 2; film.shadow.on = false; U.uShadow.value = 0; }];
 function pace(gap) {
   if (!renderer.xr.isPresenting || gap > 0.4 || film.dark > 0.5 || film.mode === "turn") { slow.n = slow.late = 0; return; }
   slow.late += gap > 1.45 / (renderer.xr.getSession()?.frameRate || 72) ? 1 : 0; if (++slow.n < 150) return; if (slow.late > 40) GIVE[slow.level++]?.(); slow.n = slow.late = 0;
@@ -169,10 +170,12 @@ const aimMouse = () => { mouse.h.o.copy(film.head); mouse.h.d.set((mouse.x / inn
 { const v = $("view"); let drag = null; v.addEventListener("pointerdown", (e) => { v.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, m: 0 }; look.vy = look.vp = 0; mouse.x = e.clientX; mouse.y = e.clientY; });
   v.addEventListener("pointermove", (e) => { mouse.on = e.pointerType === "mouse" && state !== "start"; mouse.x = e.clientX; mouse.y = e.clientY; if (!drag || state === "start") return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 0.0034; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (menu) return; look.yaw += dx * k; look.pitch = clamp(look.pitch + dy * k, -1.1, 0.9); look.vy = dx * k * 12; look.vp = dy * k * 12; });
   v.addEventListener("pointerup", () => { if (drag && drag.m < 9 && state !== "start") { aimMouse(); if (!press(mouse.h) && !menu) toys.toss(mouse.h.o, mouse.h.d); } drag = null; }); v.addEventListener("pointercancel", () => { drag = null; }); v.addEventListener("pointerleave", () => { mouse.on = false; });
-  addEventListener("keydown", (e) => { if (state === "start" || e.repeat) return; const k = e.key; if (k === " " || k === "Enter") { if (e.target.tagName === "BUTTON") return; e.preventDefault(); if (state === "card") play(); else if (menu) close(); else if (film.held) film.release(); else open(); } else if (k === "Escape" || k === "m") menu ? close() : open(); else if (k === "ArrowRight") skip(1); else if (k === "ArrowLeft") skip(-1); }); }
+  addEventListener("keydown", (e) => { if (state === "start" || e.repeat) return; const k = e.key; if (k === " " || k === "Enter") { if (e.target.tagName === "BUTTON") return; e.preventDefault(); if (state === "card") play(); else if (menu) close(); else if (film.held) film.release(); else open(); } else if (k === "Escape" || k === "m") toggle(); else if (k === "ArrowRight") skip(1); else if (k === "ArrowLeft") skip(-1); }); }
 function hud() { const on = state !== "start" && !inVR; $("hud").hidden = !on; $("menu").textContent = menu ? "Keep watching" : "Pause"; $("menu").hidden = $("next").hidden = state !== "film"; $("next").hidden ||= !!menu; $("hint").style.opacity = state === "card" ? 1 : 0; $("full").hidden = !document.documentElement.requestFullscreen; }
-$("menu").addEventListener("click", () => (menu ? close() : open())); $("next").addEventListener("click", () => skip(1)); $("full").addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {})));
-document.addEventListener("visibilitychange", () => { if (inVR || menu || state === "start") return; Sound.pause(document.hidden); });
+$("menu").addEventListener("click", toggle); $("next").addEventListener("click", () => skip(1)); $("full").addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {})));
+/** a phone or laptop would go dark halfway through the film */
+const awake = () => { if (!document.hidden) navigator.wakeLock?.request("screen").catch(() => {}); };
+document.addEventListener("visibilitychange", () => { if (inVR || state === "start") return; awake(); if (!menu) Sound.pause(document.hidden); });
 
 /* ---------------------------------------------------------------- starting up */
 const say = (t) => { $("status").textContent = t; };
@@ -183,9 +186,10 @@ async function enter() {
     inVR = true; s.addEventListener("end", () => { inVR = false; if (menu) close(); Sound.pause(false); resize(); front(); say(""); }); s.addEventListener("visibilitychange", () => { if (!menu) Sound.pause(s.visibilityState !== "visible"); });
     if (s.updateTargetFrameRate && s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(72)) s.updateTargetFrameRate(72).catch(() => {});
     $("start").hidden = true; quad.material.opacity = 1; film.dark = 1; await renderer.xr.setSession(s); setTimeout(() => toCard(false), 350); // once the headset knows where you stand
+    renderer.xr.getReferenceSpace()?.addEventListener("reset", () => setTimeout(() => film.mark(film.mode === "turn" ? undefined : film.def?.you), 80)); // a long press on the Meta button: put the stage in front of you again
   } catch (e) { inVR = false; $("start").hidden = false; say("VR didn't start: " + (e?.message || e)); }
 }
-function screen() { Sound.start(); $("start").hidden = true; toCard(false); }
+function screen() { Sound.start(); awake(); $("start").hidden = true; toCard(false); }
 $("go").addEventListener("click", () => ($("go").dataset.vr ? enter() : screen())); $("flat").addEventListener("click", screen);
 /** compile every look and upload the first scene while the start page is up, so nothing stutters later */
 function warm() {

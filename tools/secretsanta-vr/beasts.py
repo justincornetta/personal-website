@@ -2,7 +2,7 @@
 import sys
 import numpy as np
 from sdf import *
-from people import eyeball, eyelid, mouth, weigh, SHAPES
+from people import eyeball, sparkle, eyelid, mouth, weigh, SHAPES
 
 def cornbot():
     """Stands .62 tall. Feet at y=0."""
@@ -107,7 +107,7 @@ def commander():
     c.add(ell((0, .966, .622), (.021, .016, .015)), "#121012", 200, .0035, "head", gloss=.95, dent=0); c.add(chain([(0, .915, .44), (0, .912, .52), (0, .918, .575)], [.026, .023, .017], .006), tan * .85, 420, .005, "jaw", gloss=.3)
     c.add(union([ell((0, .934, .52), (.019, .006, .058)), ell((0, .930, .575), (.018, .006, .020))], .004), "#c9606a", 260, .0035, "jaw", gloss=.75, sss=1, part="tongue")
     for s, g in (("L", 1), ("R", -1)):
-        e = B["eye" + s]; v, t, n, col = eyeball(e, .0205, "#53301a"); c.raw(v, t, n, col, "eye" + s, mat=(0, 1, 0, .1)); v, t, n, col = eyelid(e, .0205, blk * 1.05, blk * .5); c.raw(v, t, n, col, "lid" + s, mat=(0, .3, 0, 0))
+        e = B["eye" + s]; v, t, n, col = eyeball(e, .0205, "#53301a"); c.raw(v, t, n, col, "eye" + s, mat=(0, 1, 0, .1)); c.raw(*sparkle(e, .0205), "eye" + s, mat=(0, 1, 0, .85)); v, t, n, col = eyelid(e, .0205, blk * 1.05, blk * .5); c.raw(v, t, n, col, "lid" + s, mat=(0, .3, 0, 0))
         q = B["brow" + s]; c.add(ell(q + V(0, .002, -.002), (.019, .0105, .013), rot(0, 0, g * -.2)), tan * 1.05, 160, .0035, "brow" + s, gloss=.25)
     c.add(torus((0, .845, .312), .076, .0115, rot(.62), (1, 1.4, 1)), "#23303a", 600, .005, "neck", gloss=.6); c.add(ell((0, .775, .366), (.014, .017, .006)), "#d9b45a", 120, .003, "neck", gloss=1, dent=0)
     c.add(chain([(0, .69, -.40), (0, .735, -.455), (0, .775, -.475)], [.024, .019, .012], .004), blk, 260, .006, "tail", gloss=.3); return c

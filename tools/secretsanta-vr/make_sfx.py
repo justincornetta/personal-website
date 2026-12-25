@@ -376,6 +376,21 @@ def _():
   fweet = np.sin(pi2 * np.cumsum(np.interp(T(.55), [0, .16, .24, .42, .55], [1500, 2500, 1900, 2900, 2300])) / SR) * env(.55, (0, 0), (.04, 1), (.18, .8), (.22, .2), (.28, 1), (.48, .8), (.55, 0))
   return y * go * .32 + at(d, (.7, woo(1.0, .9), .30), (1.7, woo(1.35, .8), .22), (2.5, woo(.8, 1.0), .26), (1.25, fweet, .05), (3.1, fweet[::-1], .035))
 
+# ---- the toy train in the living room (they leave the dice as they found them, so the sounds after them stay the same)
+def quietly(f):
+  def g(): st = R.bit_generator.state; y = f(); R.bit_generator.state = st; return y
+  return g
+@sfx("train", .5)
+@quietly
+def _():
+  d = 1.6; puff = lambda k: bp(nz(.16), 500, 3200) * ex(.16, .034, .010) * k + lp(nz(.16), 300) * ex(.16, .05, .008) * k * 1.4; click = lambda k: modal(.05, [(2300, .004, 1), (3900, .003, .6), (900, .008, .5)]) * k
+  return at(d, *[(.03 + i * .2, puff((1, .55, .7, .5)[i % 4]), .5) for i in range(8)], *[(.10 + i * .4 + j * .055, click((.8, .55)[j]), .16) for i in range(4) for j in (0, 1)], (.012, bp(nz(1.55), 200, 900) * env(1.55, (0, 0), (.03, 1), (1.5, 1), (1.55, 0)), .035))
+@sfx("choo", .5)
+@quietly
+def _():
+  def toot(L): t = T(L); return sum(g * np.sin(pi2 * f * t * 1.0 + .5 * np.sin(pi2 * 5.5 * t)) for f, g in ((988, 1), (1244.5, .8), (1480, .45), (1976, .2))) * env(L, (0, 0), (.03, 1), (L - .10, .85), (L, 0)) + bp(nz(L), 900, 4200) * env(L, (0, 0), (.02, 1), (L, 0)) * .45
+  return room(at(.95, (0, toot(.17), 1), (.25, toot(.55), 1)), .3, .15, 1.15)
+
 # ---- the air of each place, made to go round for ever
 def murmur(d, n=26):
   y = np.zeros(N(d))

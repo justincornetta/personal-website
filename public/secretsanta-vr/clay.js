@@ -18,7 +18,7 @@ attribute vec4 tint; attribute vec4 mat; attribute vec3 det;
 varying vec3 vN, vW, vD; varying vec4 vC, vM; varying vec4 vS;
 uniform mat4 uSMat;
 #ifdef LIGHTMAP
-attribute vec2 uv1; attribute vec4 pop; varying vec2 vL; uniform float uPop;
+attribute vec2 uv1; attribute vec4 pop; varying vec2 vL; uniform float uPop, uTime;
 #else
 varying vec3 vB, vX, vY;                                                   // the piece's own axes, so thumbprints turn with it
 #endif
@@ -58,7 +58,11 @@ void main() {
     #endif
     vB = normal; vX = mat3(modelMatrix) * ax; vY = mat3(modelMatrix) * ay;
   #endif
-  w = modelMatrix * w; vW = w.xyz; vN = mat3(modelMatrix) * nn; vD = det; vC = vec4(tint.rgb * tint.rgb, tint.a); vM = mat; vS = uSMat * vec4(w.xyz + normalize(vN) * .012, 1.);
+  w = modelMatrix * w; vW = w.xyz; vN = mat3(modelMatrix) * nn; vD = det; vC = vec4(tint.rgb * tint.rgb, tint.a); vM = mat;
+  #ifdef LIGHTMAP
+    if (mat.w > .05 && mat.z > .3) { float ph = dot(position, vec3(17., 11., 14.)); vM.w *= mat.z > .8 ? .60 + .46 * sin(uTime * 1.7 + ph) : .90 + .16 * sin(uTime * 9. + ph) * sin(uTime * 5.3 + ph); }   // strings of lights twinkle, candles flicker
+  #endif
+  vS = uSMat * vec4(w.xyz + normalize(vN) * .012, 1.);
   vec4 v = viewMatrix * w; gl_Position = projectionMatrix * v;
   #ifdef LIFT
     v.z += .016; v = projectionMatrix * v; gl_Position.z = v.z / v.w * gl_Position.w;   // a mouth is a thin patch: draw it over the skin it lies on
@@ -208,7 +212,7 @@ let mouthMat = null;
 export class Puppet {
   constructor(tpl, show = ["main"]) {
     this.tpl = tpl; this.root = new THREE.Group(); this.bone = {}; this.bind = {}; const bones = [];
-    tpl.bones.forEach(([name, parent, pos], i) => { const b = new THREE.Bone(); b.name = name; const pp = parent < 0 ? [0, 0, 0] : tpl.bones[parent][2]; b.position.set(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]); bones.push(b); this.bone[name] = b; this.bind[name] = b.position.clone(); if (parent < 0) this.root.add(b); else bones[parent].add(b); });
+    tpl.bones.forEach(([name, parent, pos]) => { const b = new THREE.Bone(); b.name = name; const pp = parent < 0 ? [0, 0, 0] : tpl.bones[parent][2]; b.position.set(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2]); bones.push(b); this.bone[name] = b; this.bind[name] = b.position.clone(); if (parent < 0) this.root.add(b); else bones[parent].add(b); });
     this.root.updateMatrixWorld(true); this.skel = new THREE.Skeleton(bones); this.mat = clayMat(); this.part = {};
     for (const [n, g] of Object.entries(tpl.geo)) { const m = new THREE.SkinnedMesh(g, this.mat); m.bind(this.skel, new THREE.Matrix4()); m.frustumCulled = false; m.layers.enable(1); m.visible = show.includes(n); this.part[n] = m; this.root.add(m); }
     const mo = tpl.mouth;
