@@ -309,7 +309,7 @@ def living():
 def hill():
     s = Set("hill")
     def h(x, z): r = np.hypot(x, z + 1); return -.02 + .18 * np.sin(x * .35) * np.cos(z * .3) * min(1, max(0, (r - 3) / 5)) + max(0, r - 6) ** 1.35 * .085
-    s.sheet(lambda u, w: (lambda r, a: (np.sin(a) * r, h(np.sin(a) * r, -1 + np.cos(a) * r), -1 + np.cos(a) * r))(0.02 + 24 * w ** 1.7, -u * 2 * np.pi), 56, 22, "#e6edf8", sss=.35, dent=.012, pop=((0, 0, 0), 0))
+    s.sheet(lambda u, w: (lambda r, a: (np.sin(a) * r, h(np.sin(a) * r, -1 + np.cos(a) * r), -1 + np.cos(a) * r))(.0005 + 24 * w ** 1.7, -u * 2 * np.pi), 56, 22, "#e6edf8", sss=.35, dent=.012, pop=((0, 0, 0), 0))
     q = np.random.default_rng(3)
     for i in range(34):
         a = q.uniform(-np.pi, np.pi); r = q.uniform(5.2, 15); x, z = np.sin(a) * r, -1 - np.cos(a) * r

@@ -75,6 +75,13 @@ const LIVE = {
       bag(0.48, 0.34, 0.20, "#2f6b45", "#ddd0b4"), (c) => { const k = "#7a4526"; c.turn([[0, 0], [0.16, 0.01], [0.19, 0.10], [0.13, 0.20], [0.11, 0.24], [0.145, 0.33], [0.12, 0.42], [0, 0.45]], { c: k, r: [0, 0, 0], s: [1, 1, 0.42], gloss: 0.4 }).box(0.05, 0.36, 0.05, { c: "#2a2220", at: [0, 0.60, 0], e: 0.012 }).box(0.08, 0.10, 0.035, { c: "#2a2220", at: [0, 0.80, 0], e: 0.012 }); },
       bag(0.40, 0.26, 0.17, "#d6a337", "#7a4a2a"), (c) => { const d = "#262c37", ice = "#c9d2df"; c.ball(0.15, { c: d, at: [0, 0.18, 0], s: [0.95, 1.25, 0.9] }).ball(0.13, { c: ice, at: [0, 0.17, 0.042], s: [0.84, 1.2, 0.82] }).ball(0.105, { c: d, at: [0, 0.42, 0.01] }).cyl(0.024, 0.06, { c: "#d08a2c", r2: 0.004, at: [0, 0.415, 0.125], r: [PI / 2, 0, 0] }).ring(0.088, 0.030, { c: "#b23a3a", at: [0, 0.335, 0.01], r: [PI / 2, 0, 0], knit: 1 }); for (const s of [1, -1]) c.ball(0.046, { c: ice, at: [s * 0.037, 0.43, 0.068], s: [1, 1.2, 0.7] }).ball(0.013, { c: "#23262b", at: [s * 0.038, 0.435, 0.100], seg: 8 }).ball(0.045, { c: "#d08a2c", at: [s * 0.062, 0.012, 0.11], s: [0.9, 0.4, 1.4] }).ball(0.062, { c: d, at: [s * 0.148, 0.21, 0], s: [0.3, 1.5, 0.75], r: [0, 0, s * 0.3] }); },
       bag(0.42, 0.32, 0.18, "#8a3a5a", "#ddd0b4")].map((f, i) => { const m = make(f, { shadow: false }); o.add(m); return { m, d: (i * way.P) / 8, lie: i === 6 ? 0 : 0.10 * (rnd(i) - 0.5) }; });
+    // at the far end of the jet bridge the plane is waiting with its door open
+    const ship = make((c) => {
+      c.box(2.4, 2.8, 0.06, { c: "#ebe5d9", at: [0.35, 1.36, -0.08], gloss: 0.4 }).box(2.4, 0.10, 0.02, { c: "#c23b36", at: [0.35, 0.72, -0.045], e: 0.005, gloss: 0.4 }).box(2.4, 0.05, 0.02, { c: "#1F4D3A", at: [0.35, 0.60, -0.045], e: 0.005, gloss: 0.4 });
+      c.box(1.04, 2.04, 0.10, { c: "#aaa294", at: [0, 1.03, -0.06], e: 0.045, gloss: 0.6 }).box(0.86, 1.88, 0.05, { c: "#f2a95c", at: [0, 0.98, 0], e: 0.02, glow: 0.19 });
+      for (const [x, y, z] of [[-0.20, 0.52, 0.03], [0.14, 0.44, 0.07]]) c.box(0.28, 0.78, 0.08, { c: "#2c5d74", at: [x, y, z], e: 0.038 }).box(0.21, 0.13, 0.03, { c: "#efe7d6", at: [x, y + 0.28, z + 0.04], e: 0.013 });
+      c.ball(0.095, { c: "#d9cfbd", at: [-0.20, 1.32, 0.02], s: [0.85, 1.2, 0.18] }).ball(0.075, { c: "#6f9be0", at: [-0.20, 1.32, 0.03], s: [0.85, 1.2, 0.20], glow: 0.3 }).ring(0.15, 0.042, { c: "#2f6b45", at: [0, 2.26, -0.02], knit: 1 }).ball(0.030, { c: "#c23b36", at: [0, 2.11, 0.03], gloss: 0.6 }); for (const s of [1, -1]) c.ball(0.045, { c: "#c23b36", at: [s * 0.055, 2.125, 0.025], s: [1.3, 0.8, 0.6], r: [0, 0, s * 0.5], gloss: 0.6 });
+    }, { shadow: false }); ship.position.set(11.33, 0, -3.30); ship.rotation.y = -PI / 2; g.add(ship);
     const pal = all[6].m; let hop = 0; g.userData.marks = [{ o: pal, r: 0.20, up: 0.30, hit: () => { hop = 1; Sound.play("squeaky", pal, 0.8); } }];
     return (T, dt) => { hop = Math.max(0, hop - dt * 1.1); for (const { m, d, lie } of all) { const [x, z, y] = way.at(d + T * 0.20), h = m === pal ? hop : 0; m.position.set(x, 0.34 * Math.abs(Math.sin(h * PI * 2)) * h, z); m.rotation.y = y - PI / 2 + lie + EASE.io(1 - h) * (h ? PI * 2 : 0); } };
   },
@@ -118,8 +125,11 @@ function lamp(film, n) {
     vx += (-k2 * ax - 0.55 * vx) * dt; vz += (-k2 * az - 0.55 * vz) * dt; ax += vx * dt; az += vz * dt; hook.rotation.set(ax + 0.010 * Math.sin(T * 0.83), 0, az + 0.012 * Math.sin(T * 0.61 + 1)); const s = EASE.back(clamp((U.uPop.value - 0.30) / 0.5)); hook.visible = s > 0.01; hook.scale.setScalar(Math.max(0.01, s)); m.material.uniforms.uTintC.value.copy(film.set[n].material.uniforms.uTintC.value);
   } };
 }
+/** what lies under the floorboards, so that the gaps between them are dark and do not show the sky: x from, x to, z from, z to */
+const UNDER = { office: [[-2.6, 2.6, -2.6, 2.4], [2.6, 3.7, -1.7, 0.5]], living: [[-3.4, 3.4, -3.4, 2.4], [1.62, 3.62, -4.9, -3.4]] };
+const under = ([x0, x1, z0, z1]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({ color: "#1a0d06" })); m.rotation.x = -PI / 2; m.position.set((x0 + x1) / 2, -0.035, (z0 + z1) / 2); return m; };
 /** hang the pictures and start the moving things of set n; the set's own mesh carries them */
 export function furnish(film, n) {
-  const g = new THREE.Group(), tick = LIVE[n]?.(g, film), eye = new V3(), dust = DUST[n] && motes(n, eye); if (dust) g.add(dust.m); film.set[n].add(g); film.set[n].userData.marks = g.userData.marks || []; g.visible = false; if (WALLS[n]) hang(n).then((m) => g.add(m)).catch(() => {}); const l = LAMPS[n] && lamp(film, n); if (l) { film.set[n].add(l.hook); film.set[n].userData.marks.push(l.mark); } let was = 0;
+  const g = new THREE.Group(), tick = LIVE[n]?.(g, film), eye = new V3(), dust = DUST[n] && motes(n, eye); if (dust) g.add(dust.m); film.set[n].add(g, ...(UNDER[n] || []).map(under)); film.set[n].userData.marks = g.userData.marks || []; g.visible = false; if (WALLS[n]) hang(n).then((m) => g.add(m)).catch(() => {}); const l = LAMPS[n] && lamp(film, n); if (l) { film.set[n].add(l.hook); film.set[n].userData.marks.push(l.mark); } let was = 0;
   return (T) => { l?.tick(T, clamp(T - was, 0, 0.05)); g.visible = U.uPop.value > 1.2; if (g.visible) { tick?.(T, clamp(T - was, 0, 0.1)); if (dust) { film.camera.getWorldPosition(eye); dust.update(T); } } was = T; };
 }
