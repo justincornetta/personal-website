@@ -6,6 +6,7 @@ import { Puppet } from "./clay.js";
 import { sky, snow, Dots, Bits, Swarm, rnd } from "./fx.js";
 import { make, plate, paint, painted, INK } from "./props.js";
 import { Sound } from "./sound.js";
+import { BALANCE } from "./balance.js";
 import { furnish } from "./decor.js";
 
 const V3 = THREE.Vector3, UP = new THREE.Vector3(0, 1, 0), BASE = "/secretsanta-vr/", ART = "/secretsanta/art/";
@@ -30,7 +31,7 @@ export const LOOK = {
 class Shot {
   constructor(film, def) {
     this.film = film; this.def = def; painted.list = this.pics = []; this.g = new THREE.Group(); this.props = new THREE.Group(); this.g.add(this.props); film.stage.add(this.g); this.actors = []; this.ticks = []; this.snd = []; this.cues = []; this.holds = []; this.hot = []; this.lead = def.lead ?? 2.4; this.tail = def.tail ?? 1.2;
-    let push = this.lead, base = 0, n = 0; this.L = []; for (const src of [].concat(def.lines ?? def.id)) { for (const l of film.lines[src] || []) { push += def.gaps?.[n++] || 0; this.L.push({ ...l, src, at: base + l.t + push }); } const e = this.L[this.L.length - 1]; if (e) base = e.at + e.dur - push; } const z = this.L[this.L.length - 1]; this.dur = (z ? z.at + z.dur : this.lead) + this.tail; def.build(this); if (z) for (const l of this.L) if (!l.quiet) { const a = this.cast?.[l.who]; if (a) a.say(l.at, l, l.loud); }
+    let push = this.lead, base = 0, n = 0; this.L = []; for (const src of [].concat(def.lines ?? def.id)) { for (const l of film.lines[src] || []) { push += def.gaps?.[n++] || 0; this.L.push({ ...l, src, at: base + l.t + push }); } const e = this.L[this.L.length - 1]; if (e) base = e.at + e.dur - push; } this.L.forEach((l, i) => ([l.lift, l.mus, l.fx] = BALANCE[def.id]?.[i] || [1, 0.4, 0.85])); const z = this.L[this.L.length - 1]; this.dur = (z ? z.at + z.dur : this.lead) + this.tail; def.build(this); if (z) for (const l of this.L) if (!l.quiet) { const a = this.cast?.[l.who]; if (a) a.say(l.at, l, l.loud); }
   }
   t(i) { return this.L[i].at; }
   e(i) { return this.L[i].at + this.L[i].dur; }
@@ -107,7 +108,7 @@ export class Film {
   get def() { return this.defs[this.i]; }
   build(i) { this.shot?.close(); this.lk = null; this.i = i; this.shot = new Shot(this, this.defs[i]); this.t = 0; this.hi = 0; return this.shot; }
   /** book the sounds from time a until the next hold */
-  book_(a) { const S = this.shot, h = S.holds[this.hi], b = h ? h.t : 1e9; Sound.hush(); if (!Sound.ctx) return; const c0 = Sound.ctx.currentTime + 0.04 - a; this.c0 = c0; for (const l of S.L) { const v = Sound.buf["v-" + l.src]; if (l.at >= a - 0.02 && l.at < b && v && !l.mute) { const who = S.cast?.[l.who]; Sound.shot(v, { at: c0 + l.at, off: l.off, dur: l.dur + 0.06, from: l.who === "narr" ? null : l.from || who, vol: l.vol ?? (l.who === "narr" ? 0.95 : 1.35), bus: Sound.voice, near: 2.2, wet: 0.35, tag: "v" }); } } for (const s of S.snd) if (s.t >= a - 0.02 && s.t < b) Sound.play(s.name, s.from, s.vol * (this.def.fxvol ?? 1), { at: c0 + s.t, rate: s.rate, wet: s.wet, near: s.near, loop: s.loop }); }
+  book_(a) { const S = this.shot, h = S.holds[this.hi], b = h ? h.t : 1e9; Sound.hush(); if (!Sound.ctx) return; const c0 = Sound.ctx.currentTime + 0.04 - a; this.c0 = c0; for (const l of S.L) { const v = Sound.buf["v-" + l.src]; if (l.at >= a - 0.02 && l.at < b && v && !l.mute) { const who = S.cast?.[l.who]; Sound.shot(v, { at: c0 + l.at, off: l.off, dur: l.dur + 0.06, from: l.who === "narr" ? null : l.from || who, vol: (l.vol ?? (l.who === "narr" ? 0.95 : 1.35)) * l.lift, bus: Sound.voice, near: 2.2, wet: 0.35, tag: "v" }); } } for (const s of S.snd) if (s.t >= a - 0.02 && s.t < b) Sound.play(s.name, s.from, s.vol * (this.def.fxvol ?? 1), { at: c0 + s.t, rate: s.rate, wet: s.wet, near: s.near, loop: s.loop }); }
   roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.prime(); this.pop = AHEAD; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { vol: d.mvol ?? 0.6, fade: 0.8 }); if (this.onScene) this.onScene(i); else this.next(i + 1); }
   begin(a) { this.t = a; this.book_(a); }
   /** all that a scene will ever show goes to the graphics chip now, in the dark, so nothing stutters when it first appears */

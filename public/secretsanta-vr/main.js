@@ -125,7 +125,7 @@ function leave() { if (renderer.xr.isPresenting) renderer.xr.getSession().end();
 function front() { state = "start"; film.front = true; film.again = false; if (film.def?.id !== "card") { film.roll(0); film.shot.dur = 1e9; } Sound.tune(null, { fade: 0.5 }); Sound.hush(); $("start").hidden = false; hud(); }
 
 /* ---------------------------------------------------------------- every frame */
-let clock = 0, last = 0, talk = false, heldHint = 0; const dir = new V3(0, 0, -1), mouse = { h: { o: new V3(), d: new V3() }, x: 0, y: 0, on: false };
+let clock = 0, last = 0, talk = null, heldHint = 0; const dir = new V3(0, 0, -1), mouse = { h: { o: new V3(), d: new V3() }, x: 0, y: 0, on: false };
 const arrow = make((c) => { c.box(0.035, 0.09, 0.03, { c: "#e9b949", at: [0, 0.085, 0], gloss: 0.6, glow: 0.05 }); const s = new THREE.Shape(); s.moveTo(-0.055, 0.045); s.lineTo(0.055, 0.045); s.lineTo(0, -0.02); s.closePath(); c.flat(s, 0.03, { c: "#e9b949", at: [0, 0, -0.015], gloss: 0.6, glow: 0.05, bev: 0.006 }); }); arrow.visible = false; scene.add(arrow);
 function touches(dt) {
   for (const h of hands) {
@@ -157,7 +157,7 @@ function tick(dt) {
   rig.updateMatrixWorld(true); camera.getWorldPosition(film.head); camera.getWorldDirection(dir); if (mouse.on) aimMouse();
   if (state === "open") { opened += dt; if (opening !== undefined && Sound.ctx.state === "running") { const e = Sound.ctx.currentTime - opening - opened; opened += Math.abs(e) > 0.2 ? e : e * 0.06; } film.shot.open = opened; if (opened > film.shot.openFor) { film.goal = 1; film.fadeK = 1.7; if (film.dark >= 0.999) { state = "film"; if (FILM[1].ok) film.roll(1); else film.turn(1); hud(); } } }
   if (menu) { film.T += dt; U.uTime.value = film.T % 3600; film.shot?.update(film.t, film.head, film.T); } else { const t0 = film.t, S0 = film.shot; film.step(dt); if (renderer.xr.isPresenting && film.shot === S0 && S0 && film.mode === "play") for (const e of S0.snd) if (e.t > t0 && e.t <= film.t && thumps[e.name]) for (const h of hands) buzz(h, thumps[e.name][0] * Math.min(1, e.vol), thumps[e.name][1]); }
-  const S = film.shot, on = state === "open" ? COVER.some(([at, , dur]) => at > 2 && opened > at - 0.12 && opened < at + dur + 0.12) : film.mode === "play" && !!S?.L.some((l) => film.t > l.at - 0.12 && film.t < l.at + l.dur + 0.12); if (on !== talk) { talk = on; Sound.duckTo(on ? (state === "open" ? 0.25 : 0.4) : 1, on ? 0.12 : 0.4); }
+  const line = state === "open" ? COVER.find(([at, , dur]) => at > 2 && opened > at - 0.12 && opened < at + dur + 0.12) : film.mode === "play" ? film.shot?.L.find((l) => film.t > l.at - 0.16 && film.t < l.at + l.dur + 0.12) : null; if (line !== talk) { talk = line; if (line) Sound.duckTo(line.mus ?? 0.25, line.fx ?? 0.85, 0.12); else Sound.duckTo(1, 1, 0.4); }
   const held = !menu && film.held; if (held?.at) { const p = held.at(); heldHint += dt; arrow.visible = true; arrow.position.set(p[0], p[1] + 0.34 + 0.03 * Math.sin(clock * 5), p[2]); arrow.rotation.y = clock * 1.6; arrow.scale.setScalar(Math.min(1, heldHint * 3)); } else { heldHint = 0; arrow.visible = false; }
   touches(dt); toys.update(dt, clock, hands, !!menu || state === "start"); starDots.update(clock); Sound.tick(camera);
 }

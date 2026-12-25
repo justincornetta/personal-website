@@ -10,10 +10,11 @@ from scipy.signal import butter, sosfilt
 from concurrent.futures import ProcessPoolExecutor
 
 SR = 24000
-# who: (pitch, formant, breath, gain)
+# who: (pitch of a calm line in Hz, formants, how far a shout climbs, liveliness of the melody)
+# Kept close to real speaking voices: a speech recognizer lost half the words when these were pitched like cartoon mice.
 CAST = {
-    "narr": None, "justin": (1.10, 1.03), "ashley": (1.62, 1.16), "vito": (0.93, 0.98), "mom": (1.46, 1.12),
-    "jacq": (1.78, 1.19), "cornbot": (1.95, 1.34), "cop": (0.82, 0.90),
+    "narr": None, "justin": (155, 1.02, .35, 1.0), "ashley": (195, 1.07, .22, .95), "vito": (125, .96, .35, 1.0), "mom": (184, 1.04, .22, 1.05),
+    "jacq": (215, 1.08, .22, 1.05), "cornbot": (235, 1.17, .30, .7), "cop": (120, .90, .35, 1.0),
 }
 # how a line is played, by scene and line: up to 1.3 for a shout, "sob" and "tired" for the sad ones. The narrator reads most of them politely
 ACT = {
@@ -22,7 +23,7 @@ ACT = {
     ("s8", 4): .5, ("s8", 6): 1.2, ("s8", 8): .7, ("s8", 9): .8, ("s9", 0): 1.3, ("s9", 4): 1.2, ("s9", 13): .6, ("s10b", 2): 1.2, ("s11", 1): 1.2, ("s11", 2): 1.2, ("s12", 7): "tired",
     ("s15", 0): 1.1, ("s15", 1): 1.1, ("end", 0): "tired",
 }
-BASE = 151  # Hz, where the narrator's voice sits when nothing is the matter
+BASE = 158  # Hz, where the narrator's voice sits in dialogue; half of what he does around it is kept
 # scene: [who, page, first word, last word, silence after (seconds; None keeps the narrator's own pause)]
 P = None
 CUES = {
@@ -69,7 +70,7 @@ def quiet(x, a, b):
 
 def voice(x, who, act=0):
     if CAST[who] is None: return x
-    pitch, form = CAST[who]; e = act if isinstance(act, (int, float)) else 0
+    pitch, form, climb, wide = CAST[who]; e = act if isinstance(act, (int, float)) else 0
     f0, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=500)
     f0 = pw.stonemask(x, f0, t, SR); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR)
     n = sp.shape[1]; hz = np.arange(n) * SR / 2 / (n - 1)
@@ -78,12 +79,12 @@ def voice(x, who, act=0):
     sp2, ap2 = np.ascontiguousarray(np.exp(warp(np.log(sp + 1e-16)))), np.ascontiguousarray(np.clip(warp(ap), 0, 1))
     v = f0 > 0; f = f0.copy()
     if v.any():
-        m = np.exp(np.mean(np.log(f0[v]))); wide = {"cornbot": .55, "ashley": 1.15, "jacq": 1.2, "mom": 1.15}.get(who, 1.0)
+        m = np.exp(np.mean(np.log(f0[v]))); goal = pitch * (m / BASE) ** .5 * (1 + climb * e)
         if e:  # a raised voice: higher, wider, and brighter, because the throat works harder
-            pitch *= float(np.clip(BASE * (1 + .45 * e) / m, 1.0, 1.95 if who == "cornbot" else 1.45)); wide *= 1 + .25 * e
+            wide *= 1 + .25 * e
             sung = np.convolve(v.astype(float), np.ones(5) / 5, "same")[:, None]  # vowels only, or every s and t would hiss
             sp2 = np.ascontiguousarray(sp2 * 10 ** (.55 * e * np.clip(np.log2(np.maximum(hz, 1) / 700) / 2, 0, 1) * sung)); ap2 = np.ascontiguousarray(ap2 ** (1 + .5 * e))
-        f[v] = m * pitch * (f0[v] / m) ** wide; top = 640 if who in ("ashley", "jacq", "mom", "cornbot") else 430; f[v] = np.where(f[v] > top * .8, top * .8 + top * .3 * np.tanh((f[v] - top * .8) / (top * .3)), f[v])
+        f[v] = goal * (f0[v] / m) ** wide; top = 520 if who in ("ashley", "jacq", "mom", "cornbot") else 430; f[v] = np.where(f[v] > top * .8, top * .8 + top * .3 * np.tanh((f[v] - top * .8) / (top * .3)), f[v])
         u = np.linspace(0, 1, len(f)); wob = np.sin(2 * np.pi * (5.6 * t + .25 * np.sin(2 * np.pi * .9 * t)))
         if act == "sob": f = f * 1.12 * (1 + .055 * wob * np.clip(u * 3, .3, 1)) * (1.06 - .16 * u); sp2 = np.ascontiguousarray(sp2 * (1 + .45 * wob * np.clip(u * 3, .3, 1))[:, None] ** 2)
         if act == "tired": f = f * (.96 - .13 * u); ap2 = np.ascontiguousarray(ap2 ** .7)
