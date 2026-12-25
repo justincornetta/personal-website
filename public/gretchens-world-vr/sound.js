@@ -111,6 +111,11 @@ const LIB = {
   kettle() { for (let i = 0; i < 10; i++) noise({ t: i * 0.1, dur: 0.09, f: R(300, 700), q: 3, vol: 0.12 + i * 0.02 }); noise({ dur: 1.9, filter: "highpass", f: 3000, vol: 0.12, a: 0.7 }); tone({ f: 900, f2: 2350, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.13, a: 0.4, vib: 21, vibDepth: 0.02 }); tone({ f: 1350, f2: 3520, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.05, a: 0.5, vib: 23, vibDepth: 0.02 }); },
   /* the gate */
   ripple() { [523, 659, 784, 1047].forEach((f, i) => tone({ f: f * R(0.99, 1.01), f2: f * 1.03, t: i * 0.05, dur: 1.1 - i * 0.12, vol: 0.1, a: 0.03, vib: 5, vibDepth: 0.012 })); noise({ dur: 0.7, f: 1800, f2: 600, q: 1.2, vol: 0.12, a: 0.08 }); },
+  gate() { noise({ dur: 1.5, f: 320, f2: 2600, q: 1, vol: 0.5, a: 0.5 }); [50, 57, 62, 66, 69].forEach((m, i) => tone({ f: hz(m), f2: hz(m + 0.1), t: i * 0.07, dur: 2.2, type: "triangle", vol: 0.13, a: 0.4, lp: 1800 })); shimmer(0.5, [74, 78, 81, 86, 90, 93], 0.09, 0.08); },
+  glass() { tone({ f: 1976, dur: 0.5, vol: 0.09, a: 0.001 }); tone({ f: 3104, dur: 0.3, vol: 0.04, a: 0.001 }); },
+  shake() { for (let i = 0; i < 9; i++) noise({ t: i * 0.05 + R(0, 0.02), dur: 0.07, filter: "highpass", f: R(3200, 5600), vol: 0.13, a: 0.004 }); [81, 86, 90].forEach((m, i) => { tone({ f: hz(m), t: 0.04 + i * 0.06, dur: 1.1, vol: 0.12, a: 0.002 }); tone({ f: hz(m) * 2.76, t: 0.04 + i * 0.06, dur: 0.4, vol: 0.03, a: 0.001 }); }); },
+  dive() { noise({ dur: 1.1, f: 240, f2: 3400, q: 0.9, vol: 0.6, a: 0.55 }); tone({ f: 73, f2: 294, dur: 1, type: "triangle", vol: 0.4, a: 0.3, lp: 1200 }); shimmer(0.55, [81, 86, 90, 93, 98], 0.05, 0.1); },
+  nope() { [[330, 0], [247, 0.13]].forEach(([f, t]) => tone({ f, t, dur: 0.16, type: "triangle", vol: 0.26, a: 0.004, lp: 1600 })); },
   whistle() { tone({ f: 500, f2: 1900, dur: 0.7, vol: 0.06, a: 0.05 }); },
 
   /* battle mode: guns */
@@ -217,10 +222,22 @@ function fight(t0, q, hard) {
     for (let k = 0; k < 6; k++) noise({ t: t + k * 0.5 * q, dur: 0.035, filter: "highpass", f: 7000, vol: k % 2 ? 0.035 : 0.06, dest: music });
   }
 }
+// Beyond the gate: slow open chords with a few music-box notes wandering over
+// them, never quite the same twice. Our own.
+const HALL = [[38, 57, 62, 66, 69], [35, 54, 62, 66, 73], [31, 55, 59, 66, 74], [33, 57, 59, 64, 73]], ROAM = [74, 76, 78, 81, 83, 86, 88, 90];
+function drift(t0) {
+  const c = HALL[bars++ % HALL.length]; let n = (Math.random() * ROAM.length) | 0;
+  c.forEach((m, i) => { tone({ f: hz(m), t: t0 + i * 0.12, dur: 7.4, type: "triangle", vol: i ? 0.075 : 0.2, a: 2.2, lp: i ? 1100 : 400, dest: music }); if (i) tone({ f: hz(m) * 1.004, t: t0 + i * 0.12, dur: 7, vol: 0.05, a: 2.6, dest: music }); });
+  for (const at of [0.6, 1.5, 2.1, 3.3, 3.9, 4.5]) if (Math.random() < 0.62) { n = Math.max(0, Math.min(ROAM.length - 1, n + ((Math.random() * 5) | 0) - 2)); mbox(ROAM[n], t0 + at, 0.085, music); }
+}
 let tune = "wish", nextAt = 0, music = null, started = false, tree = null;
 function verse() {
   if (!started || !ctx) return;
   if (tune === "none") { setTimeout(verse, 200); return; }
+  if (tune === "hall") {
+    if (ctx.state === "running" && nextAt - ctx.currentTime < 0.8) { const t0 = Math.max(nextAt - ctx.currentTime, 0.05); drift(t0); nextAt = ctx.currentTime + t0 + 5.1; }
+    setTimeout(verse, 200); return;
+  }
   if (tune.startsWith("carol")) {
     if (ctx.state === "running" && nextAt - ctx.currentTime < 0.9) { const q = tune === "carol2" ? 0.275 : 0.33, t0 = Math.max(nextAt - ctx.currentTime, 0.05); fight(t0, q, tune === "carol2"); nextAt = ctx.currentTime + t0 + 6 * q; }
     setTimeout(verse, 200); return;
@@ -245,11 +262,11 @@ function verse() {
   setTimeout(verse, 400);
 }
 
-let fireAt = null;
+let fireAt = null, gateHum = null;
 export const Sound = {
   // Call from a tap or a trigger pull: browsers only allow sound after one.
   unlock() { init(); if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); },
-  start(treePos, firePos) {
+  start(treePos, firePos, gatePos) {
     init();
     if (!ctx || started) return;
     started = true;
@@ -267,7 +284,11 @@ export const Sound = {
     const p = panner(firePos, 0.9, 2.2), s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noiseBuf; s.loop = true; b.type = "lowpass"; b.frequency.value = 210; g.gain.value = 0.7;
     s.connect(b).connect(g).connect(p); s.start();
+    // the gate hums an open chord to itself, louder as you come near
+    const far = panner(gatePos, 1.3, 1.6), swell = ctx.createGain(); gateHum = ctx.createGain(); gateHum.gain.value = 0.2; swell.gain.value = 0.8; gateHum.connect(swell).connect(far);
+    [[73.4, 0.5, 0.11], [110.2, 0.34, 0.07], [146.6, 0.22, 0.13], [220.4, 0.1, 0.19], [370, 0.05, 0.29]].forEach(([f, v, r]) => { const o = ctx.createOscillator(), a = ctx.createGain(), l = ctx.createOscillator(), d = ctx.createGain(); o.type = "triangle"; o.frequency.value = f; a.gain.value = v; l.frequency.value = r; d.gain.value = v * 0.55; l.connect(d).connect(a.gain); o.connect(a).connect(gateHum); o.start(); l.start(); });
   },
+  hum(k) { if (gateHum) gateHum.gain.setTargetAtTime(k, ctx.currentTime, 0.3); },
   crackle(dist) { if (fireAt && dist < 6 && Math.random() < 0.3) at(fireAt, LIB.crackle, 1, GAIN.crackle); },
   play(name, p) { if (!LIB[name] || (voices > 26 && MINOR.has(name))) return; at(CLOSE.has(name) ? null : p, LIB[name], name === "bell3" ? 7 : MINOR.has(name) || CLOSE.has(name) ? 2.6 : 4, GAIN[name] || 1); },
   talk(pitch, n, p) { at(p, () => talk(pitch, n), 3); },
@@ -276,7 +297,7 @@ export const Sound = {
     tune = name; bars = 0;
     if (!ctx || !tree) return;
     if (music) music.disconnect();
-    if (name.startsWith("carol")) { music = ctx.createGain(); music.gain.value = 0.5; music.connect(master); } else music = panner(tree, name === "jingle" ? 9 : 4.5, name === "jingle" ? 0.6 : 0.75);
+    if (name.startsWith("carol") || name === "hall") { music = ctx.createGain(); music.gain.value = 0.5; music.connect(master); } else music = panner(tree, name === "jingle" ? 9 : 4.5, name === "jingle" ? 0.6 : 0.75);
     nextAt = ctx.currentTime + (name === "wish" ? 0.6 : 0.3);
   },
   listen(pos, fwd, up) {

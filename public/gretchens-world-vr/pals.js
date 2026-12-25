@@ -277,6 +277,7 @@ export function makePals(g) {
   const TIPS = () => [
     g.vr ? "Point at anyone and pull the trigger. They love it." : "Click on anyone. They love it.",
     `${CAST.length} pals to meet. The board keeps score.`,
+    "Want a challenge? There are games on the other side of that gate.",
     "Three new faces by the frozen pond. Mind the one with the fists.",
     g.vr ? "Left stick walks, right stick turns. Or point at the snow and pull the trigger." : "Click the snow to walk there.",
     g.vr ? "Squeeze the grip to make a snowball. Let go to throw it." : "Press Space to throw a snowball.",
@@ -286,12 +287,18 @@ export function makePals(g) {
   const corn = add({
     id: "cornbot", name: "Cornbot", model: cm, x: 1.45, z: 2.5, a: -0.35, roam: 0, pitch: 480, h: 1.42, rad: 0.36,
     *act(p, g) {
+      const t = g.done && tip % 2 ? "You met everyone! Best. Christmas. Ever." : TIPS()[tip % TIPS().length]; tip++;
       p.wave = 1.6; p.sfx("beepboop");
-      p.say(g.done ? "You met everyone! Best. Christmas. Ever." : TIPS()[tip++ % TIPS().length], 5);
+      if (t.includes("gate")) p.show(g.gate.mid());
+      p.say(t, 5);
       yield* hop(p, 0.14, 0.3, 1);
       yield 1.2;
     },
-    tick(dt) { this.wave = Math.max(0, (this.wave || 0) - dt); const w = this.wave > 0 ? 1 : 0; this.lift = (this.lift || 0) + (w - (this.lift || 0)) * Math.min(1, dt * 9); this.ar.rotation.z = 0.16 + this.lift * (2.35 + Math.sin(this.phase * 3) * 0.3); this.al.rotation.z = -0.16 - Math.sin(this.phase * 0.4) * 0.05; },
+    show(at) { this.wave = 0; this.aim = 4; look(this, at.x, at.z); }, // points at something
+    tick(dt) {
+      this.aim = Math.max(0, (this.aim || 0) - dt); this.reach = (this.reach || 0) + ((this.aim > 0 ? 1 : 0) - (this.reach || 0)) * Math.min(1, dt * 7); this.al.rotation.x = -1.45 * this.reach;
+      this.wave = Math.max(0, (this.wave || 0) - dt); const w = this.wave > 0 ? 1 : 0; this.lift = (this.lift || 0) + (w - (this.lift || 0)) * Math.min(1, dt * 9); this.ar.rotation.z = 0.16 + this.lift * (2.35 + Math.sin(this.phase * 3) * 0.3); this.al.rotation.z = -0.16 - Math.sin(this.phase * 0.4) * 0.05;
+    },
   });
   const pv = { oy: 11.5 };
   corn.al = corn.part(cm.arm, cm.s, -0.24, 0.72, 0, pv); corn.ar = corn.part(cm.arm, cm.s, 0.24, 0.72, 0, pv);

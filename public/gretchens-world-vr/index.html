@@ -37,8 +37,8 @@ button:disabled { opacity: .5; cursor: default; }
 #hud button { pointer-events: auto; font-size: 14px; min-height: 44px; padding: 8px 14px; white-space: nowrap; }
 /* the fight, on a screen */
 #war, #aim { display: none; }
-.fighting #hud > span, .fighting #vr2 { display: none; }
-.fighting #hud { justify-content: flex-end; bottom: auto; top: 0; }
+.busy #hud > span, .busy #vr2 { display: none; }
+.busy #hud { justify-content: flex-end; bottom: auto; top: 0; }
 .fighting #hud:not([hidden]) ~ #war { display: flex; }
 .fighting #hud:not([hidden]) ~ #aim { display: block; }
 #war { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; align-items: flex-end; gap: 16px; pointer-events: none; }
@@ -71,17 +71,17 @@ button:disabled { opacity: .5; cursor: default; }
 <main id="card">
   <div class="cover">
     <h1>Gretchen's World</h1>
-    <p>The whole town has turned on you. Three guns, an ice pick, a shield and a bag of bombs. Take out all 32 of them before they take out you.</p>
+    <p>A snowy little town full of odd neighbours. Wander about, say hi, throw a snowball. When you want a challenge, step through the gate at the edge of town.</p>
     <div class="row">
-      <button id="fight" class="red big" type="button" disabled>Fight the town</button>
-      <button id="vr" class="green" type="button" disabled>Visit in peace</button>
-      <div id="screen" class="small" hidden>On this screen instead: <button id="fight2" type="button">Fight</button><button id="look" type="button">Visit</button></div>
+      <button id="vr" class="green big" type="button" disabled>Step inside</button>
+      <button id="fight" class="red" type="button" disabled hidden></button>
+      <div id="screen" class="small" hidden>No headset on? <button id="look" type="button">Walk around on this screen</button></div>
     </div>
     <p id="status" role="status">Building the village...</p>
   </div>
 </main>
 <div id="hud" hidden>
-  <span><b class="mouse">Drag to look, click to say hi or walk. WASD moves, Space throws a snowball.</b><b class="touch">Drag to look. Tap anyone to say hi, tap the snow to walk.</b></span>
+  <span><b class="mouse">Drag to look, click to say hi or walk. WASD moves, Space throws a snowball. The gate by the cabin has the games.</b><b class="touch">Drag to look. Tap anyone to say hi, tap the snow to walk. The gate by the cabin has the games.</b></span>
   <div><button id="sound" type="button">Sound: on</button><button id="vr2" class="green" type="button" hidden>Enter VR</button></div>
 </div>
 <div id="war">

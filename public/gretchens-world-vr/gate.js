@@ -150,6 +150,7 @@ export class Gate {
     this.near += (want + (this.hover ? 0.35 : 0) - this.near) * Math.min(1, dt * 3);
     this.open = Math.max(0, this.open - dt * 0.9); this.ripT += dt; this.rip *= Math.exp(-dt * 1.7);
     u.uNear.value = Math.min(1.2, this.near); u.uOpen.value = this.open * this.open; u.uTouch.value.z = this.rip; u.uTouch.value.w = this.ripT;
+    if (Math.abs(this.near - (this.hummed || 0)) > 0.03) { this.hummed = this.near; Sound.hum(0.2 + this.near * 0.55); }
     this.mat.uniforms.uGlow.value = 0.9 + this.near * 0.7 + this.open; this.mat.uniforms.uHi.value = this.hover ? 0.12 : 0;
     // shards of ice circle the ring, faster as you come closer
     this.spinAt += dt * (0.16 + this.near * 0.55);

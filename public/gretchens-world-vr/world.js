@@ -21,7 +21,7 @@ const THATCH = (x, y, z) => shade(0xe3bd55, 0.86 + 0.24 * hash(x, y, z >> 1));
 export const PLACES = {
   tree: [-5.6, -1.2], bell: [2.7, -5.2], menorah: [3.7, -1.6], snowman: [-2.3, -2.6], board: [-2.55, 2.6],
   well: [-10.4, -4.6], cabin: [9.6, 1.4], fire: [11.35, 1.4], spawn: [0, 5.4], pond: [-7.6, 5.2], hole: [-8.35, 6.05],
-  gate: [9.9, -5.2, -1.035], post: [4.75, -3.95], // the gate also says which way it faces
+  gate: [9.9, -5.2, -1.035], post: [5.35, -2.3], // the gate also says which way it faces
   lamps: [[-3.7, -5.1], [5.6, 5.6], [-6.4, 2.4]],
 };
 

@@ -10,6 +10,7 @@ import { makePals, Ducks, CAST } from "./pals.js";
 import { Sound } from "./sound.js";
 import { GAMES, Host } from "./modes.js";
 import { Gate } from "./gate.js";
+import { Hall } from "./hall.js";
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
@@ -91,7 +92,7 @@ function build() {
 }
 
 // Night comes slowly if you set g.nightGoal, or all at once with g.dusk
-const sky = () => { setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); };
+const sky = () => { setNight(g.night * g.night * (3 - 2 * g.night)); g.board.tone(g.night); g.how.tone(g.night); for (const m of g.toned) m.color.setScalar(1 - g.night * 0.32); };
 g.dusk = (n) => { g.night = g.nightGoal = n; sky(); };
 g.say = (o, t, s) => g.bubbles.say(o, t, s);
 g.shout = (from, lines) => {
@@ -164,8 +165,8 @@ function makeSigns() {
   });
   g.how = new Sign(village, 3.05, 3.7, -0.78, 860, 720, S, 1.36, (c, w, h) => {
     wood(c, w, h); title(c, "How to play", w, 108);
-    [["Trigger", "say hi, or hop to a spot"], ["Grip", "make a snowball, let go to throw"], ["Left stick", "walk"], ["Right stick", "turn"], ["Bell", "day and night"]].forEach(([k, t], i) => {
-      const y = 200 + i * 88; c.textAlign = "left"; c.fillStyle = "#b3202a"; c.font = "38px Monocraft, monospace"; c.fillText(k, 84, y); c.fillStyle = "#2b1d12"; c.font = "30px Monocraft, monospace"; c.fillText(t, 84, y + 38);
+    [["Trigger", "say hi, or hop to a spot"], ["Grip", "make a snowball, let go to throw"], ["Left stick", "walk"], ["Right stick", "turn"], ["Bell", "day and night"], ["The gate", "games, for when you feel brave"]].forEach(([k, t], i) => {
+      const y = 184 + i * 80; c.textAlign = "left"; c.fillStyle = "#b3202a"; c.font = "38px Monocraft, monospace"; c.fillText(k, 84, y); c.fillStyle = "#2b1d12"; c.font = "30px Monocraft, monospace"; c.fillText(t, 84, y + 38);
     });
   });
   for (const [s, w, h, a] of [[g.board, 800, 960, 0.72], [g.how, 860, 720, -0.78]]) { // posts and a snowy top
@@ -174,6 +175,18 @@ function makeSigns() {
     const m = new THREE.Mesh(v.mesh({ s: 0.05 }), voxMat()); m.position.set(p.x - Math.sin(a) * 0.045, 0, p.z - Math.cos(a) * 0.045); m.rotation.y = a; village.add(m);
     (g.signs = g.signs || []).push(m, s.p.m);
   }
+  // a fingerpost where the lane to the gate begins
+  const [fx, fz] = PLACES.post, post = new Vox(6, 28, 6); g.toned = [];
+  post.box(2, 0, 2, 3, 25, 3, (x, y) => (y % 7 === 6 ? 0x4a2c17 : 0x6a4022)).box(1, 26, 1, 4, 26, 4, 0xf4f8ff).box(2, 27, 2, 3, 27, 3, 0xf4f8ff).cyl(3, 3, 0, 1, 3, 2.4, 0xf4f8ff);
+  const pm = new THREE.Mesh(post.mesh({ s: 0.09 }), voxMat()); pm.position.set(fx, 0, fz); village.add(pm); g.world.block(fx, fz, 0.16); g.signs.push(pm);
+  // each plank is turned a little off its mark, so that you can read it from the square
+  [["Games", PLACES.gate, 2.06, "#0f5f6b", 0.58], ["Pond", PLACES.pond, 1.75, "#2d5a96", 0.52], ["Gretchen's", [7.2, 1.8], 1.44, "#8f2a24", 0]].forEach(([text, [tx, tz], y, ink, off]) => {
+    const k = new THREE.Group(), v = new Vox(22, 6, 2); k.position.set(fx, y, fz); k.rotation.y = Math.atan2(fz - tz, tx - fx) - off; village.add(k); g.signs.push(k);
+    for (let x = 0; x < 22; x++) for (let j = 0; j < 6; j++) if (x < 19 || Math.abs(j - 2.5) < 22 - x) v.box(x, j, 0, x, j, 1, x < 19 && (j === 0 || j === 5) ? 0x5a3517 : 0x8f5a2e);
+    const plank = new THREE.Mesh(v.mesh({ s: 0.048, ox: 3.5, oy: 3 }), voxMat()); k.add(plank);
+    const c = canvasPlane(512, 128, 0.00152); c.g.fillStyle = "#fff3dc"; c.g.fillRect(6, 10, 500, 108); c.g.fillStyle = ink; c.g.textAlign = "center"; c.g.textBaseline = "middle"; c.g.font = "700 108px 'Mountains of Christmas', serif"; c.g.fillText(text, 256, 70); c.tex.needsUpdate = true;
+    c.m.position.set(0.36, 0, 0.05); c.m.renderOrder = 4; const back = c.m.clone(); back.position.z = -0.05; back.rotation.y = Math.PI; k.add(c.m, back); g.toned.push(c.m.material);
+  });
   // the greeting in the sky, for the finale
   const b = canvasPlane(2048, 420, 0.0062);
   b.g.textAlign = "center"; b.g.textBaseline = "middle"; b.g.font = "700 178px 'Mountains of Christmas', serif";
@@ -441,23 +454,25 @@ function settle() {
   for (const p of g.presents) if (!p.rest) { Object.assign(p, { y: 0, vx: 0, vy: 0, vz: 0, rest: true }); drawPresent(p); }
   mendSnowman();
 }
-function leaveTown(crowd) {
-  settle();
+function leaveTown({ crowd = false, elsewhere = false }) {
+  settle(); village.visible = !elsewhere;
   stay = { night: g.nightGoal, at: everyone().map((p) => [p, p.x, p.z, p.a]), lights: U.uLP.value.map((v) => v.clone()) };
   for (const p of everyone()) p.root.visible = crowd;
   for (const d of g.ducks) d.mesh.visible = crowd;
   for (const p of g.presents) p.mesh.visible = false;
   for (const m of g.signs) m.visible = false; // they would only block your view
 }
-function backToTown() {
-  settle();
+// to "town": you step out of the gate. "next": something else starts right away.
+function backToTown(to) {
+  settle(); village.visible = true;
   for (const [p, x, z, a] of stay.at) { p.x = x; p.z = z; p.a = p.ta = a; p.root.visible = true; p.place(); }
   for (const d of g.ducks) d.mesh.visible = true;
   for (const p of g.presents) p.mesh.visible = true;
   for (const m of g.signs) m.visible = true;
   stay.lights.forEach((v, i) => U.uLP.value[i].copy(v));
-  g.snowman.visible = true; g.dusk(stay.night); Sound.tune("wish");
-  put(PLACES.spawn[0], PLACES.spawn[1]);
+  g.snowman.visible = true; g.dusk(stay.night);
+  if (to === "next") return;
+  Sound.tune("wish"); put(...g.gate.front, PLACES.gate[2] + Math.PI); g.gate.flare(); Sound.play("ripple", g.gate.mid());
 }
 function stepFlat(dt) {
   const k = (...c) => (c.some((q) => keys.has(q)) ? 1 : 0), game = playing() ? host.cur : null;
@@ -478,7 +493,7 @@ let autoAt = 14, fwAt = 0, crackleAt = 0;
 function tick(dt) {
   g.time += dt; U.uTime.value = g.time; targetList = null;
   camera.getWorldPosition(g.head); camera.getWorldDirection(g.gaze); g.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(_q));
-  const vr = renderer.xr.isPresenting; let game = host.cur;
+  const vr = renderer.xr.isPresenting, town = village.visible; let game = host.cur;
   if (vr) { if (!game) stepHands(dt); } else if (flat) stepFlat(dt);
   for (const q of timers.splice(0)) if ((q.t -= dt) > 0) timers.push(q); else q.fn();
 
@@ -493,6 +508,7 @@ function tick(dt) {
   if (!game) C[7].set(1.0, 0.66, 0.28).multiplyScalar(g.menorahLit ? (0.25 + n * 0.9) * fl : 0); // a game may need this one for itself
 
   host.tick(dt); game = host.cur;
+  if (town) scenery(dt, game, n, fl);
   if (!game) {
     for (const p of g.pals) p.update(dt, g.head);
     for (const p of g.glims) p.update(dt, g.head);
@@ -501,10 +517,27 @@ function tick(dt) {
     if (g.due > 0 && (g.due -= dt) <= 0) finale();
   }
 
+  g.fx.update(dt); g.bubbles.update(dt, g.head);
+  const S = g.shadows; S.begin();
+  if (game && game.shade) game.shade(S);
+  if (!game || game.crowd) {
+    for (const p of g.pals) if (!p.gone) S.put(p.x, p.z, p.rad * 0.92, p.y);
+    for (const d of g.ducks) S.put(d.x, d.z, 0.16, d.mesh.position.y);
+    if (!game) for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
+  }
+  if (g.snowmanUp && g.snowman.visible) S.put(PLACES.snowman[0], PLACES.snowman[1], 0.4);
+  for (const q of g.balls) if (q.live) S.put(q.mesh.position.x, q.mesh.position.z, 0.06, q.mesh.position.y);
+  S.end();
+  Sound.listen(g.head, g.gaze, g.up);
+  blinkT = Math.max(0, blinkT - dt * 4.5); const shut = Math.max(blinkT, host.dark); blinkQuad.material.opacity = shut; blinkQuad.visible = shut > 0; blinkQuad.material.color.set(host.dark > blinkT ? host.tint : 0x05070f);
+}
+
+// Everything in town that moves by itself, whether or not a game is on
+function scenery(dt, game, n, fl) {
   const b = g.bell; b.cool -= dt; b.swing *= Math.exp(-dt * 0.8); b.rotation.x = Math.sin(g.time * 6) * 0.62 * b.swing; b.mat.uniforms.uHi.value = b.hover ? 0.5 : 0;
   const sm = g.snowman; sm.wob *= Math.exp(-dt * 2.2); sm.body.rotation.z = Math.sin(g.time * 13) * 0.12 * sm.wob; sm.mat.uniforms.uHi.value = sm.hover ? 0.28 : 0; sm.pieces.update(dt);
   g.star.rotation.y = g.time * 0.5;
-  g.gate.update(dt, g.head, !!game);
+  if (g.gate.update(dt, g.head, !!game)) host.pause(true); // walking into it in the middle of a game: a way to stop without any buttons
   g.flames.scale.y = 1; g.flames.material.uniforms.uGlow.value = fl * 1.25;
 
   // the fire in the cabin, and chimney smoke
@@ -519,21 +552,7 @@ function tick(dt) {
     if (free.length) { const p = pick(free); p.busy = true; p.run(p.act(p, g, "auto", false)); }
   }
   if (g.party > 0) { g.party -= dt; if ((fwAt -= dt) < 0) { fwAt = rnd(0.7, 1.5); firework(); } if (!game && Math.random() < dt * 1.6) { const p = pick(g.pals); if (!p.busy && !p.script) { p.busy = true; p.run((function* () { yield [0.4, (k) => { p.y = Math.sin(k * 3.1416) * 0.3; }]; p.y = 0; })()); } } g.banner.material.opacity = Math.max(0, Math.min(1, g.party / 3, (48 - g.party) / 2)); if (g.party <= 0) Sound.tune("wish"); } else g.banner.visible = false;
-
-  g.fx.update(dt); g.bubbles.update(dt, g.head);
-  const S = g.shadows; S.begin();
-  if (game && game.shade) game.shade(S);
-  if (!game || game.crowd) {
-    for (const p of g.pals) if (!p.gone) S.put(p.x, p.z, p.rad * 0.92, p.y);
-    for (const d of g.ducks) S.put(d.x, d.z, 0.16, d.mesh.position.y);
-    if (!game) for (const p of g.presents) if (p.y < 4) S.put(p.x, p.z, 0.17, p.y);
-  }
-  if (g.snowmanUp && g.snowman.visible) S.put(PLACES.snowman[0], PLACES.snowman[1], 0.4);
-  for (const q of g.balls) if (q.live) S.put(q.mesh.position.x, q.mesh.position.z, 0.06, q.mesh.position.y);
-  S.end();
   g.world.update(g.time, g.head);
-  Sound.listen(g.head, g.gaze, g.up);
-  blinkT = Math.max(0, blinkT - dt * 4.5); const shut = Math.max(blinkT, host.dark); blinkQuad.material.opacity = shut; blinkQuad.visible = shut > 0;
 }
 
 // If the headset can't keep up, quietly thin out the far scenery.
@@ -558,7 +577,7 @@ function warm() {
 
 /* ---------------------------------------------------------------- starting up */
 const status = (t) => ($("status").textContent = t);
-function begin(vr, greet) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun && greet) { g.begun = true; g.later(1.3, () => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }); g.later(5.6, () => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }); } }
+function begin(vr, greet) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }, g.gate.mid()); if (!g.begun && greet) { g.begun = true; g.later(1.3, () => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }); g.later(5.6, () => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }); g.later(15, () => { if (g.corn.busy) return; g.corn.show(g.gate.mid()); g.corn.say("Feeling brave? That gate has games in it.", 5); }); } }
 async function enterVR(id) {
   begin(true, !id);
   try {
@@ -568,17 +587,18 @@ async function enterVR(id) {
     showCard(false); flat = false;
     put(PLACES.spawn[0], PLACES.spawn[1]);
     await renderer.xr.setSession(s);
-    if (id) setTimeout(() => renderer.xr.isPresenting && host.open(id), 500); // once the headset knows where you stand
+    if (id) setTimeout(() => renderer.xr.isPresenting && host.enter(id), 500); // once the headset knows where you stand
   } catch (e) { showCard(true); status("VR didn't start: " + (e && e.message ? e.message : e)); }
 }
 renderer.xr.addEventListener("sessionend", () => { Sound.inXR = false; g.vr = false; host.exit(); put(PLACES.spawn[0], PLACES.spawn[1]); resize(); showCard(true); });
 function showCard(on) { $("card").hidden = !on; $("hud").hidden = on; if (on) flat = false; }
-function onScreen(id) { begin(false, !id); showCard(false); flat = true; if (id) host.open(id); }
-const first = (GAMES.find((q) => location.hash.includes(q.id)) || GAMES[0]).id; // #boxing on the address: that game is on the big button
-$("fight").addEventListener("click", () => ($("fight").dataset.vr ? enterVR(first) : onScreen(first)));
-$("vr").addEventListener("click", () => ($("fight").dataset.vr ? enterVR() : onScreen()));
+function onScreen(id) { begin(false, !id); showCard(false); flat = true; if (id) host.enter(id); }
+// The town is the way in. #boxing or #survival on the address adds a short cut.
+const asked = GAMES.find((q) => location.hash.includes(q.id)); let headset = false;
+$("vr").addEventListener("click", () => (headset ? enterVR() : onScreen()));
+$("fight").addEventListener("click", () => (headset ? enterVR(asked.id) : onScreen(asked.id)));
+$("look").addEventListener("click", () => onScreen());
 $("vr2").addEventListener("click", () => { host.exit(); enterVR(); });
-$("fight2").addEventListener("click", () => onScreen(first)); $("look").addEventListener("click", () => onScreen());
 $("resume").addEventListener("click", () => { host.pause(false); if (host.cur && host.cur.grabs) lock(); });
 $("leave").addEventListener("click", () => host.leave("town"));
 $("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound").textContent = on ? "Sound: on" : "Sound: off"; });
@@ -588,16 +608,16 @@ $("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound
   await new Promise((r) => setTimeout(r, 30)); // let the card paint first
   build();
   host = new Host({ scene, renderer, g, rig, camera, hands, buzz, turn, hopTo, sticks, walk, look, keys, lock, track, put, leaveTown, backToTown });
+  host.hall = new Hall(host.kit, host, GAMES);
+  g.gate.enter = () => host.enter();
   let last = 0;
   if (!QA) renderer.setAnimationLoop((t) => { const gap = (t - last) / 1000; last = t; pace(gap); tick(Math.min(0.05, Math.max(0.001, gap))); renderer.render(scene, camera); });
   else setInterval(() => host.beat(), 0); // the tester moves the clock, but loading still needs a heartbeat
   warm();
-  await host.load(first);
   document.body.classList.add("ready");
-  const ok = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false;
-  const mouse = matchMedia("(any-pointer: fine)").matches; // the on-screen fight needs a mouse and keys
-  $("vr2").hidden = !ok; $("fight").dataset.vr = ok ? "1" : ""; $("screen").hidden = !ok || !mouse;
-  $("vr").disabled = false; $("fight").disabled = !ok && !mouse;
-  status(ok ? "Stand with some room around you. Hold a controller in each hand." : mouse ? "To step inside in VR, open this page in the browser on your Meta Quest." : "Fighting needs a VR headset, or a computer with a mouse. You can still visit in peace.");
-  window.GW = { g, host, first, game: (id) => GAMES.find((q) => q.id === id).game, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, begin, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
+  headset = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false;
+  $("vr2").hidden = $("screen").hidden = !headset; $("vr").disabled = false;
+  if (asked) { $("fight").hidden = $("fight").disabled = false; $("fight").textContent = `Straight to ${asked.name}`; }
+  status(headset ? "Stand with some room around you. Hold a controller in each hand." : "To step inside in VR, open this page in the browser on your Meta Quest.");
+  window.GW = { g, host, game: (id) => GAMES.find((q) => q.id === id).game, tick, renderer, scene, camera, rig, hands, look, THREE, Sound, finale, begin, setFlat: (v) => (flat = v), aim, hopTo, turn, render: () => renderer.render(scene, camera) };
 })().catch((e) => { console.error(e); status("Something went wrong while building the village. Try reloading."); });
