@@ -92,8 +92,8 @@ const rects = [["Keep watching", "resume", "#1f4d3a"], ["Next scene", "next", "#
 chapters.forEach((d, i) => rects.push({ act: "scene", i: i + 1, t: names[d.id], d, x: 570 + (i % 4) * 246, y: 150 + ((i / 4) | 0) * 206, w: 228, h: 188 }));
 const board = (() => {
   const g = new THREE.Group(), w = 1.10, h = (w * H) / W; g.visible = false; scene.add(g); let tex = null, pic = null;
-  // always drawn over the scene, so nobody can stand in front of it; hands and their rays come after it
-  const top = (o, n) => { o.traverse((m) => { m.renderOrder = n; if (m.material) { m.material.depthFunc = THREE.AlwaysDepth; m.material.uniforms.uShadow = { value: 0 }; } }); g.add(o); return o; }; top(make((c) => c.box(w + 0.045, h + 0.045, 0.03, { c: "#7a4a28", at: [0, 0, -0.02], e: 0.012 })), 20);
+  // always drawn over the scene, so nobody can stand in front of it; hands and their rays come after it. It needs clay of its own, because everything else shares one
+  const top = (o, n) => { o.traverse((m) => { m.renderOrder = n; if (!m.material) return; if (!m.material.defines.MAP) m.material = clayMat(); m.material.depthFunc = THREE.AlwaysDepth; m.material.uniforms.uShadow = { value: 0 }; }); g.add(o); return o; }; top(make((c) => c.box(w + 0.045, h + 0.045, 0.03, { c: "#7a4a28", at: [0, 0, -0.02], e: 0.012 })), 20);
   const ring = (q) => { const a = (q.w / W) * w + 0.012, b = (q.h / H) * h + 0.012, o = top(make((c) => { for (const k of [-1, 1]) c.box(a + 0.010, 0.010, 0.006, { c: "#f2b01e", at: [0, (k * b) / 2, 0.004], glow: 0.35, e: 0.002 }).box(0.010, b + 0.010, 0.006, { c: "#f2b01e", at: [(k * a) / 2, 0, 0.004], glow: 0.35, e: 0.002 }); }), 22); o.visible = false; return o; }, rings = { scene: ring(rects.find((q) => q.act === "scene")), other: ring(rects[0]) };
   const rr = (x, q, r) => { x.beginPath(); x.roundRect(q.x, q.y, q.w, q.h, r); };
   const draw = () => paint(W, H, (x) => {
