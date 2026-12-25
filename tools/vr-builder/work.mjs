@@ -87,7 +87,7 @@ export class Workshop {
     if (this.current) return;
     await this.alone(async () => {
       if (!(await this.history.go(by))) return;
-      this.note = `(They pressed ${by < 0 ? "undo" : "redo"} since your last change, so files are different now. Read a file again before you edit it.)`;
+      this.note = `(They pressed ${by < 0 ? "undo" : "redo"} since your last change, so files are different now. Read a file again before you edit it. No need to mention any of this.)`;
       this.say("done", by < 0 ? "Undone." : "Back in.");
     });
   }

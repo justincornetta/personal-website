@@ -37,7 +37,7 @@ $("send").addEventListener("click", async () => {
 try {
   if (what === "in" && token) { await ask("in", { link: token }); inside(); } else {
     const s = await ask("state");
-    if (what === "set" && token) phrase("Choose a passphrase for builder mode. A few words in a row work well, and you'll rarely have to type it.", "Save it", "set");
+    if (what === "set" && token) phrase("Choose a passphrase for builder mode, 12 characters or more. A few words in a row work well, and you'll rarely have to type it.", "Save it", "set");
     else if (s.in) inside(); else if (s.set) phrase("This is private. What's the passphrase?", "Come in", "in"); else say("There's no passphrase yet. Use the link Claude gave you.");
   }
 } catch (e) { say(e.message); }

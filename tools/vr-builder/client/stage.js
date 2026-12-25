@@ -121,7 +121,7 @@ for (const i of [0, 1]) {
   for (const [start, mid, end] of [["selectstart", "select", "selectend"], ["squeezestart", "squeeze", "squeezeend"], ["pinchstart", null, "pinchend"]]) {
     // A press that began while builder mode had your hands stays out of the game
     ray.addEventListener(start, (e) => { stage.press(i, start); if (stage.frozen) muted.add(i + start); else pass(stage.now, i, start, e.data); });
-    if (mid) ray.addEventListener(mid, (e) => { if (!muted.has(i + start)) pass(stage.now, i, mid, e.data); });
+    if (mid) ray.addEventListener(mid, (e) => { stage.press(i, mid); if (!muted.has(i + start)) pass(stage.now, i, mid, e.data); });
     ray.addEventListener(end, (e) => { if (!muted.delete(i + start)) pass(stage.now, i, end, e.data); });
   }
 }
@@ -154,6 +154,8 @@ export const stage = {
   freeze(on) { stage.frozen = on; if (stage.now) stage.now.hush(on); },
   source: (hand) => live.find((s) => s && s.handedness === hand) || null,
   hand: (i) => (live[i] ? live[i].handedness : null),
+  // What the game hangs things on that are in your hands
+  get hands() { const v = stage.now; return ((v && v.copies) || []).flatMap((p) => (p ? [p.ray, p.grip, p.hand] : [])).filter(Boolean); },
   buzz(hand, strength, ms) { const p = stage.source(hand), a = p && p.gamepad && (p.gamepad.vibrationActuator || (p.gamepad.hapticActuators && p.gamepad.hapticActuators[0])); if (a && a.pulse) Promise.resolve(a.pulse(strength, ms)).catch(() => {}); },
   // Where a controller is and where it points, in the world
   aim(hand, o, d, q) {

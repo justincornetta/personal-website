@@ -123,7 +123,7 @@ function fail(v, e) {
 const o = new Vector3(), d = new Vector3(), q = new Quaternion();
 let since = 0, closes = false, pointing = null, which = "right", pressed = false, poll = 0;
 const held = () => (performance.now() - since) / 1000, ray = () => (stage.vr ? stage.aim(which, o, d, q) : flat.ray(o, d));
-const point = (dt) => { pointing ||= new Pointing(game.roots(stage.now.win)); return ray() ? pointing.update(dt, o, d) : null; };
+const point = (dt) => { pointing ||= new Pointing(game.roots(stage.now.win)); return ray() ? pointing.update(dt, o, d, stage.vr ? stage.hands : []) : null; };
 
 function down() {
   if (!stage.now || mode === "swap" || mode === "talk") return;
@@ -145,10 +145,13 @@ function open() {
   attempt(() => point(0)); // what you were pointing at, in case you want to type about it
   if (stage.vr) panel.up(); else flat.up();
 }
-stage.press = (i, start) => {
-  if (start !== "selectstart" && start !== "pinchstart") return;
+let armed = null;
+stage.press = (i, what) => {
+  if (what === "select" && armed && mode === "panel") armed();
+  armed = null;
+  if (what !== "selectstart" && what !== "pinchstart") return;
   which = stage.hand(i) || which;
-  if (mode === "panel") { const k = menu().keys[panel.over]; if (k && !k.off) { cue("mark"); stage.buzz(which, 0.5, 30); k.run(); } }
+  if (mode === "panel") { const k = menu().keys[panel.over]; if (k && !k.off) { cue("mark"); stage.buzz(which, 0.5, 30); if (k.after) armed = k.run; else k.run(); } }
   if (mode === "talk" && pointing && pointing.pick()) { cue("mark"); stage.buzz(which, 0.6, 40); }
 };
 document.getElementById("catch").addEventListener("pointerdown", () => { if (mode === "talk" && pointing && pointing.pick()) cue("mark"); });
@@ -176,7 +179,7 @@ function menu() {
     { label: "Redo", sub: s.after ? quote(s.after.say) : "Nothing to redo", off: !s.after || s.busy, run: act("redo") },
   ];
   if (!stage.vr) keys.unshift({ label: "Send", sub: about, wide: true, go: true, run: flat.send });
-  else if (xr && xr.isSystemKeyboardSupported) keys.push({ label: "Type it", sub: about || "With the keyboard", run: type });
+  else if (xr && xr.isSystemKeyboardSupported) keys.push({ label: "Type it", sub: about || "With the keyboard", after: true, run: type }); // (a keyboard only comes up once you've let go of the trigger)
   if (s.busy) keys.push({ label: "Stop", sub: quote(s.heard), run: act("stop") });
   else if (waits) keys.push({ label: "Load it now", sub: quote(s.now.say), run: () => { hurry = true; play(); } });
   else if (s.retry) keys.push({ label: "Try again", sub: quote(s.heard), run: act("retry") });

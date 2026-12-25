@@ -10,11 +10,13 @@ const ray = new T.Raycaster(), n2 = (v) => v.toFixed(2);
 const head = (camera) => new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
 
 /* ---------------------------------------------------------------- what the ray is on */
-function nearest(o, d) {
+// own: what's in your hands, such as mittens. The ray starts inside one and often
+// passes the other, so they don't count, and neither does anything else that close.
+function nearest(o, d, own) {
   const [scene, camera] = stage.view, hits = [];
-  ray.set(o, d); ray.camera = camera;
+  ray.set(o, d); ray.camera = camera; ray.near = stage.vr ? 0.18 : 0;
   const visit = (q) => {
-    if (!q.visible || q.isCamera) return; // (what hangs on the camera is a screen effect)
+    if (!q.visible || q.isCamera || own.includes(q)) return; // (what hangs on the camera is a screen effect)
     const m = q.material, cloud = q.isInstancedMesh && !q.frustumCulled; // snow and sparks get in the way of what you mean
     if (q.isMesh && !cloud && !q.geometry.isInstancedBufferGeometry && !(m && (m.opacity === 0 || m.visible === false))) q.raycast(ray, hits);
     for (const c of q.children) visit(c);
@@ -22,8 +24,8 @@ function nearest(o, d) {
   visit(scene);
   return hits.sort((a, b) => a.distance - b.distance)[0] || null;
 }
-function target(o, d, known) {
-  const hit = nearest(o, d);
+function target(o, d, known, own) {
+  const hit = nearest(o, d, own);
   if (!hit) return null;
   const scene = stage.view[0], chain = [];
   for (let q = hit.object; q && q !== scene; q = q.parent) chain.push(q);
@@ -78,10 +80,10 @@ async function jpeg({ cam, pixels }, marks) {
 export class Pointing {
   constructor(roots) { Object.assign(this, { known: names(roots), marks: [], on: null, rest: 0, wait: 0 }); }
   // o, d: where you point from, and which way. Returns the mark that this made, if any
-  update(dt, o, d) {
+  update(dt, o, d, own) {
     if ((this.wait -= dt) <= 0) {
       this.wait = 0.055;
-      const t = target(o, d, this.known), was = this.on;
+      const t = target(o, d, this.known, own), was = this.on;
       if (!t || !was || t.root !== was.root || (t.big && t.point.distanceTo(this.spot) > 0.06 * t.hit.distance + 0.1)) { this.rest = 0; this.spot = t && t.point; }
       this.on = t;
     }

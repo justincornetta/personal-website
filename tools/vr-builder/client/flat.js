@@ -34,7 +34,15 @@ export const flat = {
       $("deaf").addEventListener("click", () => { $("first").hidden = true; done(false); });
     });
   },
-  // The headset has a keyboard of its own, which comes up for any text box
-  type() { return new Promise((done) => { const t = $("type"), end = () => { t.removeEventListener("change", end); t.blur(); done(t.value.trim()); }; t.value = ""; t.addEventListener("change", end); t.focus(); }); },
+  // The headset has a keyboard of its own, which comes up for any text box. You
+  // may also just close it, and then there's only a blur
+  type() {
+    return new Promise((done) => {
+      const t = $("type"), end = () => { for (const e of ["change", "blur"]) t.removeEventListener(e, end); t.blur(); done(t.value.trim()); };
+      t.blur(); t.value = "";
+      for (const e of ["change", "blur"]) t.addEventListener(e, end);
+      t.focus();
+    });
+  },
 };
 $("say").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); flat.send(); } if (e.key === "Escape") flat.shut(); });

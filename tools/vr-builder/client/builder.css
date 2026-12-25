@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; col
 .card { position: fixed; background: var(--card); border: 1px solid var(--edge); border-radius: 18px; padding: 24px; box-shadow: 0 20px 60px #000a; }
 .card h2 { margin: 0 0 10px; font-size: 22px; line-height: 1.25; }
 .card p { margin: 0 0 14px; color: var(--dim); }
-#first { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); padding: 30px; font-size: 17px; background: #17141f; box-shadow: 0 0 0 200vmax #05070fb8, 0 20px 60px #000a; }
+#first { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 30px; font-size: 17px; background: #17141f; box-shadow: 0 0 0 200vmax #05070fb8, 0 20px 60px #000a; }
 #sheet { left: 18px; top: 18px; width: min(420px, calc(100% - 36px)); max-height: calc(100% - 36px); overflow: auto; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 kbd { font: inherit; font-weight: 700; color: var(--ink); background: var(--key); border: 1px solid var(--edge); border-radius: 7px; padding: 1px 9px; }
