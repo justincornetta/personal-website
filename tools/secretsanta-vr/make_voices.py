@@ -15,6 +15,14 @@ CAST = {
     "narr": None, "justin": (1.10, 1.03), "ashley": (1.62, 1.16), "vito": (0.93, 0.98), "mom": (1.46, 1.12),
     "jacq": (1.78, 1.19), "cornbot": (1.95, 1.34), "cop": (0.82, 0.90),
 }
+# how a line is played, by scene and line: up to 1.3 for a shout, "sob" and "tired" for the sad ones. The narrator reads most of them politely
+ACT = {
+    ("s1", 5): .3, ("s2", 1): .7, ("s2", 2): .7, ("s2", 3): .7, ("s2", 4): .8, ("s2", 5): .7, ("s2", 6): .8, ("s2", 8): .6, ("s2", 9): .3, ("s2", 10): .6, ("s2", 12): .4,
+    ("s3", 8): .4, ("s3", 12): .9, ("s3", 14): .9, ("s4", 2): 1.0, ("s4", 4): 1.1, ("s4", 7): 1.3, ("s4", 8): .8, ("s5", 3): "sob", ("s6", 2): .8, ("s7", 5): 1.3, ("s7", 7): 1.1, ("s7", 8): 1.1,
+    ("s8", 4): .5, ("s8", 6): 1.2, ("s8", 8): .7, ("s8", 9): .8, ("s9", 0): 1.3, ("s9", 4): 1.2, ("s9", 13): .6, ("s10b", 2): 1.2, ("s11", 1): 1.2, ("s11", 2): 1.2, ("s12", 7): "tired",
+    ("s15", 0): 1.1, ("s15", 1): 1.1, ("end", 0): "tired",
+}
+BASE = 151  # Hz, where the narrator's voice sits when nothing is the matter
 # scene: [who, page, first word, last word, silence after (seconds; None keeps the narrator's own pause)]
 P = None
 CUES = {
@@ -59,18 +67,26 @@ def quiet(x, a, b):
     e = [np.mean(x[i:i + w] ** 2) for i in range(i0, i1 - w, h)]
     return i0 + int(np.argmin(e)) * h + w // 2
 
-def voice(x, who):
+def voice(x, who, act=0):
     if CAST[who] is None: return x
-    pitch, form = CAST[who]
+    pitch, form = CAST[who]; e = act if isinstance(act, (int, float)) else 0
     f0, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=500)
     f0 = pw.stonemask(x, f0, t, SR); sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR)
-    n = sp.shape[1]; src = np.clip(np.arange(n) / form, 0, n - 1); lo = src.astype(int); hi = np.minimum(lo + 1, n - 1); fr = src - lo
+    n = sp.shape[1]; hz = np.arange(n) * SR / 2 / (n - 1)
+    src = np.clip(np.arange(n) / (form * (1 + .07 * e * np.exp(-(hz / 1100) ** 2))), 0, n - 1); lo = src.astype(int); hi = np.minimum(lo + 1, n - 1); fr = src - lo
     warp = lambda m: m[:, lo] * (1 - fr) + m[:, hi] * fr
     sp2, ap2 = np.ascontiguousarray(np.exp(warp(np.log(sp + 1e-16)))), np.ascontiguousarray(np.clip(warp(ap), 0, 1))
     v = f0 > 0; f = f0.copy()
     if v.any():
         m = np.exp(np.mean(np.log(f0[v]))); wide = {"cornbot": .55, "ashley": 1.15, "jacq": 1.2, "mom": 1.15}.get(who, 1.0)
-        f[v] = m * pitch * (f0[v] / m) ** wide
+        if e:  # a raised voice: higher, wider, and brighter, because the throat works harder
+            pitch *= float(np.clip(BASE * (1 + .45 * e) / m, 1.0, 1.95 if who == "cornbot" else 1.45)); wide *= 1 + .25 * e
+            sung = np.convolve(v.astype(float), np.ones(5) / 5, "same")[:, None]  # vowels only, or every s and t would hiss
+            sp2 = np.ascontiguousarray(sp2 * 10 ** (.55 * e * np.clip(np.log2(np.maximum(hz, 1) / 700) / 2, 0, 1) * sung)); ap2 = np.ascontiguousarray(ap2 ** (1 + .5 * e))
+        f[v] = m * pitch * (f0[v] / m) ** wide; top = 640 if who in ("ashley", "jacq", "mom", "cornbot") else 430; f[v] = np.where(f[v] > top * .8, top * .8 + top * .3 * np.tanh((f[v] - top * .8) / (top * .3)), f[v])
+        u = np.linspace(0, 1, len(f)); wob = np.sin(2 * np.pi * (5.6 * t + .25 * np.sin(2 * np.pi * .9 * t)))
+        if act == "sob": f = f * 1.12 * (1 + .055 * wob * np.clip(u * 3, .3, 1)) * (1.06 - .16 * u); sp2 = np.ascontiguousarray(sp2 * (1 + .45 * wob * np.clip(u * 3, .3, 1))[:, None] ** 2)
+        if act == "tired": f = f * (.96 - .13 * u); ap2 = np.ascontiguousarray(ap2 ** .7)
     y = pw.synthesize(f, sp2, ap2, SR)[:len(x)]
     y = np.pad(y, (0, len(x) - len(y)))
     if who == "cornbot":  # a little speaker in a robot: doubled, ringing, small
@@ -81,9 +97,9 @@ def voice(x, who):
     return y
 
 def one(a):
-    scene, k, who, x = a
-    y = voice(x, who); r = np.sqrt(np.mean(y[np.abs(y) > .01] ** 2)) if (np.abs(y) > .01).any() else 1
-    y = y * ((.115 if who == "narr" else .125) / r); y = np.tanh(y * 1.05) / 1.05
+    scene, k, who, x = a; act = ACT.get((scene, k), 0); loud = 1 + .3 * act if isinstance(act, (int, float)) else .9
+    y = voice(x, who, act); r = np.sqrt(np.mean(y[np.abs(y) > .01] ** 2)) if (np.abs(y) > .01).any() else 1
+    y = y * ((.115 if who == "narr" else .125 * loud) / r); y = np.tanh(y * 1.05) / 1.05
     n = int(.012 * SR); y[:n] *= np.linspace(0, 1, n); y[-n:] *= np.linspace(1, 0, n)
     return scene, k, y
 

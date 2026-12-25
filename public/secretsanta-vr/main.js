@@ -28,7 +28,7 @@ const voices = (d) => [].concat(d.lines ?? d.id), tunes = (d) => [d.music, ...(d
 function fetchScene(i) {
   const d = FILM[i]; if (!d) return null; if (got.has(i)) return got.get(i);
   const p = Promise.all([film.loadSet(d.set), film.loadCast(d.cast || []), d.art ? film.book.art(d.art) : null, ...(d.id === "card" ? [] : voices(d).map((v) => Sound.load("v-" + v, `${BASE}voice/${v}.mp3`))), ...tunes(d).map((m) => Sound.load(m, `${BASE}music/${m}.mp3`).catch(() => {}))]).then(() => { d.ok = true; });
-  p.catch(() => { got.delete(i); }); got.set(i, p); return p;
+  p.catch(() => { setTimeout(() => got.delete(i), 1200); }); got.set(i, p); return p; // a dropped connection: try again in a moment
 }
 film.ready = (i) => { const d = FILM[i]; if (!d.ok) fetchScene(i); return !!d.ok; };
 film.onScene = async (i) => { // keep the next scenes warm and let go of sound that has been played
@@ -160,8 +160,9 @@ function tick(dt) {
   const held = !menu && film.held; if (held?.at) { const p = held.at(); heldHint += dt; arrow.visible = true; arrow.position.set(p[0], p[1] + 0.34 + 0.03 * Math.sin(clock * 5), p[2]); arrow.rotation.y = clock * 1.6; arrow.scale.setScalar(Math.min(1, heldHint * 3)); } else { heldHint = 0; arrow.visible = false; }
   touches(dt); toys.update(dt, clock, hands, !!menu || state === "start"); starDots.update(clock); Sound.tick(camera);
 }
-function frame(t, xf) { const gap = (t - last) / 1000; last = t; pace(gap); shrink(xf); if (!hiddenNow()) tick(Math.min(0.1, Math.max(0.001, gap))); film.draw(); }
-const hiddenNow = () => { const s = renderer.xr.isPresenting && renderer.xr.getSession(); return s ? s.visibilityState === "hidden" : document.hidden; };
+/** the headset's own menu is open, or the page is out of sight: the film waits, like its sound */
+const away = () => { const s = renderer.xr.isPresenting && renderer.xr.getSession(); return s ? s.visibilityState !== "visible" : document.hidden; };
+function frame(t, xf) { const gap = (t - last) / 1000; last = t; pace(gap); shrink(xf); if (!away()) tick(Math.min(0.1, Math.max(0.001, gap))); else for (const h of hands) h.mitt.visible = h.beam.visible = h.dot.visible = false; film.draw(); }
 
 /* ---------------------------------------------------------------- mouse, finger and keys */
 const aimMouse = () => { mouse.h.o.copy(film.head); mouse.h.d.set((mouse.x / innerWidth) * 2 - 1, 1 - (mouse.y / innerHeight) * 2, 0.5).unproject(camera).sub(mouse.h.o).normalize(); };
