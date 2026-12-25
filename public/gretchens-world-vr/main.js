@@ -8,6 +8,7 @@ import * as M from "./models.js";
 import { Particles, Pieces, Bubbles, Shadows, Sign, canvasPlane } from "./fx.js";
 import { makePals, Ducks, CAST } from "./pals.js";
 import { Sound } from "./sound.js";
+import { addCommander } from "./commander.js";
 import { GAMES, Host } from "./modes.js";
 import { Gate } from "./gate.js";
 import { Hall } from "./hall.js";
@@ -54,6 +55,7 @@ function build() {
   g.bubbles = new Bubbles(scene);
   g.shadows = new Shadows(village);
   makePals(g);
+  addCommander(g);
   g.ducks = null;
   const ducks = new Ducks(g);
   g.duckRow = ducks; g.ducks = ducks.list;
@@ -253,7 +255,7 @@ function aim(o, d) {
   const wall = g.world.ray(o, d, 26);
   let best = null, bt = wall + 0.5;
   for (const t of targets()) {
-    if (t.hit) { const k = t.hit(o, d); if (k > 0 && k < bt) { bt = k; best = t; } continue; }
+    if (typeof t.hit === "function") { const k = t.hit(o, d); if (k > 0 && k < bt) { bt = k; best = t; } continue; }
     const m = t.mid(), x = m.x - o.x, y = m.y - o.y, z = m.z - o.z, k = x * d.x + y * d.y + z * d.z;
     if (k < 0.05) continue;
     const rx = eggX(t) + k * 0.014, ry = eggY(t) + k * 0.014, ox = x / rx, oy = y / ry, oz = z / rx, dx = d.x / rx, dy = d.y / ry, dz = d.z / rx;
