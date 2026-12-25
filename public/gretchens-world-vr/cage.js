@@ -90,7 +90,7 @@ export class Cage {
   score({ a, b, round, clock, note }) {
     const key = [a.name, b.name, Math.ceil(a.hp), Math.ceil(b.hp), round, clock, note].join("|"); if (key === this.shown) return; this.shown = key;
     const { g, tex } = this.board; g.fillStyle = "#101626"; g.fillRect(0, 0, 1024, 300); g.strokeStyle = "#f5c542"; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 290);
-    g.textBaseline = "middle"; g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "84px Monocraft, monospace"; g.fillText(clock, 512, 92); g.font = "34px Monocraft, monospace"; g.fillStyle = "#f5c542"; g.fillText(round, 512, 40);
+    g.textBaseline = "middle"; g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "84px Monocraft, monospace"; g.fillText(clock, 512, 104); g.font = "34px Monocraft, monospace"; g.fillStyle = "#f5c542"; g.fillText(round, 512, 40);
     for (const [f, x, col, side] of [[a, 40, "#ff6b66", "left"], [b, 984, "#ffd24a", "right"]]) {
       const W = 420, k = Math.max(0, f.hp / f.max), hp = k > 0.55 ? "#5fd35a" : k > 0.28 ? "#f5c542" : "#ff4a3a", x0 = side === "left" ? x : x - W;
       g.textAlign = side; g.fillStyle = col; let px = 44; g.font = `${px}px Monocraft, monospace`; const w = g.measureText(f.name).width; if (w > 330) g.font = `${(px * 330) / w | 0}px Monocraft, monospace`; g.fillText(f.name, x, 96);
@@ -98,6 +98,12 @@ export class Cage {
       g.fillStyle = "#fff"; g.font = "42px Monocraft, monospace"; g.fillText(String(Math.max(0, Math.ceil(f.hp))), x, 184);
     }
     g.textAlign = "center"; g.fillStyle = "#cfe0ff"; g.font = "34px Monocraft, monospace"; g.fillText(note || "", 512, 256); tex.needsUpdate = true;
+  }
+
+  // Nothing on yet: the boards advertise
+  idle() {
+    const { g, tex } = this.board; this.shown = ""; g.fillStyle = "#101626"; g.fillRect(0, 0, 1024, 300); g.strokeStyle = "#f5c542"; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 290); g.textBaseline = "middle"; g.textAlign = "center";
+    g.fillStyle = "#ff8078"; g.font = "700 104px 'Mountains of Christmas', serif"; g.fillText("Fight Night", 512, 112); g.fillStyle = "#ffe9b0"; g.font = "38px Monocraft, monospace"; g.fillText("Three rounds. One cage. Cocoa after.", 512, 220); tex.needsUpdate = true;
   }
 
   stands() {

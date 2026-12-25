@@ -144,12 +144,15 @@ class Panel {
 
 /* ---------------------------------------------------------------- the mode */
 const SAVE = "gw-boxing";
-export class Boxing {
+export default class Boxing {
   constructor(host) {
-    Object.assign(this, host); this.scene = this.g.scene; this.input = host.hands; this.ownsCamera = true; this.on = false; this.phase = "off"; this.time = 0; this.hype = 0; this.timers = []; this.ctl = { yaw: 0, pitch: 0, guard: false, lean: 0, duck: 0, keys: new Set() };
+    const { g, rig, camera, hands, buzz, breathe, warm, exit, leave } = host; Object.assign(this, { g, rig, camera, hands, buzz, breathe, warm, exit, leave }); this.scene = this.g.scene; this.input = host.hands; this.ownsCamera = true; this.crowd = true; this.over = null; this.on = false; this.phase = "off"; this.time = 0; this.hype = 0; this.timers = []; this.ctl = { yaw: 0, pitch: 0, guard: false, lean: 0, duck: 0, keys: new Set() };
     this.canBox = typeof matchMedia === "undefined" || matchMedia("(any-pointer: fine)").matches; this.bt = {};
     try { this.log = JSON.parse(localStorage.getItem(SAVE) || "{}"); } catch { this.log = {}; }
   }
+  // On a screen the mouse is yours only while you box, so there's a pointer for the menus
+  get grabs() { return this.on && this.playing && !this.panel.on && !this.over && ["intro", "fight", "count", "resume"].includes(this.phase); }
+
   /* ------------------------------------------------------------ building it, a slice at a time */
   async load(progress = () => {}) {
     if (this.ready) return; if (this.loading) return this.loading;
@@ -185,26 +188,25 @@ export class Boxing {
     this.was = [];
     for (const p of [...this.g.pals, ...this.g.glims]) {
       const q = this.regular[p.id]; this.was.push({ p, x: p.x, y: p.y, z: p.z, a: p.a }); this.g.bubbles.clear(p); p.script = null; p.tw = null; p.wait = 0; p.busy = p.moving = p.hover = false; p.gone = false; p.flat = false; p.spin = p.squash = p.flash = 0; p.mesh.visible = true; if (p.pieces) p.pieces.hide(); p.body.rotation.set(0, 0, 0); p.mat.uniforms.uHi.value = 0;
-      p.root.visible = !!q; if (q) { p.x = q.x; p.z = q.z; p.y = q.y; p.a = p.ta = Math.atan2(CX - q.x, CZ - q.z); p.sit = q.y; p.ph = rnd(0, 6); p.place(); }
+      p.root.visible = !!q; p.gone = !q; if (q) { p.x = q.x; p.z = q.z; p.y = q.y; p.a = p.ta = Math.atan2(CX - q.x, CZ - q.z); p.sit = q.y; p.ph = rnd(0, 6); p.place(); }
     }
     const rows = [[-90, 5], [-30, 5], [-150, 5]].flatMap(([deg, n]) => Array.from({ length: n }, (_, i) => { const a = (deg * Math.PI) / 180, u = (i - (n - 1) / 2) * 0.46; return [CX + Math.cos(a) * (WALL + 0.03) - Math.sin(a) * u, CZ + Math.sin(a) * (WALL + 0.03) + Math.cos(a) * u, Math.atan2(-Math.cos(a), -Math.sin(a))]; }));
     this.duckWas = this.g.ducks.map((d) => ({ d, x: d.x, z: d.z, a: d.a, v: d.mesh.visible })); this.g.ducks.forEach((d, i) => { const r = rows[i % rows.length]; d.mesh.visible = true; d.perch = r; d.held = null; d.air = false; });
   }
   unseat() {
-    for (const { p, x, y, z, a } of this.was || []) { p.x = x; p.y = y; p.z = z; p.a = p.ta = a; p.t = rnd(1, 4); p.squash = 0; p.root.visible = true; p.place(); } this.was = null;
+    for (const { p, x, y, z, a } of this.was || []) { p.x = x; p.y = y; p.z = z; p.a = p.ta = a; p.t = rnd(1, 4); p.squash = 0; p.gone = false; p.root.visible = true; p.place(); } this.was = null;
     for (const { d, x, z, a } of this.duckWas || []) { d.x = x; d.z = z; d.a = a; d.y = 0; d.k = 1; d.mesh.rotation.set(0, a, 0); d.mesh.position.set(x, 0, z); } this.duckWas = null;
   }
 
   /* ------------------------------------------------------------ in and out */
   start(vr) {
     if (!this.ready) return this.load().then(() => this.start(vr));
-    this.vr = vr; this.on = true; this.time = 0; this.timers = []; this.hype = 0.15; this.red = this.dark = this.darkT = 0; this.cage.root.visible = true; this.g.nightGoal = 1; this.g.party = 0; this.seat(); Sound.tune("none"); ringTune("lobby"); murmur(0.05);
-    for (const m of this.g.signs || []) m.visible = false; if (this.g.snowman) this.g.snowman.visible = true;
+    this.vr = vr; this.on = true; document.body.classList.add("boxing"); this.time = 0; this.timers = []; this.hype = 0.15; this.red = this.dark = this.darkT = 0; this.cage.root.visible = true; this.g.dusk(1); this.seat(); Sound.tune("none"); ringTune("lobby"); murmur(0.05);
     this.ref.root.visible = true; this.cage.showing = false; this.home(); this.menu(this.last || "fight");
   }
   stop(to = "town") {
-    if (!this.on) return; this.on = false; this.phase = "off"; this.clear(); this.panel.close(); this.cage.root.visible = false; this.ref.root.visible = false; this.g.bubbles.clear(this.ref); this.unseat(); murmur(null); ringTune(null); this.shade0.begin(); this.shade0.end(); this.redQ.visible = this.darkQ.visible = this.sign.m.visible = this.bar.m.visible = this.spot.visible = false;
-    for (const h of this.input) { if (h.mitt) h.mitt.visible = true; h.beam.visible = h.dot.visible = false; } this.rig.position.y = 0; if (document.pointerLockElement) document.exitPointerLock(); if (this.exit) this.exit(to);
+    if (!this.on) return; this.on = false; this.phase = "off"; document.body.classList.remove("boxing"); this.clear(); this.panel.close(); this.cage.root.visible = false; this.ref.root.visible = false; this.g.bubbles.clear(this.ref); this.unseat(); murmur(null); ringTune(null); this.shade0.begin(); this.shade0.end(); this.redQ.visible = this.darkQ.visible = this.sign.m.visible = this.bar.m.visible = this.spot.visible = false;
+    for (const h of this.input) { if (h.mitt) h.mitt.visible = true; h.beam.visible = h.dot.visible = false; } this.rig.position.y = 0; if (!this.vr) { this.camera.position.set(0, 1.6, 0); document.getElementById("view").style.cursor = ""; } this.exit(to);
   }
   clear() { for (const b of this.boxers) { b.show(false); b.reset(); b.foe = null; b.cheer = false; b.fall = 0; b.acting = false; } this.you.show(false); this.you.foe = null; this.red0 = this.gold = null; this.timers = []; this.spot.visible = false; this.bar.m.visible = false; this.sign.m.visible = false; }
   later(s, fn) { this.timers.push({ t: s, fn }); }
@@ -219,10 +221,10 @@ export class Boxing {
 
   /* ------------------------------------------------------------ the fight card */
   menu(page) {
-    this.clear(); this.phase = "menu"; this.last = page; this.watch = page === "watch"; this.cage.showing = false; this.hype = 0.12; murmur(0.05); ringTune("lobby"); if (document.pointerLockElement) document.exitPointerLock();
+    this.clear(); this.phase = "menu"; this.over = null; this.playing = false; this.held = false; this.last = page; this.watch = page === "watch"; this.cage.showing = false; this.hype = 0.12; murmur(0.05); ringTune("lobby"); if (document.pointerLockElement) document.exitPointerLock();
     this.home(); this.sel = this.sel || this.next() || this.boxers[0]; this.a = this.a || this.sel; this.b = this.b || this.boxers[(this.boxers.indexOf(this.a) + 1) % this.boxers.length];
     if (this.watch === false && !this.canBox && !this.vr) { this.watch = true; this.last = "watch"; }
-    this.panel.open((p, g) => this.card(p, g)); this.put(); this.parade();
+    this.panel.open((p, g) => this.card(p, g)); this.cage.idle(); this.put(); this.parade();
     if (!this.greeted) { this.greeted = true; this.later(0.9, () => this.ref.say(this.vr ? "Welcome to the cage! Point and pull the trigger to pick." : "Welcome to the cage! Pick somebody.", 4)); }
   }
   put() { this.panel.place(this.g.head, this.g.gaze, this.vr ? -0.8 : innerWidth < innerHeight ? 0 : -0.74, this.vr ? 1.8 : innerWidth < innerHeight ? 2.4 : 1.95); }
@@ -231,7 +233,7 @@ export class Boxing {
     for (const b of this.boxers) { b.show(false); b.cheer = false; } const one = this.watch ? [this.a, this.b] : [this.sel];
     one.forEach((b, i) => { b.reset(); b.place(CX + (this.watch ? 0.75 + i * 1.15 : 1.0), CZ - 0.75 - i * 0.12, 0); b.ta = b.a = Math.atan2(this.g.head.x - b.x, this.g.head.z - b.z); b.show(true); b.acting = true; }); this.seats(one);
   }
-  seats(busy) { for (const p of this.g.pals) p.root.visible = !!this.regular[p.id] && !busy.some((b) => b.id === p.id); }
+  seats(busy) { for (const p of this.g.pals) { p.root.visible = !!this.regular[p.id] && !busy.some((b) => b.id === p.id); p.gone = !p.root.visible; } }
   card(p, g) {
     const w = this.watch; p.title(w ? "Pick two to fight" : "Pick your opponent", w ? "#ffd24a" : "#ff8078");
     const n = this.boxers.length, rows = Math.ceil(n / 2), H = Math.min(92, 530 / rows);
@@ -242,11 +244,11 @@ export class Boxing {
     });
     const y0 = 150 + rows * H + 22;
     if (w) { p.text(`${this.a.name}, "${this.a.nick}", against ${this.b.name}, "${this.b.nick}". Who do you fancy?`, 620, y0 + 14, 30); p.button(52, 800, 360, 66, this.a.name, () => this.bout(this.a, this.b, this.a), { col: "#a32a33", px: 32 }); p.button(440, 800, 360, 66, this.b.name, () => this.bout(this.a, this.b, this.b), { col: "#96741c", px: 32 }); p.button(828, 800, 360, 66, "Surprise me", () => { const s = [...this.boxers].sort(() => Math.random() - 0.5); this.a = s[0]; this.b = s[1]; this.parade(); }, { px: 32 }); } else { const b = this.sel, L = this.log[b.id] || {}; const y = p.text(`"${b.nick}"  ${b.about}`, 620, y0 + 10, 30); p.text(L.w || L.l ? `You've won ${L.w || 0} and lost ${L.l || 0}` : b.def.hint[0], 620, y + 4, 27, "#ffe07a"); p.button(52, 796, 1136, 74, `Fight ${b.name}`, () => this.bout(this.you, b), { col: "#a32a33", px: 44 }); }
-    if (w && (this.vr || this.canBox)) p.button(52, 884, 554, 62, "Step in yourself", () => this.menu("fight"), { px: 32 }); else if (!w) p.button(52, 884, 554, 62, "Just watch a fight", () => this.menu("watch"), { px: 32 }); p.button(634, 884, 554, 62, "Back to town", () => this.stop("town"), { px: 32 });
+    if (w && (this.vr || this.canBox)) p.button(52, 884, 554, 62, "Step in yourself", () => this.menu("fight"), { px: 32 }); else if (!w) p.button(52, 884, 554, 62, "Just watch a fight", () => this.menu("watch"), { px: 32 }); p.button(634, 884, 554, 62, "Back to town", () => this.leave("town"), { px: 32 });
   }
   // the first time in, a quick look at the rules
   lesson(go) {
-    const rows = this.vr ? [["Punch", "Really punch. Faster hits harder."], ["Block", "Hold your gloves in front of your face or belly."], ["Dodge", "Lean, duck or step out of the way."], ["Move", "Left stick walks, right stick turns."], ["Pause", "Press A or X."]] : [["Punch", "Left click and right click. The right hits harder."], ["Aim", "Look at the head, or down at the body."], ["Hook", "Hold A or D and punch. Hold C for an uppercut."], ["Block", "Hold Shift or Space. Slip with Q and E, duck with C."], ["Pause", "Press Escape."]];
+    const rows = this.vr ? [["Punch", "Really punch. Faster hits harder."], ["Block", "Hold your gloves in front of your face or belly."], ["Dodge", "Lean, duck or step out of the way."], ["Move", "Left stick walks, right stick turns."], ["Pause", "Press A on the right. X on the left goes to town."]] : [["Punch", "Left click and right click. The right hits harder."], ["Aim", "Look at the head, or down at the body."], ["Hook", "Hold A or D and punch. Hold C for an uppercut."], ["Block", "Hold Shift or Space. Slip with Q and E, duck with C."], ["Pause", "Press P, or Escape to leave."]];
     this.phase = "lesson"; this.panel.open((p) => { p.title("How to box", "#ffd24a"); rows.forEach(([k, t], i) => { p.text(k, 70, 196 + i * 100, 38, "#ff8078", "left"); p.text(t, 300, 196 + i * 100, 32, "#fff", "left", 880); }); p.text("Three rounds of two minutes. If you're both still standing, Cornbot gives it to whoever has more health left. Wear them out, learn their habits, and watch your own puff: tired punches are weak punches.", 620, 712, 28, "#cfe0ff"); p.button(320, 868, 600, 78, "Ring the bell", go, { col: "#2f7d3a", px: 42 }); }); this.panel.place(this.g.head, this.g.gaze, 0, 1.8);
   }
 
@@ -273,7 +275,7 @@ export class Boxing {
   corner() {
     Sound.play("gong1"); this.phase = "rest"; this.restT = RULES.rest; const A = this.red0, B = this.gold; this.ref.say("Break! Corners!", 1.8); this.excite(0.4);
     for (const [f, z] of [[A, 1.75], [B, -1.75]]) { this.heal(f, RULES.mend, true); if (!f.ai) continue; f.calm(); f.daze = 0; f.guard = 0; f.acting = true; f.run((function* (q) { let t = 0; yield (dt) => { t += dt; const dx = CX - q.x, dz = CZ + z - q.z, d = Math.hypot(dx, dz); if (d < 0.1 || t > 4) return true; q.ta = Math.atan2(dx, dz); q.move((dx / d) * 1.3 * dt, (dz / d) * 1.3 * dt); return false; }; q.face(); q.squash = -0.1; yield* q.pause(30); })(f)); }
-    if (this.playing) { this.you.puff = 1; const d = B.def, L = this.log[B.id] || {}, tip = d.hint[this.round > 1 || L.l ? 1 : 0]; this.later(1.1, () => { if (this.phase !== "rest") return; this.stand(CX, CZ + 1.75, CX, CZ - 1); this.panel.open((p) => { p.title(`End of round ${this.round}`, "#ffd24a"); this.tally(p, 170); p.text("From your corner", 620, 510, 32, "#ff8078"); p.text(tip, 620, 574, 38, "#fff", "center", 1040); p.button(320, 850, 600, 84, "Ready", () => { this.restT = 0; }, { col: "#2f7d3a", px: 44 }); }); this.panel.place(this.g.head, this.g.gaze, 0, 1.9); if (document.pointerLockElement) document.exitPointerLock(); }); }
+    if (this.playing) { this.you.puff = 1; const d = B.def, L = this.log[B.id] || {}, tip = d.hint[this.round > 1 || L.l ? 1 : 0]; this.later(1.1, () => { if (this.phase !== "rest") return; this.stand(CX, CZ + 1.75, CX, CZ - 1); this.panel.open((p) => { p.title(`End of round ${this.round}`, "#ffd24a"); this.tally(p, 170); p.text("From your corner", 620, 572, 32, "#ff8078"); p.text(tip, 620, 634, 38, "#fff", "center", 1040); p.button(320, 850, 600, 84, "Ready", () => { this.restT = 0; }, { col: "#2f7d3a", px: 44 }); }); this.panel.place(this.g.head, this.g.gaze, 0, 1.9); if (document.pointerLockElement) document.exitPointerLock(); }); }
   }
   tally(p, y) {
     const A = this.red0, B = this.gold, row = (k, a, b, i) => { p.text(a, 260, y + 72 + i * 58, 36, "#fff"); p.text(k, 620, y + 72 + i * 58, 30, "#9fb0d0"); p.text(b, 980, y + 72 + i * 58, 36, "#fff"); }; p.text(A.name, 260, y, 38, "#ff8078", "center", 460); p.text(B.name, 980, y, 38, "#ffd24a", "center", 460);
@@ -291,7 +293,7 @@ export class Boxing {
   }
   whiff() { if (Math.random() < 0.18) this.call("gasp"); }
   stars(b, dt) { if (Math.random() < dt * 14) { const p = b.top(), a = this.time * 6 + rnd(0, 0.6); this.g.fx.add({ x: p.x + Math.cos(a) * 0.3, y: p.y - 0.08, z: p.z + Math.sin(a) * 0.3, vy: 0.12, g: 0, s: 0.06, life: 0.6, c: 0xffe07a, glow: true, floor: false }); } }
-  sting(who, n, from) { if (who.ai) { who.hurt(n, "body", { by: from, kind: "sting", p: who.hands[0].w.clone() }); who.flash = 1; } else { who.hp = Math.max(1, who.hp - n); this.ouch(n, { by: from }); for (const h of who.hands) this.shake(h, 1, 160); } this.say2("Ouch! Spines!"); }
+  sting(who, n, from) { if (who.ai) { who.hurt(n * 0.45, "body", { by: from, kind: "sting", p: who.hands[0].w.clone() }); who.flash = 1; } else { who.hp = Math.max(1, who.hp - n); this.ouch(n, { by: from }); for (const h of who.hands) this.shake(h, 1, 160); } this.say2("Ouch! Spines!"); }
   say2(t) { if (this.playing && this.time > (this.tipAt || 0)) { this.tipAt = this.time + 6; this.ref.say(t, 1.6); } }
   heal(f, n, quiet) { f.hp = Math.min(f.max, f.hp + n); if (!quiet) { Sound.play("sparkle", f.zone("body")); this.excite(0.3); } }
   ringAt(x, z, r, secs) { this.spot.position.set(x, FLOOR + 0.03, z); this.spot.scale.set(r, 1, r); this.spotT = secs; this.spot.visible = true; }
@@ -319,7 +321,7 @@ export class Boxing {
   }
   /* ------------------------------------------------------------ how it ends */
   judge() {
-    const A = this.red0, B = this.gold, a = this.pct(A), b = this.pct(B); this.phase = "verdict"; this.vT = 0; Sound.play("gong"); this.say("Time!", "Still standing, both of them.", 2.4, "#ffd24a"); for (const f of [A, B]) if (f.ai) { f.calm(); f.daze = 0; f.guard = 0; f.acting = true; f.run(f.pause(30)); } this.ref.want = [0, 0];
+    const A = this.red0, B = this.gold, a = this.pct(A), b = this.pct(B); this.phase = "verdict"; this.vT = 0; Sound.play("gong"); this.say("Time!", "Still standing, both of them.", 2.4, "#ffd24a"); for (const f of [A, B]) if (f.ai) { f.calm(); f.daze = 0; f.guard = 0; f.acting = true; f.run((function* (q) { yield* q.retreat(1.1, 1.5); yield* q.pause(30); })(f)); } this.ref.want = [0, 0];
     this.later(2.6, () => { this.ref.say("I count health, and only health.", 2.4); Sound.play("stomp"); }); this.later(5, () => { this.say(`${a}% to ${b}%`, `${A.name} against ${B.name}`, 2.6); Sound.play("gasp"); }); this.later(7.2, () => this.finish(a === b ? null : a > b ? A : B, "decision"));
   }
   finish(w, how) {
@@ -336,11 +338,18 @@ export class Boxing {
       p.title(champ ? "Champion of the whole town!" : !w ? "A draw" : mine ? "You win!" : this.playing ? `${w.name} wins` : `${w.name} wins`, lost ? "#ff8078" : "#9dff7a"); this.tally(p, 176);
       const t = this.playing ? (lost || !w ? this.gold.def.hint[1] : champ ? "Every last one of them. Gretchen would be proud." : how === "knockout" ? "Clean as a whistle. Who's next?" : "Cornbot counted twice. It's yours.") : w ? (this.fav === w ? "You called it!" : `You fancied ${this.fav.name}. Better luck next time.`) : "Nobody saw that coming."; p.text(t, 620, 556, 34, "#fff", "center", 1060);
       p.button(52, 770, 554, 78, this.playing ? "Rematch" : "Run it again", () => this.bout(this.red0, this.gold, this.fav), { col: "#a32a33" }); if (this.playing) { const i = this.boxers.indexOf(this.gold), q = mine && nx ? nx : this.boxers[(i + 1) % this.boxers.length]; p.button(634, 770, 554, 78, `Next: ${q.name}`, () => { this.sel = q; this.bout(this.you, q); }, { col: "#2f7d3a" }); } else p.button(634, 770, 554, 78, this.canBox || this.vr ? "My turn" : "Pick two more", () => this.menu(this.canBox || this.vr ? "fight" : "watch"), { col: "#2f7d3a" });
-      p.button(52, 866, 554, 74, "Pick someone else", () => this.menu(this.last)); p.button(634, 866, 554, 74, "Back to town", () => this.stop("town"));
+      p.button(52, 866, 554, 74, "Pick someone else", () => this.menu(this.last)); p.button(634, 866, 554, 74, "Back to town", () => this.leave("town"));
     }); this.panel.place(this.g.head, this.g.gaze, 0, 1.95);
   }
   pause(on) {
-    if (on) { if (this.panel.on || !["fight", "count", "intro", "resume"].includes(this.phase)) return; this.held = true; this.panel.open((p) => { p.title("Paused", "#ffd24a"); this.playing ? p.text(this.gold.def.hint[0], 620, 260, 36) : p.text("They're waiting politely.", 620, 260, 36); p.button(320, 420, 600, 96, "Keep going", () => this.pause(false), { col: "#2f7d3a", px: 44 }); p.button(320, 550, 600, 96, "Back to the fight card", () => { this.held = false; this.menu(this.last); }); p.button(320, 680, 600, 96, "Back to town", () => { this.held = false; this.stop("town"); }); }); this.panel.place(this.g.head, this.g.gaze, 0, 1.6); if (document.pointerLockElement) document.exitPointerLock(); } else { this.held = false; this.panel.close(); if (this.playing) this.grab(); }
+    if (on) { if (this.panel.on || !["fight", "count", "intro", "resume"].includes(this.phase)) return; this.held = true; this.panel.open((p) => { p.title("Paused", "#ffd24a"); this.playing ? p.text(this.gold.def.hint[0], 620, 260, 36) : p.text("They're waiting politely.", 620, 260, 36); p.button(320, 420, 600, 96, "Keep going", () => this.pause(false), { col: "#2f7d3a", px: 44 }); p.button(320, 550, 600, 96, "Back to the fight card", () => { this.held = false; this.menu(this.last); }); p.button(320, 680, 600, 96, "Back to town", () => { this.held = false; this.leave("town"); }); }); this.panel.place(this.g.head, this.g.gaze, 0, 1.6); if (document.pointerLockElement) document.exitPointerLock(); } else { this.held = false; this.panel.close(); if (this.playing) this.grab(); }
+  }
+
+  // The host has stopped the clock (its own "keep playing?" is up), or started it again
+  hold(on) {
+    if (on) this.tucked = [this.panel.p.m, this.sign.m, this.bar.m, ...this.you.hands.map((h) => h.mesh)].filter((m) => m.visible);
+    for (const m of this.tucked || []) m.visible = !on;
+    this.ctl.keys.clear(); this.ctl.drag = null; murmur(on ? 0.02 : this.hype);
   }
 
   /* ------------------------------------------------------------ watching */
@@ -353,10 +362,10 @@ export class Boxing {
   }
   key(code, down) {
     const k = this.ctl.keys; if (down) k.add(code); else k.delete(code); if (!down) return; const f = this.fallen;
-    if (code === "Escape") { this.pause(!this.held); return; } if (this.phase === "intro" && code === "Space") this.introT = Math.min(this.introT, 0.3); if (this.phase === "count" && code === "Space" && f === this.you) { f.pumps++; Sound.play("tick2"); } if (!this.playing && code === "Space" && !this.panel.on) this.look(this.view + 1);
+    if (code === "KeyP") { this.pause(!this.held); return; } if (this.phase === "intro" && code === "Space") this.introT = Math.min(this.introT, 0.3); if (this.phase === "count" && code === "Space" && f === this.you) { f.pumps++; Sound.play("tick2"); } if (!this.playing && code === "Space" && !this.panel.on) this.look(this.view + 1);
   }
   pointer(kind, e) {
-    const c = this.ctl; if (kind === "lock") { if (!e && this.playing && !this.panel.on && this.on && this.phase !== "over" && this.phase !== "verdict") this.pause(true); return; }
+    const c = this.ctl; if (kind === "lock" || kind === "wheel") return;
     if (this.panel.on) { const m = this.ray(e); if (kind === "move") { const hit = this.panel.ray(m.o, m.d); this.panel.hover(hit ? hit.i : -1); document.getElementById("view").style.cursor = hit && hit.i >= 0 ? "pointer" : "default"; } if (kind === "down") { const hit = this.panel.ray(m.o, m.d); if (hit && hit.i >= 0) this.panel.press(hit.i); } c.drag = null; return; }
     if (kind === "move") { const lock = !!document.pointerLockElement, dx = e.movementX || 0, dy = e.movementY || 0; if ((lock || c.drag) && Math.abs(dx) + Math.abs(dy) < 420) { const s = lock ? 0.0022 : 0.004; c.yaw -= dx * s; c.pitch = clamp(c.pitch - dy * s, -1.2, 1.1); } return; }
     if (kind === "down") { c.drag = true; if (this.phase === "intro") { this.introT = Math.min(this.introT, 0.3); return; } if (!this.playing) { return; } if (!document.pointerLockElement) this.grab(); const k = c.keys, type = k.has("KeyC") ? "upper" : k.has("KeyA") || k.has("KeyD") ? "hook" : "straight"; if (this.phase === "fight") this.you.swing(e.button === 2 ? 1 : 0, type); }
@@ -374,7 +383,7 @@ export class Boxing {
       const q = new THREE.Quaternion();
       for (const h of this.input) {
         if (!h.src) continue; h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(q); h.d.set(0, 0, -1).applyQuaternion(q); (h.grip.visible ? h.grip : h.ray).getWorldPosition(h.p); const hit = this.panel.on ? this.panel.ray(h.o, h.d) : null; h.hit = hit ? hit.i : -1; h.beam.visible = this.panel.on; if (this.panel.on) h.beam.scale.set(0.004, 0.004, hit ? hit.t : 2.4); h.dot.visible = !!hit; if (hit) { h.dot.position.copy(h.o).addScaledVector(h.d, hit.t); h.dot.scale.setScalar(1); } if (h.mitt) h.mitt.visible = !this.you.hands.some((s) => s.mesh.visible && s.h === h);
-        const gp = h.src.gamepad, ax = gp && gp.axes.length >= 4 ? gp.axes : null, key = h.src.handedness, bt = gp ? [3, 4].some((i) => gp.buttons[i] && gp.buttons[i].pressed) : false; if (bt && !this.bt[key]) this.pause(!this.held); this.bt[key] = bt; if (!ax) continue;
+        const gp = h.src.gamepad, ax = gp && gp.axes.length >= 4 ? gp.axes : null, key = h.src.handedness, bt = !!(gp && key === "right" && gp.buttons[4] && gp.buttons[4].pressed); if (bt && !this.bt[key]) this.pause(!this.held); this.bt[key] = bt; if (!ax) continue;
         const x = Math.abs(ax[2]) > 0.16 ? ax[2] : 0, y = Math.abs(ax[3]) > 0.16 ? ax[3] : 0; if (key === "right") { if (Math.abs(x) > 0.6 && h.snap) { h.snap = false; this.spin(-Math.sign(x) * (Math.PI / 6)); } else if (Math.abs(x) < 0.35) h.snap = true; } else if ((x || y) && this.playing && !busy && ["fight", "resume", "over"].includes(this.phase)) this.walk(x, y, 1.9, dt);
       }
       const on = this.input.map((h) => (h.src && h.hit >= 0 ? h.hit : -1)).find((i) => i >= 0); if (this.panel.on && this.panel.hover(on === undefined ? -1 : on)) Sound.play("tick");
@@ -401,20 +410,20 @@ export class Boxing {
       if (this.phase === "verdict" || this.phase === "intro") this.ref.at = null;
       const seen = this.phase === "menu" || this.phase === "lesson" ? this.boxers.filter((b) => b.root.visible) : F.filter((f) => f.ai);
       for (const b of seen) b.update(dt, this.phase === "fight"); if (F.length === 2) this.apart(A, B); for (const b of seen) b.pose(dt); if (this.playing || vr) { this.you.update(dt, vr); if (this.phase === "menu" || !this.playing) this.you.show(vr && !this.panel.on); }
-      if (!this.playing && vr && this.phase === "fight") for (const s of this.you.hands) if (s.v.length() > 2.6 && this.time > (this.rattle || 0)) { this.rattle = this.time + 0.35; this.excite(0.14); Sound.play("jingle1"); this.call("cheer"); } // shake your fists and the crowd joins in
-      const idle = [CX + 0.05, CZ - 2.0], mid = [CX - 0.9, CZ - 0.1]; this.ref.update(dt, A || { x: CX, z: CZ + 1 }, B || { x: CX, z: CZ + 1 }, !A ? idle : this.phase === "verdict" || this.phase === "rest" ? mid : null);
+      if (!this.playing && vr && this.phase === "fight") for (const s of this.you.hands) if (s.v.length() > 2.6 && this.time > (this.rattle || 0)) { this.rattle = this.time + 0.35; this.excite(0.14); Sound.play("stomp"); this.call("cheer"); } // shake your fists and the crowd joins in
+      const idle = [CX + 0.48, CZ - 1.35], mid = [CX - 0.9, CZ - 0.1]; this.ref.update(dt, A || { x: CX, z: CZ + 1 }, B || { x: CX, z: CZ + 1 }, !A ? idle : this.phase === "verdict" || this.phase === "rest" ? mid : null);
       this.hype += (0.1 + (fight ? 0.08 : 0) - this.hype) * Math.min(1, dt * 0.55); if (fight && Math.random() < dt * 0.045) { this.call("stomp"); this.excite(0.2); }
       if (this.confetti > 0) { this.confetti -= dt; if (Math.random() < dt * 60) this.g.fx.add({ x: CX + rnd(-2.6, 2.6), y: FLOOR + 3.6, z: CZ + rnd(-2.4, 2.4), vx: rnd(-0.4, 0.4), vz: rnd(-0.4, 0.4), vy: -0.4, g: -1.1, drag: 0.8, s: 0.045, life: 3, c: pick(CONFETTI), floor: false }); }
       if (this.hype > 0.55 && Math.random() < dt * 9) { const s = pick(this.cage.seats); this.g.fx.add({ x: s.x, y: s.y + 1.1, z: s.z, vy: 0, g: 0, s: 0.16, life: 0.12, c: 0xffffff, glow: true, floor: false }); } // camera flashes
       if ((this.spotT -= dt) <= 0) { this.spot.visible = false; this.spotR = 0; } else if (this.spotR) { const k = 1 - this.spotT / 0.45; this.spot.scale.setScalar(0.2 + k * this.spotR); }
-      this.crowd(dt); this.mood = (this.mood || 0) - dt; if (this.mood <= 0) { this.mood = 0.2; murmur(this.phase === "menu" ? 0.05 : this.hype); }
+      this.stands(dt); this.mood = (this.mood || 0) - dt; if (this.mood <= 0) { this.mood = 0.2; murmur(this.phase === "menu" ? 0.05 : this.hype); }
       if (this.signT > 0) { this.signT -= dt; this.signAt(Math.min(1, dt * 3)); this.sign.m.material.opacity = Math.min(1, this.signT * 3); if (this.signT <= 0) this.sign.m.visible = false; } else this.sign.m.visible = false; if (F.length) this.board();
     }
     this.cage.update(dt, this.time, this.hype); this.light(); this.eyes(dt); this.gauge();
     const S = this.shade0; S.begin(); for (const b of this.boxers) if (b.root.visible && !b.under) S.put(b.x, b.z, b.rad * 0.95, b.y); if (this.ref.root.visible) S.put(this.ref.x, this.ref.z, 0.36); S.end();
   }
   apart(a, b) { if (a.under || b.under || a.down || b.down) return; const ar = a.ai ? a.rad : 0.24, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01, m = ar + b.rad + 0.16; if (d >= m) return; const k = (m - d) / d; if (a.ai) { a.x -= dx * k * 0.5; a.z -= dz * k * 0.5; b.x += dx * k * 0.5; b.z += dz * k * 0.5; } else { b.x += dx * k; b.z += dz * k; } }
-  crowd(dt) {
+  stands(dt) {
     const t = this.time, H = this.hype;
     for (const { p } of this.was || []) { if (!p.root.visible) continue; p.phase += dt * 4; const w = t * (3 + H * 6) + p.ph; p.y = p.sit + Math.max(0, Math.sin(w)) * (0.01 + H * 0.2) * (p.id === "yeti" ? 0.4 : 1); p.squash = Math.sin(w) * 0.04 * H; p.a = p.ta = Math.atan2(CX - p.x, CZ - p.z) + Math.sin(w * 0.5) * 0.08; if (p.tick && !p.id.startsWith("glim") && p.id !== "cactus") p.tick(dt, this.g.head); if (p.id.startsWith("glim")) p.mat.uniforms.uGlow.value = 0.9 + H * 0.5; p.place(); }
     (this.g.ducks || []).forEach((d, i) => { if (!d.perch) return; const w = t * (3 + H * 7) + i; d.mesh.position.set(d.perch[0], FLOOR + 3.08 + Math.max(0, Math.sin(w)) * (0.01 + H * 0.12), d.perch[1]); d.mesh.rotation.set(0, d.perch[2], Math.sin(w) * 0.08); });
@@ -434,5 +443,4 @@ export class Boxing {
     if (this.vr) { const s = this.you.hands[0], q = s.mesh.quaternion; m.visible = s.mesh.visible; m.scale.setScalar(0.3); m.position.copy(s.p).add(V(0, 0.082, 0.1).applyQuaternion(q)); m.quaternion.copy(q).multiply(FLATQ); } else { const q = this.camera.getWorldQuaternion(new THREE.Quaternion()), k = Math.tan((this.camera.fov * Math.PI) / 360); m.scale.setScalar(0.62); m.position.copy(this.camera.getWorldPosition(V())).add(V(0, -k * 0.88, -1).applyQuaternion(q)); m.quaternion.copy(q); }
   }
   board() { const s = Math.ceil(this.clock - 1e-3), A = this.red0, B = this.gold; if (!A) return; this.cage.score({ a: A, b: B, round: this.round ? `Round ${this.round} of ${RULES.rounds}` : "Up next", clock: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, note: this.phase === "count" ? `Count: ${Math.max(0, this.count)}` : this.phase === "rest" ? `Next round in ${Math.max(0, Math.ceil(this.restT))}` : this.over ? (this.over.w ? `${this.over.w.name} by ${this.over.how}` : "Draw") : `${"★".repeat(B.stars || 0)}` }); }
-  shade(S) { if (this.g.snowman && this.g.snowman.visible) S.put(this.g.snowman.position.x, this.g.snowman.position.z, 0.4); for (const { p } of this.was || []) if (p.root.visible && p.sit === 0) S.put(p.x, p.z, p.rad * 0.92, 0); }
 }

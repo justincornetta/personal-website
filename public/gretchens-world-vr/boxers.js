@@ -23,7 +23,7 @@ export const PUNCH = {
 // how quick they are, and how long a stagger or a tired spell lasts.
 export const TUNE = { yours: 0.33, theirs: 0.45, tempo: 1, daze: 1 };
 
-const SHOW = 0.16; // boxers go easier on each other, so a match you watch has time to be a match
+const SHOW = 0.13; // boxers go easier on each other, so a match you watch has time to be a match
 
 /* ---------------------------------------------------------------- one boxer */
 export class Boxer {
@@ -283,7 +283,7 @@ export const CARD = [
   },
   {
     id: "bucket", name: "The Bucket", nick: "Ice Cold", stars: 2, model: bare(M.bucket, [0, 11, 9, 1, 14, 11], [19, 11, 9, 20, 14, 11]), big: 1.32, legs: 0.46, head: 0.74, body: 0.33, tall: 1.0, rad: 0.38, rh: 0.29, rb: 0.36, shoulder: 0.55,
-    hp: 110, power: 1.02, tempo: 1.3, block: 0.16, slip: 0, speed: 0.6, weight: 2.2, wit: 0.15, gap: [0.9, 1.8], gloves: 0x5aa7e8, arms: 0x59606b, pitch: 190,
+    hp: 110, power: 0.95, tempo: 1.3, block: 0.16, slip: 0, speed: 0.6, weight: 2.2, wit: 0.15, gap: [0.9, 1.8], gloves: 0x5aa7e8, arms: 0x59606b, pitch: 190,
     about: "Solid steel up to the ice. Not in a hurry.",
     hint: ["Hear that clang? Nobody's home down there.", "Body shots bounce off steel. Hit the ice up top, and curl a hook around when it covers up."],
     lines: { start: "Cheers.", win: "Still ice cold.", lose: "I'm... melting.", dazed: "Brrr.", down: "Bottoms up." },
@@ -298,13 +298,13 @@ export const CARD = [
   },
   {
     id: "cactus", name: "Cactus", nick: "Please Don't", stars: 2, model: bare(M.cactus, [0, 10, 3, 6, 22, 9], [17, 10, 3, 22, 20, 9]), big: 1.14, legs: 0.38, head: 0.7, body: 0.36, rad: 0.25, rh: 0.22, rb: 0.23, shoulder: 0.52,
-    hp: 105, power: 1, tempo: 1.1, block: 0.25, slip: 0.08, speed: 0.8, wit: 0.3, gap: [0.6, 1.4], gloves: 0xff7fb0, arms: 0x3fae4a, pitch: 520,
+    hp: 100, power: 0.86, tempo: 1.18, block: 0.25, slip: 0.08, speed: 0.8, wit: 0.3, gap: [0.6, 1.4], gloves: 0xff7fb0, arms: 0x3fae4a, pitch: 520,
     about: "Asked everyone very nicely not to touch.",
     hint: ["Some things you shouldn't hug. Or punch. Sometimes.", "When the spines are out, hands off: they hurt you more than you hurt it. Wait until they go in, then swing."],
     lines: { start: "Please don't.", win: "I did say.", lose: "Fixed in three days.", down: "...oops." },
     rig(b) { const n = new Vox(27, 30, 21); for (let y = 9; y < 25; y += 3) for (const [x, z] of [[4, 10], [22, 10], [13, 18], [7, 16], [19, 16], [7, 4], [19, 4]]) n.box(x + (x < 13 ? -1 : 0), y + ((x * 7) % 3), z, x + (x > 13 ? 1 : 0), y + ((x * 7) % 3), z + (z > 12 ? 2 : 0), 0xfff6d8); b.spines = b.part(n, 0, 0, 0); b.spines.visible = false; },
     reset(b) { b.mood.sharp = false; }, calm(b) { b.mood.sharp = false; },
-    meet(b, { n, o, blocked }) { if (b.mood.sharp && !blocked) { b.sfx("spike"); b.ring.sting(o.by, 5, b); return "miss"; } return n; },
+    meet(b, { n, o, blocked }) { if (b.mood.sharp && !blocked) { b.sfx("spike"); b.ring.sting(o.by, 3.5, b); return "miss"; } return n; },
     tick(b, dt) { const s = b.spines; b.mood.out = (b.mood.out || 0) + ((b.mood.sharp ? 1 : 0) - (b.mood.out || 0)) * Math.min(1, dt * 14); s.visible = b.mood.out > 0.05; const k = 0.72 + b.mood.out * 0.36; s.scale.set(k, 1, k); b.tint = b.mood.sharp ? 0.1 + 0.08 * Math.sin(b.phase * 3) : 0; },
     *plan(b) {
       if (Math.random() < 0.5) {
@@ -351,7 +351,7 @@ export const CARD = [
   },
   {
     id: "ember", name: "Ember", nick: "Hot Hands", stars: 3, model: bare(M.ember, [0, 6, 10, 2, 9, 16], [14, 6, 10, 16, 9, 16]), big: 1.24, legs: 0.46, sink: 2, head: 0.7, body: 0.28, rad: 0.3, rh: 0.27, rb: 0.28, shoulder: 0.42, tall: 1.05,
-    hp: 105, power: 0.95, tempo: 0.92, block: 0.24, slip: 0.14, speed: 1.2, wit: 0.45, gap: [0.5, 1.2], gloves: 0x35c4b5, arms: 0x7a4fd0, pitch: 640,
+    hp: 112, power: 1.1, tempo: 0.88, block: 0.28, slip: 0.16, speed: 1.2, wit: 0.45, gap: [0.5, 1.2], gloves: 0x35c4b5, arms: 0x7a4fd0, pitch: 640,
     about: "In charge of candles. Now also in charge of you.",
     hint: ["Mind the glow. Gloves aren't fireproof.", "Burning gloves go through your guard, so lean away. When Ember breathes in, duck! Afterwards there's no puff left."],
     lines: { start: "Is it candle time?", win: "Ta-da!", lose: "Out like a light.", down: "Fssss." },
@@ -417,7 +417,7 @@ export const CARD = [
   },
   {
     id: "yeti", name: "Yeti", nick: "The Big One", stars: 5, model: bare(M.yeti, [0, 6, 6, 5, 33, 18]), big: 1.0, tall: 2.28, head: 0.79, body: 0.42, rad: 0.5, rh: 0.33, rb: 0.44, wide: 0.95, shoulder: 0.6,
-    hp: 130, power: 0.92, tempo: 0.95, block: 0.22, slip: 0, speed: 0.75, weight: 4, wit: 0.5, gap: [0.6, 1.4], grip: 2, gloves: 0x8fb4d9, arms: 0xdfe8f5, pitch: 92,
+    hp: 130, power: 1.02, tempo: 0.95, block: 0.22, slip: 0, speed: 0.75, weight: 4, wit: 0.5, gap: [0.6, 1.4], grip: 2, gloves: 0x8fb4d9, arms: 0xdfe8f5, pitch: 92,
     about: "Undefeated. Gentle. Mostly undefeated.",
     hint: ["The bigger they are, the more there is to hit in the middle.", "The head's out of reach, so work the body until the big one bows, then hit the head. Step right back from the slam."],
     lines: { start: "...hello, small one.", win: "Sorry. You are small.", lose: "Good... punch... small one.", dazed: "Ooh.", down: "Nap." },
