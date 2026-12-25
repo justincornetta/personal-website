@@ -183,7 +183,7 @@ function place(n, p) {
   if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z);
 }
 // loudness balance, measured: small sounds up, so everything carries outdoors
-const GAIN = { step: 2.2, squeak: 1.8, crumble: 2.4, build: 2, flame: 1.7, peel: 2.4, slosh: 2, squirt: 2, clink: 2, beepboop: 1.9, fuse: 1.7, giggle: 2, hush: 1.8, throw: 2.6, splat: 1.7, land: 2.6, crackle: 2, whistle: 1.6, burst: 1.7, bell3: 0.75, ding: 0.55, boom: 0.85, pistol: 0.8, rifle: 0.62, shotgun: 0.8, pump: 0.7, cock: 0.6, magout: 0.7, magin: 0.7, chip: 1.6, snowhit: 1.6, crack: 1.5, squish: 2, gib: 1.1, shatter: 1.7, blast: 1.2, growl: 1.3, spit: 1.6, flame2: 1.7, roar: 1.25, roar2: 1.5, popcorn: 1.4, rise: 1.7, whirr: 1.8, tick2: 1.4, fuse2: 1.5, clank: 1.3, hurt: 0.8, heart: 0.9, wave: 0.7, thud: 1.1, ping: 2.4, swing: 2.2 };
+const GAIN = { step: 2.2, squeak: 1.8, crumble: 2.4, build: 2, flame: 1.7, peel: 2.4, slosh: 2, squirt: 2, clink: 2, beepboop: 1.9, fuse: 1.7, giggle: 2, hush: 1.8, throw: 2.6, splat: 1.7, land: 2.6, crackle: 2, whistle: 1.6, burst: 1.7, bell3: 0.75, ding: 0.55, boom: 0.85, pistol: 0.8, rifle: 0.62, shotgun: 0.8, pump: 0.7, cock: 0.6, magout: 0.7, magin: 0.7, chip: 1.6, snowhit: 1.6, crack: 1.5, squish: 2, gib: 1.1, shatter: 1.7, blast: 1.2, growl: 1.3, spit: 1.6, flame2: 1.7, roar: 1.25, roar2: 1.5, popcorn: 1.4, rise: 1.7, whirr: 1.8, tick2: 1.4, fuse2: 1.5, clank: 1.3, kettle: 2.1, hiss: 1.9, lid: 1.8, glass: 2.6, shake: 1.6, hurt: 0.8, heart: 0.9, wave: 0.7, thud: 1.1, ping: 2.4, swing: 2.2 };
 function at(p, fn, secs = 4, gain = 1) {
   if (!ctx || !on || ctx.state !== "running") return;
   const n = p ? panner(p) : master, v = ctx.createGain();
@@ -298,7 +298,7 @@ export const Sound = {
     tune = name; bars = 0;
     if (!ctx || !tree) return;
     if (music) music.disconnect();
-    if (name.startsWith("carol") || name === "hall") { music = ctx.createGain(); music.gain.value = 0.5; music.connect(master); } else music = panner(tree, name === "jingle" ? 9 : 4.5, name === "jingle" ? 0.6 : 0.75);
+    if (name.startsWith("carol") || name === "hall") { music = ctx.createGain(); music.gain.value = name === "hall" ? 0.8 : 0.5; music.connect(master); } else music = panner(tree, name === "jingle" ? 9 : 4.5, name === "jingle" ? 0.6 : 0.75);
     nextAt = ctx.currentTime + (name === "wish" ? 0.6 : 0.3);
   },
   listen(pos, fwd, up) {

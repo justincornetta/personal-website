@@ -73,7 +73,12 @@ export class Host {
     for (const q of groups) q.traverse((o) => o.geometry && o.material && all.push(o));
     root.scale.setScalar(1e-4); this.kit.scene.add(root);
     for (let i = 0; i < all.length; i += 5) {
-      const specks = all.slice(i, i + 5).map((o) => (o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, o.material, 1) : new THREE.Mesh(o.geometry, o.material)));
+      const specks = all.slice(i, i + 5).map((o) => {
+        if (!o.isInstancedMesh) return new THREE.Mesh(o.geometry, o.material);
+        const m = new THREE.InstancedMesh(o.geometry, o.material, 1);
+        if (o.instanceColor) m.setColorAt(0, new THREE.Color()); // tinted copies have a shader of their own
+        return m;
+      });
       for (const m of specks) { m.frustumCulled = false; root.add(m); }
       await this.kit.breathe();
       for (const m of specks) if (m.isInstancedMesh) m.dispose();
