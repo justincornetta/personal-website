@@ -20,6 +20,7 @@ const SOLID = {
   living: [[[-3.30, 0, -3.30], [3.30, 2.76, 2.32]], [[-3.36, 0, -2.05], [-2.92, 2.0, -0.55]], [[-3.15, 0, 0.35], [-2.35, 0.72, 1.15]]],
   vault: [[[-1.62, 0, -9.0], [1.62, 3.06, 2.12]], [[-0.45, 0, -3.72], [0.45, 0.66, -2.88]]],
   terminal: [[[-7.4, 0, -6.6], [7.4, 4.15, 2.92]]], cyber: [[[-9, 0, -9], [9, 30, 9]]],
+  theater: [[[-4.65, -0.35, -3.45], [4.65, 3.95, 4.35]], [[-4.7, -0.4, -4.5], [4.7, 0, -1.0]]],
 };
 const a = new V3(), b = new V3(), c = new V3(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), UP = new V3(0, 1, 0);
 /** distance from a point to the line between two others; leaves the nearest place in `out` */
@@ -58,7 +59,7 @@ export class Toys {
   marks() { const S = this.film.shot, L = []; if (!S) return L; for (const w of S.actors) if (w.root.visible && w.head && w.root.scale.y > 0.2) L.push({ p: w.head, r: 0.17 * w.root.scale.x, a: w }); for (const w of S.targets || []) if (!w.on || w.on()) L.push({ p: w.o.getWorldPosition(w.p ||= new V3()).add(a.set(0, w.up ?? 0.14, 0)), r: w.r ?? 0.2, w }); return L; }
   splat(q, n, who) { q.st = 3; q.t = this.clock; q.n.copy(n); q.who = null; this.burst(q.p, 14, c.copy(q.v).multiplyScalar(-0.10)); Sound.play("splat", q.p, who ? 0.9 : 0.55, { rate: who ? 1.1 : 1.35 }); if (who) { const o = who.a ? who.a.b.head || who.a.b.top || who.a.root : who.w.o; q.who = o; o.updateWorldMatrix(true, false); q.off.copy(q.p); o.worldToLocal(q.off); if (who.a) { who.a.ow = performance.now(); this.poke(who.a, q.p); } else who.w.hit?.(q.p); } }
   step(q, dt) {
-    const S = this.film.shot, set = SOLID[this.film.def?.set] || SOLID.cyber, n = Math.max(1, Math.ceil((q.v.length() * dt) / 0.06)), d = dt / n;
+    const S = this.film.shot, room = SOLID[this.film.def?.set] || SOLID.cyber, set = S?.walls ? room.concat(S.walls(this.film.t)) : room, n = Math.max(1, Math.ceil((q.v.length() * dt) / 0.06)), d = dt / n;
     for (let i = 0; i < n; i++) {
       b.copy(q.p); q.v.y -= G * d; q.p.addScaledVector(q.v, d);
       for (const w of this.marks()) if (q.p.distanceTo(w.p) < w.r + 0.04) { c.copy(q.p).sub(w.p).normalize(); q.p.copy(w.p).addScaledVector(c, w.r * 0.92); return this.splat(q, c.clone(), w); }

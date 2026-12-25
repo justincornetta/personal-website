@@ -317,7 +317,90 @@ def hill():
     s.light((-6, 9, 4), "#a9bfff", 1500, 1.2).light((0, 2.6, -1.2), "#ffd9a0", 36, .5).light((-2.9, 1.4, -2.4), "#ffb45a", 26, .4).light((2.9, 1.4, -2.4), "#ffb45a", 26, .4).light((0, 14, -14), "#8fa9ff", 2600, 2)
     return s
 
-ALL = dict(office=(office, 1024), kitchen=(kitchen, 1024), cyber=(cyber, 1024), terminal=(terminal, 1024), vault=(vault, 1024), living=(living, 1024), hill=(hill, 1024))
+def theater():
+    """the curtain call: a little gilded theater. The stage is at y 0; the seats stand on a floor F below it"""
+    s = Set("theater"); q = np.random.default_rng(12); F = -.35; RED, DEEP, GILT, CREAM = "#8e2025", "#5d1519", "#cf9a35", "#d9c49a"; none = ((0, 0, 0), 0)
+    s.planks(-3.5, 3.5, -4.5, -1.0, w=.25, col="#95653a", gloss=.45)
+    # the lip of the stage, with shells for the footlights
+    s.group((0, F, -1.0), .10); s.box((0, F / 2 - .01, -1.0), (3.5, -F / 2 - .01, .03), "#7a4a28", .008, seg=.5, grain=0); s.box((0, -.012, -.985), (3.5, .024, .05), GILT, .012, seg=.6, gloss=.7); s.box((0, F + .03, -.965), (3.5, .03, .03), GILT, .010, seg=.6, gloss=.7)
+    for i in range(12): x = -3.2 + i * .582; s.box((x, F / 2 - .01, -.965), (.21, .085, .012), RED, .006, gloss=.2); s.ball((x, F / 2 - .01, -.952), .028, GILT, 10, (1, 1, .5), gloss=.8)
+    s.end()
+    for i in range(9):
+        x = -2.8 + i * .70; s.group((x, 0, -1.03), .55 + .03 * i)
+        for k in range(5): a = (k - 2) * .42; s.ball((x + np.sin(a) * .062, .028 + np.cos(a) * .040, -1.005), .040, GILT, 9, (.55, 1.25, .30), rot(0, 0, -a), gloss=.7)
+        s.ball((x, .034, -1.055), .026, "#ffe2a4", 9, glow=.75, emit=0); s.end()
+    # the great arch
+    for g in (1, -1):
+        s.group((g * 3.12, 0, -1.10), .15); s.box((g * 3.12, F / 2 + .09, -1.10), (.27, .27, .24), CREAM, .02, seg=.3); s.turn((g * 3.12, .20, -1.10), [(.235, 0), (.250, .03), (.235, .07), (.195, .10), (.185, .16), (.178, 1.2), (.168, 2.35), (.180, 2.42), (.205, 2.46), (.165, 2.50), (.200, 2.60), (.265, 2.70), (.265, 2.76), (1e-3, 2.76)], CREAM, 26, gloss=.35)
+        for y in (.27, 2.62): s.turn((g * 3.12, y, -1.10), [(.232, -.02), (.258, 0), (.232, .02)], GILT, 26, gloss=.8)
+        for k in range(20):   # a gilded vine climbs each pillar
+            f = k / 19; a = f * 9.4 + (0 if g > 0 else np.pi); y = .45 + f * 1.95; s.ball((g * 3.12 + np.sin(a) * .185, y, -1.10 + np.cos(a) * .185), .036, GILT, 7, (.5, 1.2, .9), rot(0, a, .7), gloss=.8)
+        s.end()
+    s.group((0, 3.1, -1.10), .25); s.box((0, 3.12, -1.10), (3.45, .17, .24), CREAM, .03, seg=.45, gloss=.3); s.box((0, 3.32, -1.08), (3.55, .045, .29), GILT, .02, seg=.6, gloss=.8); s.box((0, 2.945, -.90), (3.35, .022, .05), GILT, .010, seg=.6, gloss=.8)
+    # a gilded ear of corn between two bows, right in the middle
+    s.ball((0, 3.30, -.84), .30, DEEP, 26, (1.25, 1, .22), gloss=.4); s.turn((0, 3.30, -.80), [(.345, -.022), (.385, 0), (.345, .022)], GILT, 30, rot(np.pi / 2, 0, 0) @ np.diag([1.0, 1, 1]).astype(np.float32), gloss=.8)
+    for i in range(9):
+        for j in range(7): v = i / 8; w = np.sin((v * .86 + .10) * np.pi) ** .6 * .105; u = (j - 3) / 3; s.ball((u * w, 3.12 + v * .34, -.755 - .035 * u * u), .021, "#e9b43c", 7, (1, .95, .7), gloss=.7, jit=.1)
+    for g in (1, -1): s.ball((g * .10, 3.16, -.750), .125, "#7f9a4a", 10, (.42, 1.25, .30), rot(0, 0, -g * .42), gloss=.5); s.bow((g * .62, 3.18, -.80), .15, GILT)
+    s.end(); s.garland((-3.0, 2.98, -.84), (-.5, 2.98, -.84), .13, 27, pop=((-1.7, 3.0, -.9), .5)); s.garland((.5, 2.98, -.84), (3.0, 2.98, -.84), .13, 27, pop=((1.7, 3.0, -.9), .5))
+    # red velvet along the top, and tied back at the sides
+    def swag(u, w): k = (u * 6) % 1; d = .26 + .28 * 4 * k * (1 - k); return (-2.98 + 5.96 * u, 2.97 - w * d, -1.24 + .045 * np.sin(w * 15 + 1.5 * np.cos(k * 6.28)) + .06 * w)
+    s.sheet(lambda u, w: swag(1 - u, w), 84, 11, RED, knit=.45, gloss=.10, sss=.1, dent=.004, pop=((0, 3.0, -1.2), .3))
+    for i in range(73): u = i / 72; x, y, z = swag(min(u, .9999), 1.0); s.ball((x, y - .018, z + .004), .026, GILT, 5, (.8, 1.5, .8), gloss=.6, pop=((0, 3.0, -1.2), .3))
+    for i in range(1, 6): s.ball((-2.98 + 5.96 * i / 6, 2.72, -1.17), .055, GILT, 10, (.7, 1.6, .7), gloss=.7, pop=((0, 3.0, -1.2), .3))
+    for g in (1, -1):
+        def leg(u, w, g=g): t = 1 - w; pin = np.exp(-((t - .40) / .16) ** 2); inner = 2.10 + .62 * pin + .10 * t; x = 3.0 - (3.0 - inner) * u; return (g * x, 2.92 * (1 - w) + .01, -1.42 + .070 * np.sin(u * 27 + w * 1.5) * (1 - .55 * pin) - .12 * u * (1 - pin) + .05 * pin)
+        s.sheet(leg if g < 0 else (lambda u, w, g=g: leg(1 - u, w, g)), 42, 13, RED, both=True, knit=.45, gloss=.10, sss=.1, dent=.004, pop=((g * 3, 0, -1.4), .35)); s.tube([(g * (3.02 - .30 * f), 1.17 - .10 * np.sin(f * 3.14), -1.36 + .08 * np.sin(f * 3.14)) for f in np.linspace(0, 1, 7)], .026, GILT, 7, gloss=.7, pop=((g * 3, 1, -1.4), .5)); s.ball((g * 2.74, 1.02, -1.29), .045, GILT, 9, (.8, 1.9, .8), gloss=.7, pop=((g * 3, 1, -1.4), .5))
+    # behind it all: a velvet night full of stars, a snowy hill cut from board, two trees
+    s.sheet(lambda u, w: (3.45 - 6.9 * u, 3.72 * (1 - w), -4.42 + .075 * np.sin(u * 66 + .8 * np.sin(w * 3)) * (.55 + .45 * w)), 110, 6, "#26396f", knit=.45, gloss=.12, dent=.004, pop=((0, 0, -4.4), .15))
+    # dark velvet closes off the wings and the flies
+    for g in (1, -1): s.sheet(lambda u, w, g=g: (g * (3.46 + .035 * np.sin(u * 60)), 4.12 * (1 - w), -1.16 - 3.3 * (u if g > 0 else 1 - u)), 60, 5, "#3b1a22", knit=.45, gloss=.08, dent=.004, pop=((g * 3.4, 0, -2.6), .1))
+    s.sheet(lambda u, w: (3.46 - 6.92 * u, 4.12 - (1.30 + .05 * np.cos(u * 50)) * w, -2.86 + .040 * np.sin(u * 84)), 120, 4, "#1d2b57", knit=.45, gloss=.10, dent=.004, pop=((0, 4, -2.8), .2)); s.tube([(-3.44 + 6.88 * k / 60, 2.80 - .05 * np.cos((1 - k / 60) * 50), -2.835 + .040 * np.sin((1 - k / 60) * 84)) for k in range(61)], .018, GILT, 5, gloss=.7, pop=((0, 4, -2.8), .2))
+    for i in range(46):
+        x, y = q.uniform(-3.2, 3.2), 1.15 + 1.95 * q.uniform() ** .8; r = q.uniform(.016, .040); s.ball((x, y, -4.31), r, "#ffe3a0", 6, (1, 1, .4), glow=.8, pop=((x, y, -4.3), .7 + .4 * q.uniform()))
+    s.group((1.65, 2.35, -4.3), .6); s.ball((1.65, 2.38, -4.30), .30, "#ffe9b8", 24, (1, 1, .18), glow=.62); s.end()
+    for k, (z, c, a, y0) in enumerate(((-4.22, "#a9bbdf", 1.7, .62), (-4.06, "#ccd8ee", 0, .36))):
+        P = [(-3.45 + 6.9 * i / 60, y0 + .16 * np.sin(i * .16 + a) + .07 * np.sin(i * .37 + a * 2)) for i in range(61)]; s.sheet(lambda u, w, P=P, z=z: (P[60 - int(round(u * 60))][0], P[60 - int(round(u * 60))][1] * (1 - w), z), 60, 2, c, sss=.3, dent=.004, glow=(.10, .16)[k], emit=0, pop=((0, 0, z), .25 + .1 * k)); s.tube([(x, y, z) for x, y in P[::2]], .026, "#eef3fc", 6, sss=.3, pop=((0, 0, z), .25 + .1 * k))
+    for x, y, w, c in ((-1.35, .40, .13, "#8a4a33"), (-.92, .36, .10, "#5f6f8a"), (.55, .33, .12, "#7c3b36"), (.98, .37, .10, "#7a6a4a"), (1.42, .42, .12, "#4f6a5a")):   # a sleepy village
+        s.group((x, y, -4.13), .55 + .1 * abs(x)); s.box((x, y + w * .55, -4.13), (w, w * .75, .035), c, .008, seg=.1); [s.box((x + g * w * .52, y + w * 1.55, -4.115), (w * .70, w * .13, .05), "#dfe7f5", .010, rot(0, 0, -g * .62), seg=.1, sss=.3) for g in (1, -1)]
+        [s.box((x + g * w * .45, y + w * .62, -4.092), (w * .20, w * .26, .006), "#ffd27a", .003, glow=.8, emit=0) for g in (1, -1)]; s.end()
+    for g, h, sd in ((1, 1.95, 21), (-1, 2.15, 22)): s.tree((g * 2.62, 0, -3.62), h, .62, lights=30, balls=14, seed=sd, dens=.40, snow=0)
+    for x, z, h, c in ((-2.05, -3.80, (.17, .13, .15), "#a92b30"), (-2.95, -3.10, (.13, .16, .13), "#2f6b45"), (2.05, -3.86, (.16, .12, .16), "#3d5a8a"), (2.98, -3.12, (.14, .14, .13), "#a92b30"), (2.22, -3.55, (.10, .09, .10), "#2f6b45")): s.gift((x, 0, z), h, c, ry=x, delay=.75)
+    # the hall: carpet, walls, two boxes with a lamp each, a chandelier
+    s.box((0, F - .03, 1.7), (4.7, .03, 2.75), "#6b2024", .01, seg=.6, knit=.9, gloss=0, pop=none); H = 4.0; WL = "#6e3430"
+    for g in (1, -1):
+        s.wall(*(((4.7, -1.05), (4.7, 4.4)) if g > 0 else ((-4.7, 4.4), (-4.7, -1.05))), H, WL, y0=F); s.box((g * 4.05, H / 2 - .2, -1.05), (.62, H / 2 + .2, .05), WL, .01, seg=.4, dent=.01, pop=((g * 4, 0, -1), .05)); s.box((g * 4.63, F + .52, 1.7), (.03, .03, 2.7), GILT, .01, seg=.6, gloss=.7, pop=((g * 4.6, 0, 1.7), .1))
+        for z in (.35, 2.35):
+            s.group((g * 4.65, .95, z), .35); s.turn((g * 4.62, 1.02, z), [(.10, -.30), (.30, -.24), (.52, -.10), (.60, 0), (.60, .36), (.625, .39), (.60, .42), (.55, .42)], CREAM, 20, gloss=.3); s.turn((g * 4.62, 1.02, z), [(.60, .0), (.625, .015), (.60, .03)], GILT, 20, gloss=.8)
+            for k in range(7): a = -np.pi / 2 * g + (k - 3) * .40; s.ball((g * 4.62 + np.sin(a) * .605, 1.20, z + np.cos(a) * .605), .055, RED, 9, (1.3, 1.5, .5), rot(0, a, 0), knit=.5); s.ball((g * 4.62 + np.sin(a + .2) * .61, 1.30, z + np.cos(a + .2) * .61), .022, GILT, 7, gloss=.8)
+            for e in (-.52, .52): s.sheet(lambda u, w, e=e: (g * 4.60 - g * (.02 + .03 * np.sin(u * 24)), 2.95 - 1.55 * w, z + e + (u - .5) * (.34 - .16 * np.sin(w * 3.1))), 20, 6, RED, both=True, knit=.45, dent=.004)
+            s.box((g * 4.60, 3.02, z), (.06, .08, .80), GILT, .02, seg=.4, gloss=.7); s.end(); s.lamp((g * 4.45, 1.36, z), .26, R=.09); s.light((g * 4.25, 1.75, z), "#ffb860", 7, .10)
+    s.wall((4.7, 4.4), (-4.7, 4.4), H, WL, y0=F); s.box((0, H + .03, 1.7), (4.8, .04, 2.8), "#4a2a26", .01, seg=.7, dent=.01, pop=none); s.box((0, 3.68, -1.02), (4.6, .34, .05), WL, .01, seg=.5, dent=.01, pop=none)
+    s.group((0, 3.9, 1.5), .5); s.cyl((0, 3.72, 1.5), .012, .28, GILT, seg=8); s.turn((0, 3.40, 1.5), [(1e-3, -.10), (.05, -.08), (.07, 0), (.03, .06), (.06, .12), (1e-3, .14)], GILT, 16, gloss=.8)
+    for k in range(10): a = k * .6283; X, Z = np.sin(a) * .46, 1.5 + np.cos(a) * .46; s.tube([(np.sin(a) * .05, 3.38, 1.5 + np.cos(a) * .05), (np.sin(a) * .26, 3.30, 1.5 + np.cos(a) * .26), (X, 3.40, Z)], .011, GILT, 5, gloss=.8); s.cyl((X, 3.44, Z), .012, .035, "#efe6d0", seg=8, b=.003); s.ball((X, 3.50, Z), .020, "#ffe2a4", 8, (.8, 1.5, .8), glow=.9)
+    s.end()
+    # velvet seats, and quiet people at the back
+    def seat(x, z, y=F): s.group((x, y, z), .4 + .04 * abs(x)); k = dict(knit=.6, gloss=.08); s.box((x, y + .42, z), (.235, .060, .225), RED, .035, seg=.30, **k); s.box((x, y + .74, z + .235), (.235, .30, .050), RED, .040, rot(.10, 0, 0), seg=.32, **k); s.box((x, y + 1.05, z + .27), (.20, .028, .036), GILT, .015, gloss=.7); [s.box((x + g * .275, y + .30, z + .02), (.026, .30, .21), "#5b3420", .015, seg=.3, gloss=.3) for g in (1, -1)]; s.end()
+    for x in (-2.76, -2.10, -1.44, -.80, .80, 1.44, 2.10, 2.76): seat(x, .62)
+    for r, z in ((0, 1.75), (1, 2.75)):
+        s.box((0, F + .06 + .06 * r, z + .55 * (r + 1)), (4.6, .06 + .06 * r, .95), "#5d1c20", .01, seg=.7, knit=.9, pop=none)
+        for i in range(9): x = (i - 4) * .74 + (.37 if r else 0); seat(x, z, F + .12 * (r + 1))
+        for i in range(9):   # snow people, ginger people, bears
+            x = (i - 4) * .74 + (.37 if r else 0); y = F + .12 * (r + 1) + .48; kind = (i * 5 + r * 3) % 4
+            if (i + r) % 5 == 4: continue
+            c = ("#ccd5e2", "#8f5527", "#6f4526", "#2f6b45")[kind]; s.group((x, y, z), .7 + .05 * i); s.ball((x, y + .22, z), .21, c, 10, (1, 1.15, .8), knit=(0, 0, .5, .8)[kind], sss=.4 if kind == 0 else 0); hy = y + .60; hc = c if kind != 3 else "#c98d69"; s.ball((x, hy, z), .155, hc, 12, (1, 1, .9 if kind != 1 else .6), knit=.5 if kind == 2 else 0, sss=.4 if kind == 0 else 0)
+            [s.ball((x + g * .055, hy + .03, z - (.136 if kind != 1 else .09)), .017, "#23262b", 7, gloss=.8) for g in (1, -1)]; s.ball((x, hy - .01, z - (.15 if kind != 1 else .095)), .022, ("#d9702a", "#e6ddcd", "#23262b", "#cf7d68")[kind], 8, (1, 1, 2.6 if kind == 0 else 1), gloss=.4)
+            if kind == 0: s.cyl((x, hy + .15, z), .16, .010, "#23262b", seg=16); s.cyl((x, hy + .24, z), .10, .085, "#23262b", seg=16); s.turn((x, hy + .175, z), [(.103, -.016), (.106, 0), (.103, .016)], "#b23a3a", 16)
+            if kind == 2: [s.ball((x + g * .11, hy + .125, z), .055, c, 9, (1, 1, .6), knit=.5) for g in (1, -1)]
+            if kind == 3: s.turn((x, hy + .08, z), [(.140, 0), (.120, .08), (.06, .22), (.015, .34)], "#2f6b45", 14, knit=.8); s.ball((x, hy + .43, z), .028, GILT, 8, gloss=.8); s.turn((x, hy + .08, z), [(.140, -.022), (.165, 0), (.140, .022)], "#e6ddcd", 14, knit=1)
+            if kind == 1: s.tube([(x - .06, hy - .055, z - .092), (x, hy - .080, z - .098), (x + .06, hy - .055, z - .092)], .008, "#e6ddcd", 5)
+            [s.tube([(x + g * .16, y + .33, z - .02), (x + g * .20, y + .24, z - .14), (x + g * .05, y + .30, z - .24)], .040, c, 5) for g in (1, -1)]; s.end()
+    # light: a warm wash from the front, footlights, blue from above the backdrop, the chandelier
+    s.light((-1.8, 3.3, 1.2), "#ffd9a4", 150, .30, "SPOT", at=(-.4, .2, -2.6), area=(1.25, 1)).light((1.8, 3.3, 1.2), "#ffcf96", 150, .30, "SPOT", at=(.4, .2, -2.6), area=(1.25, 1)).light((0, 2.75, -1.7), "#ffc27a", 24, .25).light((-1.2, 3.0, -3.45), "#6f8cff", 11, .4).light((1.2, 3.0, -3.45), "#6f8cff", 11, .4).light((0, 3.15, 1.5), "#ffc988", 34, .30).light((0, 3.3, 3.4), "#ffb870", 9, .3)
+    for x in (-2.4, -.8, .8, 2.4): s.light((x, .10, -1.13), "#ffc060", 3.4, .08)
+    return s
+
+ALL = dict(office=(office, 1024), kitchen=(kitchen, 1024), cyber=(cyber, 1024), terminal=(terminal, 1024), vault=(vault, 1024), living=(living, 1024), hill=(hill, 1024), theater=(theater, 1024))
 if __name__ == "__main__":
     out, final = sys.argv[1], "--final" in sys.argv; names = [a for a in sys.argv[2:] if a[0] != "-"] or list(ALL)
     for n in names:

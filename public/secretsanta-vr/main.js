@@ -87,7 +87,7 @@ function poke(t, h) { if ((t.a.busy || 0) > clock) return; t.a.busy = clock + 0.
 const toys = new Toys({ scene, film, buzz, sparkle, poke: (a, at) => { poke({ a, at }); for (const h of hands) buzz(h, 0.3, 40); } });
 
 /* ---------------------------------------------------------------- the board with choices */
-const W = 1600, H = 1000, chapters = FILM.slice(1), names = { s1: "The plan", s2: "Gift experts", s3: "No tea", s4: "No soup", s5: "So sad", s6: "Ding!", s7: "December 23", s8: "Bargains", s9: "Too late", s10a: "Stowaway", s10b: "Lasers", s11: "The decoy", s12: "So much tape", s13: "Christmas Eve" };
+const W = 1600, H = 1000, chapters = FILM.slice(1), names = { s1: "The plan", s2: "Gift experts", s3: "No tea", s4: "No soup", s5: "So sad", s6: "Ding!", s7: "December 23", s8: "Bargains", s9: "Too late", s10a: "Stowaway", s10b: "Lasers", s11: "The decoy", s12: "So much tape", s13: "Christmas Eve", bow: "Curtain call" };
 const rects = [["Keep watching", "resume", "#1f4d3a"], ["Next scene", "next", "#b23a3a"], ["Start over", "over", "#b23a3a"], ["Leave", "leave", "#5a5048"]].map(([t, act, c], i) => ({ t, act, c, x: 70, y: 210 + i * 178, w: 430, h: 144 }));
 chapters.forEach((d, i) => rects.push({ act: "scene", i: i + 1, t: names[d.id], d, x: 570 + (i % 4) * 246, y: 150 + ((i / 4) | 0) * 206, w: 228, h: 188 }));
 const board = (() => {

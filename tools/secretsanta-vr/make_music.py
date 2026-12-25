@@ -309,6 +309,40 @@ def family(c):
   c.gliss("pizz", 41.3, 41.75, "C5", "C3", key=0, v=60); c.note("tuba", 41.85, "C2", .3, 90); c.note("cbp", 41.85, "C2", .4, 106); c.mel(("pizz", "bn"), Grid(42.35, bpm=110), "G3:.5' E3:.25' C3:.5'", v=70)
   Z = Grid(43.9, bpm=230); LZ = "G4:.5 G4 | A4:1 D5 B4 | C5:1.8"; c.mel(("vn1", "tpt", "glock"), Z, LZ, tr=0, v=92, art=.85); c.mel(("vn2", "hn"), Z, LZ, tr=-12, v=84, art=.85); c.pad(Z, c.prog("Dm:1 G7:2 C:1.6", at=1), parts=("va", "tbn", "tbn"), lo=48, hi=69, v=80, bass="cb"); c.drum(Z, ["x...x...x..."], [83], at=1, reps=2, kit="ork", v=60); c.note("ork", Z(4), 57, 2.5, 92); c.roll(Z(4), Z(4) + .9, "C3", 96, 60); c.hit(46.55, "C", 116, .25, crash=True)
 
+@cue("bow", 54.6)
+def bow(c):
+  # the curtain call. The band plays at 200, a bar is 1.2 s, and somebody walks on every third bar
+  b = lambda n: 2.5 + 1.2 * n; G = lambda n: Grid(b(n), bpm=200)
+  # they are still tuning when the lights go down
+  c.note("ob", .05, "A4", 1.15, 62); [c.note(i, .30 + .11 * k, n, 1.25 - .11 * k, 54) for k, (i, n) in enumerate((("vn1s", "A4"), ("vn1s", "E5"), ("vas", "D4"), ("vas", "A3"), ("vcs", "D3"), ("vcs", "A2")))]
+  c.roll(1.25, 2.48, "G2", 24, 116); c.drum(Grid(1.25, bpm=60 / .30), ["o" * 16], [38], kit="ork", v=64); c.gliss("harp", 1.95, 2.48, "D4", "G6", key=7, v=76)
+  c.hit(2.5, "G", 112, .5, crash=True); c.mel(("tpt", "hn"), G(0), "r:1 G4:.5' B4' D5:1 G5:1.5", v=94); c.pad(G(0), c.prog("G:4"), v=70); c.gliss("glock", 3.0, 3.6, "G5", "G6", key=7, v=50)
+  # the cops, still looking: Rossini's galop
+  T = "D4:.5' D4' D4:1' D4:.5' D4' D4:1' D4:.5' D4' G4:1' A4' B4' D4:.0" .rsplit(" ", 1)[0]; c.mel(("vn1", "cl", "xyl"), G(1), T, tr=12, v=84); c.mel(("vn2",), G(1), T, v=74); c.oom(G(1), c.prog("G:8"), v=74, bass="tuba", parts=("vn2p", "vap", "hn"), art=.35); c.drum(G(1), ["x.xxx.xxx.xxx.x.x...x...x...x..."], [38], kit="ork", v=52)
+  c.mel(("vn1", "tpt", "xyl"), G(3), "B4:1> A4:.5' F#4' G4:1>", tr=12, v=92); c.mel(("tbn", "bn"), G(3), "D3:1 D3:.5 D3 G2:1", v=88); c.note("tuba", G(3)(2), "G1", .4, 100); c.note("timp", G(3)(2), "G2", .6, 100); c.mel("pizz", G(3), "r:3 D4:.5' D5:.5'", v=70)
+  # dashing through the snow, on the smallest violin in the world
+  c.mel("violin", G(4), "D5:1 B5 A5 G5 D5:3.4", v=88, art=1.02); c.bend("violin", (0, 0), (b(4) + 1.45, 0), (b(4) + 1.6, .25), (b(4) + 1.75, -.1), (b(4) + 1.9, .2), (b(4) + 2.1, 0), (b(4) + 2.4, 0), (60, 0))
+  # and the band answers
+  P1, P2 = c.prog(JINGC), c.prog(JINGEC); c.gliss("harp", b(6) - .32, b(6) - .02, "D4", "D6", key=7, v=70)
+  c.mel(("fl", "glock"), G(6), JING, tr=12, v=82, art=.9); c.mel(("cl", "pizz"), G(6), JING, v=70, art=.8); c.oom(G(6), P1, v=72); c.drum(G(6), ["x...o..."], [83], reps=16, kit="ork", v=54); c.drum(G(6), ["....x.......x..."], [54], reps=8, kit="kit", v=40)
+  c.mel(("vn1", "vn2"), Grid(b(9), bpm=200), " ".join(JING.split()[12:]), tr=0, v=76, art=.95); c.pad(Grid(b(12), bpm=200), c.prog("A7:4 D7:4"), parts=("vn2s", "vas", "vcs"), v=62, bass=None); c.mel("hn", Grid(b(10), bpm=200), "C4:4 B3:4 C#4:4 C4:2 D4", v=66); c.roll(b(13.4), b(14), "D3", 30, 96); c.gliss("harp", b(13.5), b(14) - .03, "D4", "D7", key=7, v=78)
+  c.mel(("vn1", "tpt"), G(14), JINGE, v=88, art=.9); c.mel(("picc", "fl", "xyl"), G(14), JINGE, tr=12, v=74, art=.7); c.mel(("vn2", "hn"), G(14), JINGE, tr=-12, v=76, art=.9); c.oom(G(14), P2, v=80, bass="tuba", parts=("va", "vap", "tbn"), art=.4); c.note("ork", b(14), 57, 2, 82); c.drum(G(14), ["x...o..."], [83], reps=16, kit="ork", v=58); c.drum(G(14), ["....x.......x..."], [38], reps=8, kit="ork", v=50); c.drum(G(15), ["x.xxx.xx"], [77], reps=6, kit="ork", v=60)
+  c.pad(G(18), c.prog("C:4 G:4 D7:4 G:4"), parts=("vn2s", "vas", "vcs"), hi=79, v=72); c.pad(G(18), c.prog("C:4 G:4 D7:4 G:4"), parts=("choir",) * 3, lo=55, hi=77, v=62, bass=None); c.arp("harp", G(18), c.prog("C:4 G:4 D7:4 G:2"), step=.5, lo=60, hi=90, v=62, shape="wave"); c.mel("vn1s", G(18), "C6:1 C6 C6:1.5 C6:.5 C6:1 B5 B5 B5:.5 B5 D6:1 D6 C6 A5 G6:3", v=74)
+  # Justin's button
+  c.mel(("vn1", "cl"), G(22), "D5:.5' E5' F#5' G5' A5:1' F#5:1' G5:1.6>", v=90); c.mel(("vc", "bn"), G(22), "D3:1' C3' B2' D3' G2:1.6>", v=86); c.oom(G(22), c.prog("D7:4"), v=74, every=1, off=.5, five=False); c.hit(b(23), "G", 104, .4); c.mel(("pizz",), G(23), "r:2 G3:.5' r D3:.5' r", v=70)
+  # a suitcase, all by itself: the Sugar Plum Fairy again
+  S = G(24); c.mel(("pizz", "vcp"), S, "E3:.5' r B3' r " * 6, v=70); c.mel("cel", Grid(b(24.5), bpm=200), PLUM, tr=12, v=80, art=.8, stop=b(27) - .1); c.mel("bn", S, "r:6 E3:.5 D3 C#3:1 r:2 E3:.5 D3 C#3:1", v=66); c.note("tuba", b(27) - .05, "B1", .25, 80)
+  c.drum(Grid(34.60, bpm=60 / .28), ["ooooxxxxxxXX"], [38], kit="ork", v=70); c.roll(34.6, 35.44, "D3", 30, 116); c.gliss("picc", 35.5, 35.95, "G5", "G6", key=7, v=80, ring=.1); c.gliss("harp", 35.5, 35.98, "G4", "G7", key=7, v=84)
+  c.hit(36.02, "G", 120, .35, crash=True); c.hit(36.32, "C", 112, .22); c.hit(36.62, "G", 120, .55); c.mel(("tuba", "bn"), Grid(37.95, bpm=200), "D2:.5' D2' G1:1'", v=84, tr=12); c.note("wood", 38.27, "C5", .1, 90)
+  # who is left? You are
+  c.roll(38.5, 39.68, "D3", 24, 122); c.drum(Grid(38.5, bpm=60 / .30), ["ooooooooxxxxxxXX"], [38], kit="ork", v=66); [c.note(i, 38.5, n, 1.18, 84) for i, n in (("vn1t", "C6"), ("vn1t", "F#5"), ("vn2t", "A5"), ("vat", "D5"), ("vct", "C4"), ("cbt", "D2"))]; c.swell(("vn1t", "vn2t", "vat", "vct", "cbt"), (0, .1), (38.5, .12), (39.65, 1)); c.gliss("harp", 39.15, 39.67, "D4", "D7", key=7, v=88)
+  W = Grid(39.4, bpm=200); PW = c.prog(WISHC, at=1); c.mel(("vn1", "tpt"), W, WISH, tr=12, v=100, art=.95); c.mel(("fl", "picc", "glock"), W, WISH, tr=24, v=80, art=.9); c.mel(("vn2", "hn"), W, WISH, v=96, art=.95); c.oom(W, PW, meter=3, v=88, bass="tuba", parts=("va", "tbn", "tbn"), art=.5); c.pad(W, PW, parts=("choir",) * 4, lo=55, hi=81, v=84, bass="cb"); c.arp("harp", W, PW, step=.5, lo=60, hi=91, v=58, shape="wave"); c.note("ork", 39.7, 57, 2.5, 112); c.note("timp", 39.7, "G2", 1, 118)
+  [c.note("bells", W(1 + 3 * k), n, 1.6, 84) for k, n in enumerate(("G4", "C5", "A4", "D5", "B4", "E5", "A4", "G4"))]; [c.note("timp", W(1 + 3 * k), n, .7, 88) for k, n in enumerate(("G2", "C3", "A2", "D3", "G2", "E3", "D3", "G2"))]; c.drum(W, ["x.o.o."], [83], at=1, reps=16, kit="ork", v=58); c.drum(W, ["..x.x."], [38], at=1, reps=16, kit="ork", v=52); c.note("ork", W(13), 57, 2, 92)
+  # curtain
+  E = Grid(46.9, bpm=200); c.hit(46.9, "C", 108, .3); c.hit(47.2, "G", 108, .25); c.hit(47.5, "D7", 112, .28); c.hit(47.8, "G", 122, .9, crash=True); c.pad(Grid(47.8, bpm=60), c.prog("G:1.1"), parts=("choir",) * 4, lo=59, hi=83, v=92, bass=None); c.roll(47.8, 48.45, "G2", 70, 118); c.gliss("glock", 47.85, 48.4, "G5", "G7", key=7, v=60); c.hit(48.55, "G", 124, .22, low=31); c.note("ork", 48.55, 36, .5, 118); void = E
+  # shave and a haircut. He says the punch line, the cane says the rest
+  c.mel(("pizz", "bn"), Grid(49.32, bpm=240), "G4:1' D4:.5' D4' E4:1' D4:1'", v=78); c.mel(("pizz", "tuba", "xyl"), Grid(52.72, bpm=200), "F#3:1' G3:1'", v=108); c.note("timp", 53.02, "G2", .6, 112); c.note("ork", 53.02, 36, .4, 96)
+
 def render(name):
   f, dur, lufs, o = CUES[name]; c = Cue(name, dur, seed=sum(map(ord, name))); f(c); stems = {i: c.stem(i) for i in c.ev}; y = c.mix(stems, lufs, **{k: v for k, v in o.items() if k in ("tail",)}); np.save(f"/tmp/w/mus/{name}.npy", y) if os.path.isdir("/tmp/w/mus") else None
   if o.get("loop"):

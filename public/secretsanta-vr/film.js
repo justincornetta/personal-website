@@ -22,6 +22,7 @@ export const LOOK = {
   terminal: { gain: 3.7, tint: [0.94, 0.96, 1.0], key: [[2.6, 4.0, 0.2], [4.0, 3.3, 2.5], 0.05], more: [[[-3.5, 3.4, -3], [1.4, 1.15, 0.85], 0.10], [[5.2, 3.2, -4], [1.5, 1.2, 0.85], 0.10], [[1, 2.2, -8], [0.4, 0.6, 1.3], 0.1]], sky: [0.36, 0.34, 0.34], ground: [0.27, 0.22, 0.18], rim: [0.35, 0.42, 0.62], at: [2.6, 0.4, -2.4], fov: 104, far: 14 },
   vault: { gain: 11, key: [[0.1, 2.85, -1.2], [2.9, 2.0, 1.2], 0.10], more: [[[0, 1.9, -3.3], [2.0, 1.35, 0.6], 0.4], [[0, 2.4, -7.6], [0.6, 0.8, 1.6], 0.12], [[-1.4, 0.4, -0.8], [1.2, 0.15, 0.1], 0.8]], sky: [0.22, 0.19, 0.18], ground: [0.18, 0.13, 0.10], rim: [0.40, 0.42, 0.62], at: [0, 0.6, -2.6], fov: 96, far: 12 },
   living: { gain: 6.2, tint: [0.94, 0.95, 1.0], key: [[-0.1, 2.55, 0.7], [3.5, 2.45, 1.45], 0.08], more: [[[-2.3, 0.55, -2.4], [2.8, 1.25, 0.35], 0.5], [[1.2, 1.3, -1.8], [1.4, 0.95, 0.4], 0.5], [[2.7, 1.4, -1.6], [2.0, 1.35, 0.65], 0.6]], sky: [0.36, 0.29, 0.23], ground: [0.28, 0.18, 0.11], rim: [0.45, 0.38, 0.45], at: [0, 0.7, -1.4], fov: 96 },
+  theater: { gain: 6.0, tint: [0.97, 0.96, 1.0], key: [[0.3, 3.0, 0.9], [4.6, 3.7, 2.5], 0.07], more: [[[-2.6, 2.6, -0.4], [2.2, 1.6, 0.9], 0.25], [[2.8, 2.4, -3.9], [0.7, 0.9, 2.0], 0.25], [[0, 0.15, -0.9], [1.0, 0.7, 0.35], 0.6]], sky: [0.34, 0.29, 0.29], ground: [0.28, 0.18, 0.12], rim: [0.42, 0.44, 0.70], at: [0, 0.7, -2.6], fov: 92 },
   limbo: { gain: 1, key: [[0.6, 2.8, 1.2], [3.2, 2.5, 1.7], 0.06], more: [[[0, 1.4, 0.2], [1.2, 0.9, 0.5], 0.5], [[-2, 1, -2], [0.5, 0.5, 1.2], 0.2], [[2, 1, -2], [1.2, 0.8, 0.3], 0.2]], sky: [0.35, 0.33, 0.36], ground: [0.2, 0.16, 0.14], rim: [0.3, 0.3, 0.5], at: [0, 1.2, -1.5], fov: 60 },
 };
 
@@ -38,7 +39,7 @@ class Shot {
   actor(a) { this.actors.push(a); this.g.add(a.root); return a; }
   human(n, parts, o) { return this.actor(new Human(this.film.clay[n], parts, o)); }
   corn(parts, size, n = "cornbot") { return this.actor(new Corn(this.film.clay[n], parts, size)); }
-  dog() { return this.actor(new Dog(this.film.clay.commander)); }
+  dog(n = "commander") { return this.actor(new Dog(this.film.clay[n])); }
   puppet(n, parts) { const p = new Puppet(this.film.clay[n], parts); this.props.add(p.root); return p; }
   add(m, x = 0, y = 0, z = 0, ry = 0) { m.position.set(x, y, z); m.rotation.y = ry; this.props.add(m); return m; }
   tick(f) { this.ticks.push(f); return this; }
@@ -99,7 +100,7 @@ export class Film {
   }
   extras() { const S = this.snow; S.hill = snow(1500, [16, 8, 16], { size: 0.022, at: [0, 0, -3] }); S.office = snow(500, [7, 5, 4], { size: 0.03, at: [-1.4, -0.5, -5.0] }); S.kitchen = snow(700, [9, 5, 4], { size: 0.03, at: [0.6, -0.5, -5.2] }); S.living = snow(400, [6, 5, 4], { size: 0.03, at: [-0.7, -0.5, -5.8] }); S.terminal = snow(1400, [24, 9, 12], { size: 0.06, at: [0, -1, -13.4] }); S.vault = snow(500, [8, 6, 8], { size: 0.04, at: [0, 0, -11.6] }); for (const k in S) { S[k].visible = false; this.scene.add(S[k]); } }
   /** put the viewer on their mark, facing the action */
-  mark(at = [0, 0, 0]) { const [x, z, yaw] = at; const c = this.camera, vr = this.renderer.xr.isPresenting; if (vr) { const q = new THREE.Euler().setFromQuaternion(c.quaternion, "YXZ"); this.rig.rotation.y = yaw - q.y; const o = new V3(c.position.x, 0, c.position.z).applyAxisAngle(new V3(0, 1, 0), this.rig.rotation.y); this.rig.position.set(x - o.x, c.position.y < 1.38 ? 1.5 - c.position.y : 0, z - o.z); } else { this.rig.rotation.y = yaw; this.rig.position.set(x, 0, z); this.onMark?.(); } }
+  mark(at = [0, 0, 0]) { const [x, z, yaw, y = 0] = at; const c = this.camera, vr = this.renderer.xr.isPresenting; if (vr) { const q = new THREE.Euler().setFromQuaternion(c.quaternion, "YXZ"); this.rig.rotation.y = yaw - q.y; const o = new V3(c.position.x, 0, c.position.z).applyAxisAngle(new V3(0, 1, 0), this.rig.rotation.y); this.rig.position.set(x - o.x, y + (c.position.y < 1.38 ? 1.5 - c.position.y : 0), z - o.z); } else { this.rig.rotation.y = yaw; this.rig.position.set(x, y, z); this.onMark?.(); } }
   get def() { return this.defs[this.i]; }
   build(i) { this.shot?.close(); this.lk = null; this.i = i; this.shot = new Shot(this, this.defs[i]); this.t = 0; this.hi = 0; return this.shot; }
   /** book the sounds from time a until the next hold */

@@ -366,6 +366,16 @@ def _(): return at(1.9, *[(k * .21, osc(curve(.13, (0, 780 + 240 * (k % 2)), (.0
 @sfx("blink", 0.79)
 def _(): return at(.12, (0, modal(.1, [(1900, .012, 1), (3500, .008, .6)])), (0, bubble(700, .03, 1.5), .4))
 
+@sfx("applause", 1.0)
+def _():
+  d = 6.6; G = [bp(nz(.05), f, f * 2.6) * ex(.05, .006 + .005 * R.random()) * (900 / f) ** .2 for f in np.geomspace(620, 2100, 26)]; y = np.zeros(N(d)); go = env(d, (0, .15), (.45, 1), (3.9, 1), (5.4, .35), (d, 0))
+  for _ in range(64):
+    t, r, g, v = .5 * R.random() ** 1.5, .17 + .09 * R.random(), G[R.integers(26)], .3 + .7 * R.random() ** 2; stop = 3.6 + 2.8 * R.random()
+    while t < min(stop, d - .06): i = N(t); y[i:i + len(g)] += g * v * (.8 + .4 * R.random()); t += r * (1 + .05 * R.standard_normal())
+  woo = lambda k, L: vox(L, [(0, 300 * k), (.25, 520 * k), (L * .7, 560 * k), (L, 360 * k)], [(0, "W"), (.2, "U"), (L, "U")], [(0, 0), (.1, 1), (L * .7, .8), (L, 0)], .1)
+  fweet = np.sin(pi2 * np.cumsum(np.interp(T(.55), [0, .16, .24, .42, .55], [1500, 2500, 1900, 2900, 2300])) / SR) * env(.55, (0, 0), (.04, 1), (.18, .8), (.22, .2), (.28, 1), (.48, .8), (.55, 0))
+  return y * go * .32 + at(d, (.7, woo(1.0, .9), .30), (1.7, woo(1.35, .8), .22), (2.5, woo(.8, 1.0), .26), (1.25, fweet, .05), (3.1, fweet[::-1], .035))
+
 # ---- the air of each place, made to go round for ever
 def murmur(d, n=26):
   y = np.zeros(N(d))
@@ -382,6 +392,7 @@ BEDS = {
   "terminal": (12, .17, lambda d: rms(murmur(d), .9) + rms(lp(nz(d), 260), .45) + at(d, *[(t, modal(1.6, [(f, .4, 1), (f * 2, .2, .3)]), .22) for t, f in ((4.0, 784), (4.45, 622))])),
   "vault": (10, .1, lambda d: rms(lp(nz(d), 170), .8) + .3 * np.sin(pi2 * 50 * T(d)) + .16 * np.sin(pi2 * 150 * T(d) + np.sin(pi2 * .2 * T(d))) + at(d, *[(t, room(bubble(1200, .04), .8, .5), .2) for t in (3.2, 8.1)])),
   "living": (12, .13, lambda d: rms(lp(nz(d), 380) * (1 + .5 * lp(nz(d), 3) / .008 * .3).clip(.3, 2), .8) + grains(d, 13, lambda t: bp(nz(.02), 700, 7000) * ex(.02, .0015 + .004 * R.random()), lambda t: 3.0 * R.random() ** 4 + .3)),
+  "theater": (12, .08, lambda d: rms(murmur(d, 12), .6) + rms(lp(nz(d), 240), .45)),
   "limbo": (10, .09, lambda d: rms(band(d, [(0, 700), (5, 1500), (d, 700)], .5), .4) + sum(np.sin(pi2 * f * T(d) + 3 * np.sin(pi2 * r * T(d))) * .16 for f, r in ((196, .1), (293.7, .2), (392, .1), (587, .3)))),
 }
 
