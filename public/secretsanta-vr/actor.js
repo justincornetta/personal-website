@@ -69,6 +69,7 @@ class Actor {
       if (t < k.t) break; const f = typeof k.f === "string" ? FACES[k.f] : k.f, x = first || k.d <= 0 ? 1 : EASE.sm(clamp((t - k.t) / k.d)); first = false;
       for (const n in out.m) out.m[n] *= 1 - x; for (const n in f[0]) out.m[n] = (out.m[n] || 0) + f[0][n] * x; out.b = lerp(out.b, f[1], x); out.a = lerp(out.a, f[2], x); out.l = lerp(out.l, f[3], x);
     }
+    const w = this.oops(); if (w) { const f = FACES[w.u < 0.8 ? "shock" : "grin"]; for (const n in out.m) out.m[n] *= 1 - w.k; for (const n in f[0]) out.m[n] = (out.m[n] || 0) + f[0][n] * w.k; out.b = lerp(out.b, f[1], w.k); out.a = lerp(out.a, f[2], w.k); out.l = lerp(out.l, f[3], w.k); }
     return out;
   }
   speech(t) { // mouth shapes from the loudness of the line being said
@@ -83,7 +84,7 @@ class Actor {
     const get = (a) => { if (!a) return null; if (a === "you") return _c.copy(cam); if (a.head) return _c.copy(a.head); if (a.isObject3D) return a.getWorldPosition(_c); if (typeof a === "function") { const q = a(t); return q.isVector3 ? _c.copy(q) : _c.set(q[0], q[1], q[2]); } return _c.set(a[0], a[1], a[2]); };
     let have = false; const out = this._g || (this._g = new V3());
     for (const k of this.looks) { if (t < k.t) break; const p = get(k.at); let d; if (p) d = p.clone().sub(from).normalize(); else d = this.fwd.clone(); const x = have ? EASE.sm(clamp((t - k.t) / k.d)) : 1; if (!have) out.copy(d); else out.lerp(d, x).normalize(); have = true; }
-    return have ? out : out.copy(this.fwd);
+    if (!have) out.copy(this.fwd); const w = this.oops(); if (w) out.lerp(_c.copy(cam).sub(from).normalize(), w.k).normalize(); return out;
   }
   place(p, t) {
     const r = this.root, sh = p.shake; r.visible = p.vis > 0.5; r.position.set(p.pos[0] + (sh ? Math.sin(t * 61) * sh : 0), p.pos[1], p.pos[2] + (sh ? Math.cos(t * 53) * sh : 0)); r.rotation.set(p.tip[0], p.yaw, p.tip[2], "YXZ"); const pk = this.pk ? (performance.now() - this.pk) / 1000 : 9, q = (1 - p.squash) * (pk < 0.9 ? 1 + Math.sin(pk * 26) * 0.09 * (1 - pk / 0.9) : 1); r.scale.set(p.size / Math.sqrt(q), p.size * q, p.size / Math.sqrt(q)); this.fwd = (this.fwd || new V3()).set(Math.sin(p.yaw), 0, Math.cos(p.yaw));
@@ -92,6 +93,8 @@ class Actor {
   hm(v, t) { if (typeof v === "function") v = v(t); if (v.isObject3D) { v.getWorldPosition(_a); v = [_a.x, _a.y, _a.z, 1]; } if (!v[3]) return v; _a.set(v[0], v[1], v[2]).applyMatrix4(_n.copy(this.root.matrix).invert()); return [_a.x, _a.y, _a.z]; }
   arms(t, p) { this.root.updateMatrix(); const m = (v, q) => this.hm(v, q); p.aL = this.T.tr.aL.at(t, m); p.aR = this.T.tr.aR.at(t, m); }
   poke() { this.pk = performance.now(); }
+  /** hit by a snowball: for a moment they stare at whoever threw it, then see the funny side */
+  oops() { if (!this.ow) return null; const u = (performance.now() - this.ow) / 1000; if (u > 2.1) { this.ow = 0; return null; } return { u, k: clamp(u / 0.1) * (1 - clamp((u - 1.6) / 0.5)) }; }
   say(at, line, loud) { this.lines.push({ at, dur: line.dur, env: line.env || "", loud }); return this; }
 }
 

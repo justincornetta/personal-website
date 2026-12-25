@@ -21,7 +21,7 @@ export const Sound = {
     node.connect(bus); const t = Math.max(at, c.currentTime), late = Math.max(0, c.currentTime - at) * (at ? 1 : 0); if (loop) { s.loop = true; if (dur) { s.loopStart = off; s.loopEnd = off + dur; } s.start(t, off); } else { const D = dur ?? b.duration - off; if (late * rate >= D) return null; s.start(t, off + late * rate, D - late * rate); }
     s.onended = () => { const i = this.live.indexOf(it); if (i >= 0) this.live.splice(i, 1); }; this.live.push(it); return it;
   },
-  where(it) { let f = it.from; if (typeof f === "function") f = f(); if (!f) return; if (f.head) tmp.copy(f.head); else if (f.isObject3D) f.getWorldPosition(tmp); else tmp.set(f[0], f[1], f[2]); const p = it.p; if (p.positionX) { p.positionX.value = tmp.x; p.positionY.value = tmp.y; p.positionZ.value = tmp.z; } else p.setPosition(tmp.x, tmp.y, tmp.z); },
+  where(it) { let f = it.from; if (typeof f === "function") f = f(); if (!f) return; if (f.head) tmp.copy(f.head); else if (f.isVector3) tmp.copy(f); else if (f.isObject3D) f.getWorldPosition(tmp); else tmp.set(f[0], f[1], f[2]); const p = it.p; if (p.positionX) { p.positionX.value = tmp.x; p.positionY.value = tmp.y; p.positionZ.value = tmp.z; } else p.setPosition(tmp.x, tmp.y, tmp.z); },
   tick(cam) { if (!this.ctx) return; this.listener(cam); for (const i of this.live) if (i.p) this.where(i); },
   /** one effect by name, now or at a moment on the audio clock */
   play(name, from, vol = 1, o = {}) { const e = this.sfx?.[name]; if (!e || !this.buf.sfx) return null; return this.shot(this.buf.sfx, { off: e[0], dur: e[1], from, vol: vol * (e[2] ?? 1), ...o }); },

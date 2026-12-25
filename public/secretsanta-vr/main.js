@@ -7,6 +7,7 @@ import { PX, Dots, rnd } from "./fx.js";
 import { Sound } from "./sound.js";
 import { FILM } from "./scenes.js";
 import { P, Clump, make, mesh, paint, plate, INK } from "./props.js";
+import { Toys } from "./toys.js";
 
 const $ = (id) => document.getElementById(id), BASE = "/secretsanta-vr/", V3 = THREE.Vector3, UP = new V3(0, 1, 0), QA = location.hash.includes("qa");
 
@@ -44,8 +45,9 @@ const hands = [0, 1].map((i) => {
   h.mitt = new THREE.Group(); h.mitt.visible = false; scene.add(h.mitt); h.beam = new THREE.Mesh(beamGeo, clayMat({ bump: 0 })); h.beam.visible = false; scene.add(h.beam); h.dot = new THREE.Mesh(dotGeo, clayMat({ bump: 0 })); h.dot.visible = false; scene.add(h.dot);
   h.ray.addEventListener("connected", (e) => { h.src = e.data; h.mitt.clear(); const m = P.mitt(e.data.handedness === "left" ? -1 : 1); m.traverse((o) => o.layers?.enable(1)); m.scale.setScalar(0.92); h.mitt.add(m); h.m = m; });
   h.ray.addEventListener("disconnected", () => { h.src = null; h.mitt.visible = h.beam.visible = h.dot.visible = false; });
-  h.ray.addEventListener("selectstart", () => { h.down = performance.now(); h.sq = 1; press(h); }); h.ray.addEventListener("selectend", () => { h.down = 0; });
-  h.ray.addEventListener("squeezestart", () => { h.sq = 1; }); return h;
+  // a press on nothing in particular makes a snowball. With bare hands that is the right one; holding the left pinch opens the menu
+  h.ray.addEventListener("selectstart", () => { h.down = performance.now(); h.sq = 1; if (!press(h) && !(h.src?.hand && h.src.handedness === "left")) snow(h); }); h.ray.addEventListener("selectend", () => { h.down = 0; toys.letgo(h); });
+  h.ray.addEventListener("squeezestart", () => { h.sq = 1; snow(h); }); h.ray.addEventListener("squeezeend", () => toys.letgo(h)); return h;
 });
 const _q = new THREE.Quaternion(), _a = new V3(), _b = new V3(), _m = new THREE.Matrix4(), X = new V3(), Y = new V3(), Z = new V3();
 /** mittens follow the controllers, or the real hands when they are tracked */
@@ -66,18 +68,23 @@ function pick(o, d, p) {
   const S = film.shot; if (!S) return null; let best = null; const put = (c, r, reach, kind, extra) => { const [m, k] = miss(o, d, c), touch = p && p.distanceTo(c) < r + reach; if (m > r && !touch) return; const s = touch ? -1 : k; if (!best || s < best.s) best = { s, k: touch ? 0 : Math.max(0.05, k - r * 0.6), at: c.clone(), touch, kind, ...extra }; };
   if (state === "card") { for (const q of S.hot) put(q.at(), 0.2, 0.02, "play"); return best || (S.bot && (put(S.bot.head, 0.26, 0, "poke", { a: S.bot }), best)); }
   const H = film.held; if (H?.at) { put(new V3(...H.at()), H.r || 0.25, 0.02, "hold"); if (best) return best; }
+  if (state === "film" && toys.target) { put(toys.target, 0.13, 0.04, "bell"); if (best) return best; }
   if (state === "film") for (const a of S.actors) if (a.root.visible && a.head) { const z = a.root.scale.x; put(a.head, 0.19 * z, -0.04, "poke", { a }); }
   return best;
 }
 function press(h) {
   if (!Sound.ctx) Sound.start(); const t = pick(h.o, h.d, h.src ? h.p : null);
-  if (menu) { if (t) { buzz(h, 0.5, 40); menu.go(t); } return; }
-  if (state === "card") { if (t?.kind === "poke") return poke(t, h); if (t || near(h)) play(h); return; }
-  if (film.held) { buzz(h, 0.8, 70); sparkle(new V3(...(film.held.at?.() || [0, 1, -0.5])), 26); film.release(); return; }
-  if (t?.kind === "poke") poke(t, h);
+  if (menu) { if (t) { buzz(h, 0.5, 40); menu.go(t); } return true; }
+  if (state === "card") { if (t?.kind === "poke") { poke(t, h); return true; } if (t || near(h)) { play(h); return true; } return false; }
+  if (t?.kind === "bell") { toys.ringIt(h); return true; }
+  if (film.held) { buzz(h, 0.8, 70); sparkle(new V3(...(film.held.at?.() || [0, 1, -0.5])), 26); film.release(); return true; }
+  if (t?.kind === "poke") { poke(t, h); return true; } return false;
 }
+const snow = (h) => { if (!menu && (state === "film" || state === "card")) toys.grab(h); };
 const near = (h) => miss(h.o, h.d, new V3(0, 1.2, -2.2))[0] < 0.95; // anywhere on the card counts as pressing Play
-function poke(t, h) { if ((t.a.busy || 0) > clock) return; t.a.busy = clock + 0.7; t.a.poke(); sparkle(t.at, 10); buzz(h, 0.4, 40); Sound.play(t.a.k && t.a.b.jaw && t.a.b.earL ? "woof" : t.a.b.legL && t.a.b.neck ? "hmp" : "squeak", t.a, 0.7, { rate: 0.9 + Math.random() * 0.3 }); }
+function poke(t, h) { if ((t.a.busy || 0) > clock) return; t.a.busy = clock + 0.7; t.a.poke(); if (h) { sparkle(t.at, 10); buzz(h, 0.4, 40); } Sound.play(t.a.k && t.a.b.jaw && t.a.b.earL ? "woof" : t.a.b.legL && t.a.b.neck ? "hmp" : "squeak", t.a, 0.7, { rate: 0.9 + Math.random() * 0.3 }); }
+
+const toys = new Toys({ scene, film, buzz, sparkle, poke: (a, at) => { poke({ a, at }); for (const h of hands) buzz(h, 0.3, 40); } });
 
 /* ---------------------------------------------------------------- the board with choices */
 const W = 1600, H = 1000, chapters = FILM.slice(1), names = { s1: "The plan", s2: "Gift experts", s3: "No tea", s4: "No soup", s5: "So sad", s6: "Ding!", s7: "December 23", s8: "Bargains", s9: "Too late", s10a: "Stowaway", s10b: "Lasers", s11: "The decoy", s12: "So much tape", s13: "Christmas Eve" };
@@ -87,7 +94,7 @@ const board = (() => {
   const g = new THREE.Group(), w = 1.32, h = (w * H) / W; g.visible = false; scene.add(g); let tex = null, pic = null; g.add(make((c) => c.box(w + 0.05, h + 0.05, 0.03, { c: "#7a4a28", at: [0, 0, -0.02], e: 0.012 }))); g.traverse((o) => (o.renderOrder = 20)); const hi = mesh(new Clump().box(1, 1, 0.004, { c: "#ffd873", glow: 0.12, e: 0.002 })); hi.renderOrder = 21; g.add(hi);
   const rr = (x, q, r) => { x.beginPath(); x.roundRect(q.x, q.y, q.w, q.h, r); };
   const draw = () => paint(W, H, (x) => {
-    x.fillStyle = "#fbf6ec"; x.fillRect(0, 0, W, H); x.strokeStyle = "#d9b45c"; x.lineWidth = 5; x.strokeRect(24, 24, W - 48, H - 48); x.fillStyle = INK; x.font = "700 92px Fraunces, serif"; x.textAlign = "left"; x.fillText("Paused", 70, 122); x.textAlign = "center"; x.font = "600 34px Fredoka, sans-serif"; x.fillStyle = "#6b5f52"; x.fillText("Or jump to a scene", 1052, 98);
+    x.fillStyle = "#fbf6ec"; x.fillRect(0, 0, W, H); x.strokeStyle = "#d9b45c"; x.lineWidth = 5; x.strokeRect(24, 24, W - 48, H - 48); x.fillStyle = INK; x.font = "700 92px Fraunces, serif"; x.textAlign = "left"; x.fillText("Paused", 70, 122); x.textAlign = "center"; x.font = "600 34px Fredoka, sans-serif"; x.fillStyle = "#6b5f52"; x.fillText("Or jump to a scene", 1052, 98); if (film.bells.n) { x.fillStyle = "#a8741a"; x.font = "600 40px Fredoka, sans-serif"; x.fillText(`Golden bells: ${film.bells.n} of ${film.bells.of}`, 285, 950); }
     for (const q of rects) if (q.act !== "scene") { x.fillStyle = q.c; rr(x, q, 40); x.fill(); x.fillStyle = "#fff"; x.font = "600 54px Fredoka, sans-serif"; x.fillText(q.act === "leave" && !inVR ? "Back to start" : q.t, q.x + q.w / 2, q.y + q.h / 2 + 3); } else { const im = film.book.cache[q.d.art]; x.save(); x.beginPath(); x.roundRect(q.x, q.y, q.w, 146, 14); x.fillStyle = "#cdbf9f"; x.fill(); x.clip(); if (im) x.drawImage(im, q.x, q.y - 3, q.w, 152); x.restore(); if (film.i === q.i) { x.strokeStyle = "#b23a3a"; x.lineWidth = 8; rr(x, { x: q.x, y: q.y, w: q.w, h: 146 }, 14); x.stroke(); } x.fillStyle = INK; x.font = "500 26px Fredoka, sans-serif"; x.fillText(q.t, q.x + q.w / 2, q.y + 168); }
   });
   const redraw = () => { tex?.dispose(); tex = draw(); if (!pic) { pic = plate(tex, w, h, { glow: 0.5 }); pic.renderOrder = 20; g.add(pic); } else pic.material.uniforms.uMap.value = tex; pic.material.uniforms.uGlow.value = 0.25; };
@@ -105,11 +112,11 @@ function skip(n) { if (state !== "film" || film.mode === "turn") return; const i
 
 /* ---------------------------------------------------------------- the card, and pressing Play */
 let opened = 0;
-function toCard(again) { state = "card"; film.again = again; film.quad.material.color.set(0); film.roll(0); film.shot.dur = 1e9; Sound.tune("wewish", { vol: 0.95, fade: 1 }); hud(); }
+function toCard(again) { state = "card"; film.front = false; film.again = again; film.quad.material.color.set(0); film.roll(0); film.shot.dur = 1e9; Sound.tune("wewish", { vol: 0.95, fade: 1 }); hud(); }
 function play(h) { if (state !== "card") return; state = "open"; opened = 0; film.shot.open = 0; const b = film.shot.button.getWorldPosition(new V3()); sparkle(b, 40); buzz(h, 1, 120); Sound.play("boing", b, 0.6); Sound.play("shimmer", null, 0.7); Sound.tune(null, { fade: 3.2 }); if (Sound.ctx) Sound.shot(Sound.buf.cover, { at: Sound.ctx.currentTime + 0.7, bus: Sound.voice, vol: 0.95 }); fetchScene(1); hud(); }
 film.onEnd = () => { if (state === "film") toCard(true); };
 function leave() { if (renderer.xr.isPresenting) renderer.xr.getSession().end(); else front(); }
-function front() { state = "start"; film.again = false; if (film.def?.id !== "card") { film.roll(0); film.shot.dur = 1e9; } Sound.tune(null, { fade: 0.5 }); Sound.hush(); $("start").hidden = false; hud(); }
+function front() { state = "start"; film.front = true; film.again = false; if (film.def?.id !== "card") { film.roll(0); film.shot.dur = 1e9; } Sound.tune(null, { fade: 0.5 }); Sound.hush(); $("start").hidden = false; hud(); }
 
 /* ---------------------------------------------------------------- every frame */
 let clock = 0, last = 0, talk = false, heldHint = 0; const dir = new V3(0, 0, -1), mouse = { h: { o: new V3(), d: new V3() }, x: 0, y: 0, on: false };
@@ -117,10 +124,10 @@ const arrow = make((c) => { c.box(0.035, 0.09, 0.03, { c: "#e9b949", at: [0, 0.0
 function touches(dt) {
   for (const h of hands) {
     if (!h.src || !renderer.xr.isPresenting) { h.beam.visible = h.dot.visible = false; continue; }
-    h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(_q); h.d.set(0, 0, -1).applyQuaternion(_q); pose(h);
-    const t = pick(h.o, h.d, h.p), show = !!menu || state === "card" || !!film.held; h.dot.visible = !!t && !t.touch; if (h.dot.visible) h.dot.position.copy(h.o).addScaledVector(h.d, t.k); h.beam.visible = show && h.src.targetRayMode !== "gaze"; if (h.beam.visible) { const L = t ? Math.max(0.05, t.k - 0.02) : 1.6; h.beam.position.copy(h.o).addScaledVector(h.d, 0.06); h.beam.quaternion.setFromUnitVectors(UP, h.d); h.beam.scale.set(1, Math.max(0.02, L - 0.06), 1); }
+    h.ray.getWorldPosition(h.o); h.ray.getWorldQuaternion(_q); h.d.set(0, 0, -1).applyQuaternion(_q); pose(h); toys.track(h);
+    const t = pick(h.o, h.d, h.p), show = (!!menu || state === "card" || !!film.held || t?.kind === "bell") && !h.ball; h.dot.visible = !!t && !t.touch; if (h.dot.visible) h.dot.position.copy(h.o).addScaledVector(h.d, t.k); h.beam.visible = show && h.src.targetRayMode !== "gaze"; if (h.beam.visible) { const L = t ? Math.max(0.05, t.k - 0.02) : 1.6; h.beam.position.copy(h.o).addScaledVector(h.d, 0.06); h.beam.quaternion.setFromUnitVectors(UP, h.d); h.beam.scale.set(1, Math.max(0.02, L - 0.06), 1); }
     h.t = t; if (t && t.kind !== h.kind && (t.kind === "play" || t.q)) buzz(h, 0.15, 12); h.kind = t?.kind;
-    if (t?.touch && !h.near && (t.kind === "play" || t.kind === "hold" || t.kind === "poke")) { h.near = true; h.sq = 1; press(h); } else if (!t?.touch) h.near = false; // reaching out and touching works too
+    if (t?.touch && !h.near && (t.kind === "play" || t.kind === "hold" || t.kind === "poke" || t.kind === "bell")) { h.near = true; h.sq = 1; press(h); } else if (!t?.touch) h.near = false; // reaching out and touching works too
     const gp = h.src.gamepad; if (gp && !h.src.hand) {
       const b = (n) => { const on = !!gp.buttons[n]?.pressed, hit = on && !h.was[n]; h.was[n] = on; return hit; };
       if (b(4)) { if (menu) close(); else if (state === "card") play(h); else if (film.held) press(h); else open(); } if (b(5)) menu ? close() : open();
@@ -143,7 +150,7 @@ function tick(dt) {
   if (menu) { film.T += dt; U.uTime.value = film.T % 3600; film.shot?.update(film.t, film.head, film.T); } else { const t0 = film.t, S0 = film.shot; film.step(dt); if (renderer.xr.isPresenting && film.shot === S0 && S0 && film.mode === "play") for (const e of S0.snd) if (e.t > t0 && e.t <= film.t && thumps[e.name]) for (const h of hands) buzz(h, thumps[e.name][0] * Math.min(1, e.vol), thumps[e.name][1]); }
   const S = film.shot, on = film.mode === "play" && !!S?.L.some((l) => film.t > l.at - 0.12 && film.t < l.at + l.dur + 0.12); if (on !== talk) { talk = on; Sound.duckTo(on ? 0.4 : 1, on ? 0.12 : 0.4); }
   const held = !menu && film.held; if (held?.at) { const p = held.at(); heldHint += dt; arrow.visible = true; arrow.position.set(p[0], p[1] + 0.34 + 0.03 * Math.sin(clock * 5), p[2]); arrow.rotation.y = clock * 1.6; arrow.scale.setScalar(Math.min(1, heldHint * 3)); } else { heldHint = 0; arrow.visible = false; }
-  touches(dt); starDots.update(clock); Sound.tick(camera);
+  touches(dt); toys.update(dt, clock, hands, !!menu || state === "start"); starDots.update(clock); Sound.tick(camera);
 }
 function frame(t) { const gap = (t - last) / 1000; last = t; pace(gap); if (!hiddenNow()) tick(Math.min(0.1, Math.max(0.001, gap))); film.draw(); }
 const hiddenNow = () => { const s = renderer.xr.isPresenting && renderer.xr.getSession(); return s ? s.visibilityState === "hidden" : document.hidden; };
@@ -152,7 +159,7 @@ const hiddenNow = () => { const s = renderer.xr.isPresenting && renderer.xr.getS
 const aimMouse = () => { mouse.h.o.copy(film.head); mouse.h.d.set((mouse.x / innerWidth) * 2 - 1, 1 - (mouse.y / innerHeight) * 2, 0.5).unproject(camera).sub(mouse.h.o).normalize(); };
 { const v = $("view"); let drag = null; v.addEventListener("pointerdown", (e) => { v.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, m: 0 }; look.vy = look.vp = 0; mouse.x = e.clientX; mouse.y = e.clientY; });
   v.addEventListener("pointermove", (e) => { mouse.on = e.pointerType === "mouse" && state !== "start"; mouse.x = e.clientX; mouse.y = e.clientY; if (!drag || state === "start") return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 0.0034; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (menu) return; look.yaw += dx * k; look.pitch = clamp(look.pitch + dy * k, -1.1, 0.9); look.vy = dx * k * 12; look.vp = dy * k * 12; });
-  v.addEventListener("pointerup", () => { if (drag && drag.m < 9 && state !== "start") { aimMouse(); press(mouse.h); } drag = null; }); v.addEventListener("pointercancel", () => { drag = null; }); v.addEventListener("pointerleave", () => { mouse.on = false; });
+  v.addEventListener("pointerup", () => { if (drag && drag.m < 9 && state !== "start") { aimMouse(); if (!press(mouse.h) && !menu) toys.toss(mouse.h.o, mouse.h.d); } drag = null; }); v.addEventListener("pointercancel", () => { drag = null; }); v.addEventListener("pointerleave", () => { mouse.on = false; });
   addEventListener("keydown", (e) => { if (state === "start" || e.repeat) return; const k = e.key; if (k === " " || k === "Enter") { if (e.target.tagName === "BUTTON") return; e.preventDefault(); if (state === "card") play(); else if (menu) close(); else if (film.held) film.release(); else open(); } else if (k === "Escape" || k === "m") menu ? close() : open(); else if (k === "ArrowRight") skip(1); else if (k === "ArrowLeft") skip(-1); }); }
 function hud() { const on = state !== "start" && !inVR; $("hud").hidden = !on; $("menu").textContent = menu ? "Keep watching" : "Pause"; $("menu").hidden = $("next").hidden = state !== "film"; $("next").hidden ||= !!menu; $("hint").style.opacity = state === "card" ? 1 : 0; $("full").hidden = !document.documentElement.requestFullscreen; }
 $("menu").addEventListener("click", () => (menu ? close() : open())); $("next").addEventListener("click", () => skip(1)); $("full").addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {})));
@@ -182,9 +189,9 @@ function warm() {
     await Promise.all([step(Promise.all(["700 40px Fraunces", "400 40px Fraunces", "italic 400 40px Fraunces", "600 40px Fredoka", "40px 'Patrick Hand'"].map((f) => document.fonts.load(f))).catch(() => {}), 10), step(loadDetail(BASE + "tex/detail.png"), 15), step(film.loadSet("hill"), 30), step(film.loadCast(["cornbot"]), 15), step(json("voice/lines.json").then((l) => { film.lines = l; }), 5), step(json("sfx/sfx.json").then((j) => { Sound.sfx = j?.sfx || {}; Sound.beds = j?.amb || {}; }), 5), step(json("music/loops.json").then((j) => { Sound.loops = j || {}; }), 5), step(new Promise((r) => { film.ash = new Image(); film.ash.onload = film.ash.onerror = r; film.ash.src = "/secretsanta/art/page-01.jpg"; }), 5)]);
     const soft = (n, u) => Sound.load(n, u).catch(() => {}); await step(Promise.all([soft("wewish", BASE + "music/wewish.mp3"), soft("cover", "/secretsanta/narration/audio/cover.mp3"), soft("sfx", BASE + "sfx/sfx.mp3"), soft("amb", BASE + "sfx/amb.mp3")]), 10);
   } catch (e) { say("The stage didn't load. Check the connection and reload the page. (" + (e?.message || e) + ")"); return; }
-  film.extras(); FILM[0].ok = true; film.roll(0); film.shot.dur = 1e9; film.dark = film.goal = 0; warm(); if (!QA) renderer.setAnimationLoop(frame); document.body.classList.add("ready"); $("bar").hidden = true;
+  film.extras(); FILM[0].ok = true; film.front = true; film.roll(0); film.shot.dur = 1e9; film.dark = film.goal = 0; warm(); if (!QA) renderer.setAnimationLoop(frame); document.body.classList.add("ready"); $("bar").hidden = true;
   const vr = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false; $("go").disabled = false; $("go").dataset.vr = vr ? "1" : ""; $("go").textContent = vr ? "Step inside" : "Watch on this screen"; $("flat").hidden = !vr; say(vr ? "Stand or sit with a little space around you. Sound on." : "To step inside the story, open this page in the browser on your Meta Quest. Sound on.");
   fetchScene(1)?.then(() => fetchScene(2)).catch(() => {});
-  window.SS = { film, FILM, Sound, scene, camera, rig, renderer, hands, look, tick, frame, play, press, open, close, skip, toCard, enter, screen, pick, U, THREE, slow, get state() { return state; }, get menu() { return menu; } };
+  window.SS = { film, FILM, toys, Sound, scene, camera, rig, renderer, hands, look, tick, frame, play, press, open, close, skip, toCard, enter, screen, pick, U, THREE, slow, get state() { return state; }, get menu() { return menu; } };
 })();
 void rnd;

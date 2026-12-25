@@ -4,7 +4,7 @@ import { U, Shadow, clayMat, loadClay } from "./clay.js";
 import { Human, Corn, Dog, EASE, clamp } from "./actor.js";
 import { Puppet } from "./clay.js";
 import { sky, snow, Dots, Bits, Swarm, rnd } from "./fx.js";
-import { Clump, mesh, make, plate, paint, INK } from "./props.js";
+import { Clump, mesh, make, plate, paint, painted, INK } from "./props.js";
 import { Sound } from "./sound.js";
 
 const V3 = THREE.Vector3, UP = new THREE.Vector3(0, 1, 0), BASE = "/secretsanta-vr/", ART = "/secretsanta/art/";
@@ -27,7 +27,7 @@ export const LOOK = {
 
 class Shot {
   constructor(film, def) {
-    this.film = film; this.def = def; this.g = new THREE.Group(); this.props = new THREE.Group(); this.g.add(this.props); film.stage.add(this.g); this.actors = []; this.ticks = []; this.snd = []; this.cues = []; this.holds = []; this.hot = []; this.lead = def.lead ?? 2.4; this.tail = def.tail ?? 1.2;
+    this.film = film; this.def = def; painted.list = this.pics = []; this.g = new THREE.Group(); this.props = new THREE.Group(); this.g.add(this.props); film.stage.add(this.g); this.actors = []; this.ticks = []; this.snd = []; this.cues = []; this.holds = []; this.hot = []; this.lead = def.lead ?? 2.4; this.tail = def.tail ?? 1.2;
     let push = this.lead, base = 0, n = 0; this.L = []; for (const src of [].concat(def.lines ?? def.id)) { for (const l of film.lines[src] || []) { push += def.gaps?.[n++] || 0; this.L.push({ ...l, src, at: base + l.t + push }); } const e = this.L[this.L.length - 1]; if (e) base = e.at + e.dur - push; } const z = this.L[this.L.length - 1]; this.dur = (z ? z.at + z.dur : this.lead) + this.tail; def.build(this); if (z) for (const l of this.L) if (!l.quiet) { const a = this.cast?.[l.who]; if (a) a.say(l.at, l, l.loud); }
   }
   t(i) { return this.L[i].at; }
@@ -60,7 +60,7 @@ class Shot {
       if (intro && !a.late) a.root.scale.multiplyScalar(Math.max(1e-4, this.pop(i, t))); }); if (intro) this.props.scale.set(1, Math.max(1e-4, EASE.pop(clamp((t - 0.4) / 0.8))), 1); else this.props.scale.set(1, 1, 1);
     this.g.updateMatrixWorld(true); for (const f of this.ticks) f(t, cam, T);
   }
-  close() { this.g.removeFromParent(); this.g.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); return; } if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); const m = o.material; if (m?.uniforms?.uMap?.value && !m.uniforms.uMap.value.userData?.keep) m.uniforms.uMap.value.dispose(); }); }
+  close() { if (painted.list === this.pics) painted.list = null; for (const t of this.pics) if (!t.userData.keep) t.dispose(); this.g.removeFromParent(); this.g.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); return; } if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); const m = o.material; if (m?.uniforms?.uMap?.value && !m.uniforms.uMap.value.userData?.keep) m.uniforms.uMap.value.dispose(); }); }
 }
 
 /* ---- the storybook that floats between scenes */
@@ -132,5 +132,5 @@ export class Film {
   /** for testing: jump straight to a moment */
   seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); }
   /** the shadow moves on twos as well, and slower still when the headset is short of breath */
-  draw() { this.fr = (this.fr || 0) + 1; if (this.mode === "qa" || this.fr % (2 + (this.lite || 0)) === 0) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
+  draw() { this.fr = (this.fr || 0) + 1; if (this.mode === "qa" || this.fr === 1 || this.fr % (2 + (this.lite || 0)) === 0) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
 }

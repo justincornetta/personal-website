@@ -1,6 +1,7 @@
 // Sky, snow, sparkles, steam and flying bits. Everything is worked out from the clock, so any moment can be replayed.
 import * as THREE from "three";
 import { U, clayMat } from "./clay.js";
+import { plate, sleighArt } from "./props.js";
 
 const V3 = THREE.Vector3;
 export const rnd = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -75,3 +76,11 @@ export function beam(a, b, r, col) { // a glowing line, for lasers
   const A = new V3(...a), B = new V3(...b); m.position.copy(A).add(B).multiplyScalar(0.5); m.scale.y = A.distanceTo(B); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.sub(A).normalize()); m.frustumCulled = false; m.renderOrder = 6; return m;
 }
 export function glowDisc(size, col, k = 1) { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(col) }, k: { value: k } }, vertexShader: "varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying vec2 u; uniform vec3 c; uniform float k; void main(){ float r = length(u - .5) * 2.; float a = pow(max(0., 1. - r), 2.4); gl_FragColor = vec4(c * a * k, 1.); }" })); m.renderOrder = 3; return m; }
+/** Santa crosses the moon. me: where the viewer stands, pass: when, every: how long until he comes round again */
+export function flySleigh(s, me, pass, { span = 4.4, every = 0, show } = {}) {
+  const team = sleighArt(), sled = plate(team[0], 9.6, 2.06, { clear: true, both: true }), az0 = Math.atan2(0.35, 0.85), el0 = Math.asin(0.42 / Math.hypot(0.35, 0.42, 0.85)), v = new V3(); sled.renderOrder = 1; s.g.add(sled);
+  const start = (t) => pass + (every ? Math.max(0, Math.floor((t - pass) / every)) * every : 0);
+  const path = (w, out) => { const u = w / span, az = az0 + (0.55 - u) * 1.25, el = el0 + 0.05 * Math.sin(w * 2.2) - 0.35 * (u - 0.55) ** 2; return out.set(me[0] + Math.sin(az) * Math.cos(el) * 27, 1.6 + Math.sin(el) * 27, me[1] - Math.cos(az) * Math.cos(el) * 27); };
+  s.tick((t) => { const w = t - start(t); sled.visible = w > 0 && w < span && (!show || show(t)); if (!sled.visible) return; path(w, sled.position); sled.material.uniforms.uMap.value = team[Math.floor(t * 6) % 2]; sled.lookAt(me[0], 1.6, me[1]); sled.rotateZ(-0.10 * Math.cos(w * 2.2)); });
+  s.dots(90, (i, t, o) => { const at = (i / 90) * span, u = (t - start(t) - at) / 1.3; if (u < 0 || u > 1) { o.a = 0; return; } path(at - 0.55, v); o.x = v.x + (rnd(i) - 0.5) * 0.8; o.y = v.y - 0.5 - 1.3 * u + (rnd(i + 9) - 0.5) * 0.7; o.z = v.z; o.s = 0.16 + 0.14 * rnd(i + 5); o.r = 1; o.g = 0.86; o.b = 0.5; o.a = (1 - u) * (0.55 + 0.45 * Math.sin(t * 16 + i)); }, { add: true }); return sled;
+}
