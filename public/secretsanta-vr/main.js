@@ -42,8 +42,8 @@ const beamGeo = new Clump().cyl(0.0022, 1, { c: "#ffe9b0", at: [0, 0.5, 0], glow
 const buzz = (h, k, ms) => { const a = h?.src?.gamepad?.hapticActuators?.[0]; a?.pulse?.(k, ms)?.catch?.(() => {}); };
 const hands = [0, 1].map((i) => {
   const h = { i, ray: renderer.xr.getController(i), grip: renderer.xr.getControllerGrip(i), joints: renderer.xr.getHand(i), src: null, o: new V3(), d: new V3(), p: new V3(), was: {}, stick: 0, near: false }; rig.add(h.ray, h.grip, h.joints);
-  h.mitt = new THREE.Group(); h.mitt.visible = false; scene.add(h.mitt); h.beam = new THREE.Mesh(beamGeo, clayMat({ bump: 0 })); h.beam.visible = false; scene.add(h.beam); h.dot = new THREE.Mesh(dotGeo, clayMat({ bump: 0 })); h.dot.visible = false; scene.add(h.dot);
-  h.ray.addEventListener("connected", (e) => { h.src = e.data; h.mitt.clear(); const m = P.mitt(e.data.handedness === "left" ? -1 : 1); m.traverse((o) => o.layers?.enable(1)); m.scale.setScalar(0.92); h.mitt.add(m); h.m = m; });
+  h.mitt = new THREE.Group(); h.mitt.visible = false; scene.add(h.mitt); h.beam = new THREE.Mesh(beamGeo, clayMat({ bump: 0 })); h.beam.visible = false; h.beam.renderOrder = 60; scene.add(h.beam); h.dot = new THREE.Mesh(dotGeo, clayMat({ bump: 0 })); h.dot.visible = false; h.dot.renderOrder = 60; scene.add(h.dot);
+  h.ray.addEventListener("connected", (e) => { h.src = e.data; h.mitt.clear(); const m = P.mitt(e.data.handedness === "left" ? -1 : 1); m.traverse((o) => { o.layers?.enable(1); o.renderOrder = 60; }); m.scale.setScalar(0.92); h.mitt.add(m); h.m = m; });
   h.ray.addEventListener("disconnected", () => { h.src = null; h.mitt.visible = h.beam.visible = h.dot.visible = false; });
   // a press on nothing in particular makes a snowball. With bare hands that is the right one; holding the left pinch opens the menu
   h.ray.addEventListener("selectstart", () => { h.down = performance.now(); h.sq = 1; if (!press(h) && !(h.src?.hand && h.src.handedness === "left")) snow(h); }); h.ray.addEventListener("selectend", () => { h.down = 0; toys.letgo(h); });
@@ -91,18 +91,21 @@ const W = 1600, H = 1000, chapters = FILM.slice(1), names = { s1: "The plan", s2
 const rects = [["Keep watching", "resume", "#1f4d3a"], ["Next scene", "next", "#b23a3a"], ["Start over", "over", "#b23a3a"], ["Leave", "leave", "#5a5048"]].map(([t, act, c], i) => ({ t, act, c, x: 70, y: 210 + i * 178, w: 430, h: 144 }));
 chapters.forEach((d, i) => rects.push({ act: "scene", i: i + 1, t: names[d.id], d, x: 570 + (i % 4) * 246, y: 150 + ((i / 4) | 0) * 206, w: 228, h: 188 }));
 const board = (() => {
-  const g = new THREE.Group(), w = 1.32, h = (w * H) / W; g.visible = false; scene.add(g); let tex = null, pic = null; g.add(make((c) => c.box(w + 0.05, h + 0.05, 0.03, { c: "#7a4a28", at: [0, 0, -0.02], e: 0.012 }))); g.traverse((o) => (o.renderOrder = 20)); const hi = mesh(new Clump().box(1, 1, 0.004, { c: "#ffd873", glow: 0.12, e: 0.002 })); hi.renderOrder = 21; g.add(hi);
+  const g = new THREE.Group(), w = 1.10, h = (w * H) / W; g.visible = false; scene.add(g); let tex = null, pic = null;
+  // always drawn over the scene, so nobody can stand in front of it; hands and their rays come after it
+  const top = (o, n) => { o.traverse((m) => { m.renderOrder = n; if (m.material) { m.material.depthFunc = THREE.AlwaysDepth; m.material.uniforms.uShadow = { value: 0 }; } }); g.add(o); return o; }; top(make((c) => c.box(w + 0.045, h + 0.045, 0.03, { c: "#7a4a28", at: [0, 0, -0.02], e: 0.012 })), 20);
+  const ring = (q) => { const a = (q.w / W) * w + 0.012, b = (q.h / H) * h + 0.012, o = top(make((c) => { for (const k of [-1, 1]) c.box(a + 0.010, 0.010, 0.006, { c: "#f2b01e", at: [0, (k * b) / 2, 0.004], glow: 0.35, e: 0.002 }).box(0.010, b + 0.010, 0.006, { c: "#f2b01e", at: [(k * a) / 2, 0, 0.004], glow: 0.35, e: 0.002 }); }), 22); o.visible = false; return o; }, rings = { scene: ring(rects.find((q) => q.act === "scene")), other: ring(rects[0]) };
   const rr = (x, q, r) => { x.beginPath(); x.roundRect(q.x, q.y, q.w, q.h, r); };
   const draw = () => paint(W, H, (x) => {
     x.fillStyle = "#fbf6ec"; x.fillRect(0, 0, W, H); x.strokeStyle = "#d9b45c"; x.lineWidth = 5; x.strokeRect(24, 24, W - 48, H - 48); x.fillStyle = INK; x.font = "700 92px Fraunces, serif"; x.textAlign = "left"; x.fillText("Paused", 70, 122); x.textAlign = "center"; x.font = "600 34px Fredoka, sans-serif"; x.fillStyle = "#6b5f52"; x.fillText("Or jump to a scene", 1052, 98); if (film.bells.n) { x.fillStyle = "#a8741a"; x.font = "600 40px Fredoka, sans-serif"; x.fillText(`Golden bells: ${film.bells.n} of ${film.bells.of}`, 285, 950); }
     for (const q of rects) if (q.act !== "scene") { x.fillStyle = q.c; rr(x, q, 40); x.fill(); x.fillStyle = "#fff"; x.font = "600 54px Fredoka, sans-serif"; x.fillText(q.act === "leave" && !inVR ? "Back to start" : q.t, q.x + q.w / 2, q.y + q.h / 2 + 3); } else { const im = film.book.cache[q.d.art]; x.save(); x.beginPath(); x.roundRect(q.x, q.y, q.w, 146, 14); x.fillStyle = "#cdbf9f"; x.fill(); x.clip(); if (im) x.drawImage(im, q.x, q.y - 3, q.w, 152); x.restore(); if (film.i === q.i) { x.strokeStyle = "#b23a3a"; x.lineWidth = 8; rr(x, { x: q.x, y: q.y, w: q.w, h: 146 }, 14); x.stroke(); } x.fillStyle = INK; x.font = "500 26px Fredoka, sans-serif"; x.fillText(q.t, q.x + q.w / 2, q.y + 168); }
   });
-  const redraw = () => { tex?.dispose(); tex = draw(); if (!pic) { pic = plate(tex, w, h, { glow: 0.5 }); pic.renderOrder = 20; g.add(pic); } else pic.material.uniforms.uMap.value = tex; pic.material.uniforms.uGlow.value = 0.25; };
+  const redraw = () => { tex?.dispose(); tex = draw(); if (!pic) { pic = top(plate(tex, w, h, { glow: 0.5 }), 21); } else pic.material.uniforms.uMap.value = tex; pic.material.uniforms.uGlow.value = 0.25; };
   const n = new V3(), inv = new THREE.Matrix4(), o2 = new V3(), d2 = new V3();
   return {
-    g, async open() { redraw(); const hd = film.head, yaw = Math.atan2(-dir.x, -dir.z); g.position.set(hd.x - Math.sin(yaw) * 1.25, hd.y - 0.06, hd.z - Math.cos(yaw) * 1.25); g.rotation.set(0, yaw, 0); g.visible = true; g.updateMatrixWorld(true); this.hot = null; await Promise.all(chapters.map((d) => film.book.art(d.art).catch(() => {}))); if (g.visible) redraw(); },
+    g, async open() { redraw(); const hd = film.head, yaw = Math.atan2(-dir.x, -dir.z); g.position.set(hd.x - Math.sin(yaw) * 1.04, hd.y - 0.05, hd.z - Math.cos(yaw) * 1.04); g.rotation.set(0, yaw, 0); g.visible = true; g.updateMatrixWorld(true); this.hot = null; await Promise.all(chapters.map((d) => film.book.art(d.art).catch(() => {}))); if (g.visible) redraw(); },
     pick(o, d) { inv.copy(g.matrixWorld).invert(); o2.copy(o).applyMatrix4(inv); d2.copy(d).transformDirection(inv); if (d2.z > -1e-3) return null; const k = (0.006 - o2.z) / d2.z; if (k < 0) return null; n.copy(o2).addScaledVector(d2, k); const x = (n.x / w + 0.5) * W, y = (0.5 - n.y / h) * H, q = rects.find((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h); return q ? { q, k, at: n.clone().applyMatrix4(g.matrixWorld), kind: "menu" } : Math.abs(n.x) < w / 2 && Math.abs(n.y) < h / 2 ? { k, at: n.clone().applyMatrix4(g.matrixWorld), kind: "menu" } : null; },
-    hover(q) { hi.visible = !!q; if (q) { hi.position.set(((q.x + q.w / 2) / W - 0.5) * w, (0.5 - (q.y + q.h / 2) / H) * h, -0.0005); hi.scale.set((q.w / W) * w + 0.016, (q.h / H) * h + 0.016, 1); } },
+    hover(q) { rings.scene.visible = q?.act === "scene"; rings.other.visible = !!q && q.act !== "scene"; if (q) (q.act === "scene" ? rings.scene : rings.other).position.set(((q.x + q.w / 2) / W - 0.5) * w, (0.5 - (q.y + q.h / 2) / H) * h, 0); },
     go(t) { if (!t.q) return; const a = t.q.act; close(); if (a === "next") skip(1); else if (a === "over") toCard(false); else if (a === "scene") { state = "film"; film.go(t.q.i); } else if (a === "leave") leave(); },
   };
 })();
@@ -132,16 +135,19 @@ function touches(dt) {
       const b = (n) => { const on = !!gp.buttons[n]?.pressed, hit = on && !h.was[n]; h.was[n] = on; return hit; };
       if (b(4)) { if (menu) close(); else if (state === "card") play(h); else if (film.held) press(h); else open(); } if (b(5)) menu ? close() : open();
       const x = gp.axes[2] ?? 0; h.stick = Math.abs(x) > 0.85 && !menu ? h.stick + dt : x && Math.abs(x) > 0.4 ? h.stick : 0; if (h.stick > 0.45 && h.stick < 90) { h.stick = 99; buzz(h, 0.5, 50); skip(Math.sign(x)); }
-    } else if (h.src.hand && h.down && !menu && state === "film" && !film.held && performance.now() - h.down > 1100) { h.down = 0; open(); } // a long pinch opens the menu
+    } else if (h.src.hand && h.down && !h.ball && !menu && state === "film" && !film.held && performance.now() - h.down > 1100) { h.down = 0; open(); } // a long pinch with nothing in it opens the menu
   }
   const F = mouse.on ? pick(mouse.h.o, mouse.h.d, null) : null; $("view").style.cursor = F && (F.kind !== "menu" || F.q) ? "pointer" : ""; const hot = hands.map((h) => (h.src && renderer.xr.isPresenting ? h.t : null)).find((t) => t?.q) || (F?.q ? F : null);
   if (menu) board.hover(hot?.q); const S = film.shot; if (state === "card") for (const q of S.hot) q.hover?.(!!(hands.some((h) => h.src && h.t?.kind === "play") || F?.kind === "play"));
 }
-const slow = { n: 0, sum: 0, level: 0 };
-function pace(gap) { // if the headset can't keep up, quietly give up a little shadow quality first
-  if (!renderer.xr.isPresenting || gap > 0.4 || film.dark > 0.5) { slow.n = slow.sum = 0; return; } slow.sum += gap; if (++slow.n < 140) return; const fps = slow.n / slow.sum, want = renderer.xr.getSession()?.frameRate || 72; slow.n = slow.sum = 0;
-  if (fps < want * 0.86 && slow.level < 3) { slow.level++; film.lite = slow.level; if (slow.level > 1) U.uFine.value = 0; if (slow.level === 3) { film.shadow.on = false; U.uShadow.value = 0; } } window.__fps = fps;
+/** if the headset can't keep up, give up a little quality at a time, the least visible things first. One long hitch doesn't count, a run of late frames does */
+const slow = { n: 0, late: 0, level: 0, zoom: 1 }, GIVE = [() => (film.lite = 1), () => (slow.zoom = 0.86), () => (U.uFine.value = 0), () => (slow.zoom = 0.74), () => { film.lite = 2; film.shadow.on = false; U.uShadow.value = 0; }];
+function pace(gap) {
+  if (!renderer.xr.isPresenting || gap > 0.4 || film.dark > 0.5 || film.mode === "turn") { slow.n = slow.late = 0; return; }
+  slow.late += gap > 1.45 / (renderer.xr.getSession()?.frameRate || 72) ? 1 : 0; if (++slow.n < 150) return; if (slow.late > 40) GIVE[slow.level++]?.(); slow.n = slow.late = 0;
 }
+/** ask the headset for a slightly smaller picture; it stretches it back to full size */
+function shrink(xf) { if (slow.zoom < 1 && xf) try { for (const v of xf.getViewerPose(renderer.xr.getReferenceSpace())?.views || []) v.requestViewportScale?.(slow.zoom); } catch { slow.zoom = 1; } }
 const thumps = { quake: [0.8, 500], blast: [1, 260], thunder: [0.7, 420], crash: [0.7, 160], smash: [1, 260], launch: [0.8, 260], treehit: [0.8, 220], bodythud: [0.6, 140], thud: [0.3, 60], jet: [0.4, 900], dun: [0.5, 120], alarm: [0.25, 90], popper: [0.5, 80], stamp: [0.5, 70], pop: [0.12, 20] };
 function tick(dt) {
   clock += dt; if (!renderer.xr.isPresenting) { look.yaw += look.vy * dt; look.pitch = clamp(look.pitch + look.vp * dt, -1.1, 0.9); look.vy *= 0.9; look.vp *= 0.9; camera.position.set(0, 1.6, 0); const wide = camera.aspect > 1.05, k = 1 - Math.exp(-dt * 2.2); lean.y += ((state === "start" ? (wide ? 0.3 : 0) : 0) - lean.y) * k; lean.p += ((state === "start" ? (wide ? 0.02 : -0.3) : 0) - lean.p) * k; camera.rotation.set(look.pitch + lean.p, look.yaw + lean.y, 0, "YXZ"); PX.value = renderer.domElement.height / 2; } else { const c = renderer.xr.getCamera().cameras[0]; if (c?.viewport?.w) PX.value = c.viewport.w / 2; }
@@ -152,7 +158,7 @@ function tick(dt) {
   const held = !menu && film.held; if (held?.at) { const p = held.at(); heldHint += dt; arrow.visible = true; arrow.position.set(p[0], p[1] + 0.34 + 0.03 * Math.sin(clock * 5), p[2]); arrow.rotation.y = clock * 1.6; arrow.scale.setScalar(Math.min(1, heldHint * 3)); } else { heldHint = 0; arrow.visible = false; }
   touches(dt); toys.update(dt, clock, hands, !!menu || state === "start"); starDots.update(clock); Sound.tick(camera);
 }
-function frame(t) { const gap = (t - last) / 1000; last = t; pace(gap); if (!hiddenNow()) tick(Math.min(0.1, Math.max(0.001, gap))); film.draw(); }
+function frame(t, xf) { const gap = (t - last) / 1000; last = t; pace(gap); shrink(xf); if (!hiddenNow()) tick(Math.min(0.1, Math.max(0.001, gap))); film.draw(); }
 const hiddenNow = () => { const s = renderer.xr.isPresenting && renderer.xr.getSession(); return s ? s.visibilityState === "hidden" : document.hidden; };
 
 /* ---------------------------------------------------------------- mouse, finger and keys */
@@ -192,6 +198,6 @@ function warm() {
   film.extras(); FILM[0].ok = true; film.front = true; film.roll(0); film.shot.dur = 1e9; film.dark = film.goal = 0; warm(); if (!QA) renderer.setAnimationLoop(frame); document.body.classList.add("ready"); $("bar").hidden = true;
   const vr = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false; $("go").disabled = false; $("go").dataset.vr = vr ? "1" : ""; $("go").textContent = vr ? "Step inside" : "Watch on this screen"; $("flat").hidden = !vr; say(vr ? "Stand or sit with a little space around you. Sound on." : "To step inside the story, open this page in the browser on your Meta Quest. Sound on.");
   fetchScene(1)?.then(() => fetchScene(2)).catch(() => {});
-  window.SS = { film, FILM, toys, Sound, scene, camera, rig, renderer, hands, look, tick, frame, play, press, open, close, skip, toCard, enter, screen, pick, U, THREE, slow, get state() { return state; }, get menu() { return menu; } };
+  window.SS = { film, FILM, toys, Sound, scene, camera, rig, renderer, hands, look, tick, frame, play, press, open, close, skip, toCard, enter, screen, pick, U, THREE, slow, pace, get state() { return state; }, get menu() { return menu; } };
 })();
 void rnd;
