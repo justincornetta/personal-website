@@ -170,4 +170,48 @@ export class Sign {
   paint() { this.draw(this.p.g, this.w, this.h); this.p.tex.needsUpdate = true; }
   tone(n) { this.p.m.material.color.setScalar(1 - n * 0.32); }
 }
+// A board of buttons that hangs in the air: point at one and pull the trigger.
+// buttons: [{ id, text, x, y, w, h, col }], in canvas pixels.
+export class Board {
+  constructor(scene, w, h, mPerPx, buttons, title = "") {
+    Object.assign(this, { p: canvasPlane(w, h, mPerPx), w, h, k: mPerPx, buttons, title, hot: null, shown: undefined, dist: 0 });
+    this.m = this.p.m; this.m.material.depthTest = false; this.m.renderOrder = 40; this.m.visible = false;
+    scene.add(this.m);
+    this.paint();
+  }
+  // In front of you, `far` metres off and `up` from your eyes
+  hang(head, gaze, far, up) {
+    const f = Math.hypot(gaze.x, gaze.z) || 1, m = this.m;
+    m.position.set(head.x + (gaze.x / f) * far, head.y + up, head.z + (gaze.z / f) * far);
+    m.lookAt(head.x, m.position.y, head.z); m.visible = true; m.updateMatrixWorld(true);
+    this.clear(); this.paint();
+  }
+  hide() { this.m.visible = false; }
+  clear() { this.hot = null; }
+  // The button this ray points at, if any; it lights up at the next paint()
+  aim(o, d) {
+    if (!this.m.visible) return null;
+    const a = this.m.worldToLocal(o.clone()), b = this.m.worldToLocal(o.clone().add(d)).sub(a), t = -a.z / (b.z || 1e-6);
+    if (t < 0) return null;
+    const x = (a.x + b.x * t) / this.k + this.w / 2, y = this.h / 2 - (a.y + b.y * t) / this.k, q = this.buttons.find((e) => x > e.x && x < e.x + e.w && y > e.y && y < e.y + e.h) || null;
+    this.dist = t;
+    if (q) this.hot = q;
+    return q;
+  }
+  paint() {
+    if (this.hot === this.shown) return;
+    this.shown = this.hot;
+    const { g, tex } = this.p, { w, h } = this;
+    g.clearRect(0, 0, w, h); g.fillStyle = "rgba(16,19,25,.95)"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#f5c542"; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (this.title) { g.fillStyle = "#fff"; g.font = "700 104px 'Mountains of Christmas', serif"; g.fillText(this.title, w / 2, 122); }
+    for (const b of this.buttons) {
+      g.fillStyle = b === this.hot ? "#f5c542" : "#000"; g.fillRect(b.x - 8, b.y - 8, b.w + 16, b.h + 16);
+      g.fillStyle = b.col; g.fillRect(b.x, b.y, b.w, b.h);
+      g.fillStyle = "#fff"; g.font = "50px Monocraft, monospace"; g.fillText(b.text, b.x + b.w / 2, b.y + b.h / 2 + 2);
+    }
+    tex.needsUpdate = true;
+  }
+}
 export { canvasPlane };
