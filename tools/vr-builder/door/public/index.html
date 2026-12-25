@@ -24,6 +24,13 @@
     <button id="here" type="button" class="quiet">Open it here</button>
   </div>
   <p id="more" hidden>Your headset gets a link that signs it in and works for ten minutes. It goes through Meta's own page for sending links, so sign in there if it asks.</p>
+  <div id="two" hidden>
+    <h2>Playing with somebody?</h2>
+    <button id="invite" type="button" class="quiet">Copy a link for the second player</button>
+    <button id="second" type="button" class="quiet">The second player is on this computer</button>
+    <p>They can play with you and ask for changes. You see each one first, and nothing goes to Claude until you send it.</p>
+    <input id="url" type="text" readonly hidden aria-label="The link for the second player">
+  </div>
 </main>
 <script type="module" src="page.js"></script>
 </body>

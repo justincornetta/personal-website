@@ -17,6 +17,17 @@ None of this is part of the public site. It works on a copy of the game that onl
 - A change that crashes is taken out again by itself, and Claude gets to fix it.
 - It needs the controllers. Bare hands have no Y button.
 
+## Playing together
+
+Two people (up to four) can be in the town at once, for example one in the headset and one at a computer. Both see the same characters, presents and snowballs, and a change made by one shows up for both without anyone leaving.
+
+- The front door has two buttons for it. "Copy a link for the second player" makes an invitation that works for a week. "The second player is on this computer" opens the game right there for them.
+- They can only come in while you're playing, because they can't wake the server.
+- They ask for changes the same way you do, but nothing they ask for goes to Claude by itself. You see their words, tap **Y** (or use the card on the screen), and choose "Send to Claude" or "Not this one". It's your Claude account, and [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) don't let others use it, so every request has to be one you chose to send.
+- With somebody else there, the world doesn't stop while you point and talk.
+- Survival and boxing are still for one player. Whoever goes in leaves the town for that long.
+- Your name over your head is the first line of `name` in the data folder on the server, or "Player 1".
+
 ## How it works
 
 1. **The page** (`client/`) owns the screen, the headset and the microphone. Every version of the game runs in a frame of its own with a stand-in for the renderer, so a new one can take over without leaving VR.
@@ -31,11 +42,13 @@ None of this is part of the public site. It works on a copy of the game that onl
 | `also.md` | What else Claude may look at: the Secret Santa book and movie, so their characters can visit the game |
 | `check.mjs` | Finds slips in the code that would break the game: bad syntax, names nobody defined, imports that aren't there |
 | `history.mjs` | The versions, as commits in the copy |
+| `live.mjs` | Playing together: passes messages between players, and keeps what guests ask for until you decide |
 | `speech.mjs` | Speech to text on the server itself |
 | `pass.mjs` | The signed passes between the front door and the server |
 | `client/stage.js` | Shares one renderer and one VR session between versions |
 | `client/point.js` | What you point at, what it's called, which code made it, and a picture of it |
 | `client/games.js` | What's special about each game: when it's ready, and how to put you back where you were |
+| `client/live.js` | The line to the other players, which stays open while versions come and go. What they share is up to the game (`together.js` there) |
 | `client/stay.js` | Keeps the server awake while you play, and has it started afresh before its time is up |
 
 ## Trying it on your own computer
@@ -79,6 +92,7 @@ This uses [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), where the fr
 ## What keeps it safe
 
 - The passphrase isn't kept anywhere, only a scrypt hash of it that's no use without `DOOR_SECRET`. After ten wrong tries the door stays shut for an hour.
+- A guest has a pass of another kind, which opens the game and nothing else: no undo, no view of what you asked for, no way to wake or restart the server. The words of a guest are cleaned of anything you couldn't see, and what they pointed at is put into words by the server. A new passphrase ends every invitation.
 - Claude Code can only read and change files inside the game's folder of that one copy. It can't run commands or open web pages, and it can't see its own sign-in.
 - The game's code never runs on the server. In the browser, it can't load from or send to any other site.
 - The server has no key to the repository, so it can't push anything. What gets into the game goes through a pull request like everything else.
@@ -86,6 +100,6 @@ This uses [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), where the fr
 
 ## Tests
 
-`npm test` covers the server, the front door and `sync.sh`, with a stand-in for Claude.
+`npm test` covers the server, the front door, what guests may do, and `sync.sh`, with a stand-in for Claude.
 
 Speech to text is [NVIDIA's parakeet-tdt-0.6b-v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).

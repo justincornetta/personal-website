@@ -20,6 +20,18 @@
   <div id="keys"></div>
   <ol id="lately"></ol>
 </form>
+<section id="wish" class="card" aria-live="polite" hidden>
+  <h2 id="who"></h2>
+  <p id="what"></p>
+  <div class="row"><button id="yes" type="button" class="go">Send to Claude</button><button id="no" type="button">Not this one</button></div>
+</section>
+<form id="guest" class="card" hidden>
+  <h2>You're playing together</h2>
+  <p>You'll both be in the same town. You can also ask for changes to the game: hold <kbd>B</kbd> (or <kbd>Y</kbd> in a headset), point at something and say what you'd like. The other player sees it first and sends it to Claude.</p>
+  <label for="nick">What should it say above your head?</label>
+  <input id="nick" type="text" maxlength="16" autocomplete="off" placeholder="Player 2">
+  <div class="row"><button class="go">Come in</button></div>
+</form>
 <section id="first" class="card" hidden>
   <h2>Change the game while you play</h2>
   <p>In the headset, hold <kbd>Y</kbd> on the left controller, point at something and say what you'd like. Let go, and Claude changes it while you play on.</p>

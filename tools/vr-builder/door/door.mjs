@@ -28,6 +28,9 @@ export function makeDoor({ find, secret, home, signIn = "", look = fetch, wait =
   const lock = (box) => (box.tags || {}).lock || "", keyOf = (box, what) => createHmac("sha256", secret).update(`${what}:${lock(box)}`).digest("hex");
   const inside = (box, cookie) => !!lock(box) && !!good(keyOf(box, "door"), "in", (/(?:^|;\s*)__Host-door=([\w.-]+)/.exec(cookie) || [])[1]);
   const letIn = (box) => `__Host-door=${pass(keyOf(box, "door"), "in", 180 * DAY)}; Path=/; Max-Age=${180 * DAY}; HttpOnly; Secure; SameSite=Lax`;
+  // Somebody you invited. They can go in and play while you're there, and that's all
+  const invited = (box, cookie) => !!lock(box) && !!good(keyOf(box, "door"), "guest", (/(?:^|;\s*)__Host-guest=([\w.-]+)/.exec(cookie) || [])[1]);
+  const seat = (box) => `${box.domain(PORT)}/enter?t=${pass(keyOf(box, "server"), "visit", 120)}`;
   const up = async (at, key) => { try { const r = await look(`${at}/up`, { signal: AbortSignal.timeout(4000) }); return r.ok && (await r.text()) === print(key); } catch { return false; } };
 
   // Wake the server, if it isn't up already, and wait until it answers
@@ -57,7 +60,7 @@ export function makeDoor({ find, secret, home, signIn = "", look = fetch, wait =
   }
 
   const ACTIONS = {
-    state: async (box, b, me) => ({ set: !!lock(box), in: me.in }),
+    state: async (box, b, me) => ({ set: !!lock(box), in: me.in, guest: me.guest }),
     // Choose the passphrase. A link made before the last time doesn't work again
     async set(box, { code, phrase }) {
       const until = good(secret, "set", code), [, , at] = lock(box).split(".");
@@ -79,6 +82,17 @@ export function makeDoor({ find, secret, home, signIn = "", look = fetch, wait =
     // A way in for the headset, so you needn't type there. It works for ten minutes
     link: async (box, b, me) => { me.must(); return { link: `${home}/#in=${pass(keyOf(box, "door"), "link", 600)}` }; },
     wake: async (box, b, me) => { me.must(); return { go: await wake(box) }; },
+    // An invitation for somebody to play with you. It works for a week, any number of times
+    invite: async (box, b, me) => { me.must(); return { link: `${home}/#join=${pass(keyOf(box, "door"), "join", WEEK)}` }; },
+    async join(box, { link }) {
+      const until = !!lock(box) && good(keyOf(box, "door"), "join", link), secs = Math.floor(until - Date.now() / 1000);
+      if (!until) throw new No(403, "This invitation is too old. Ask for a new one.");
+      return { cookie: `__Host-guest=${pass(keyOf(box, "door"), "guest", secs)}; Path=/; Max-Age=${secs}; HttpOnly; Secure; SameSite=Lax` };
+    },
+    // A guest doesn't wake the server. It has to be up already, because you're playing
+    async visit(box, b, me) { if (!me.guest) throw new No(401, "You need an invitation for this. Ask for a new link."); return box.status === "running" && (await up(box.domain(PORT), keyOf(box, "server"))) ? { go: seat(box) } : { wait: true }; },
+    // The second player, on a computer where you're signed in
+    second: async (box, b, me) => { me.must(); await wake(box); return { go: seat(box) }; },
     // From builder mode's page while you play: a sign of life. If the server has
     // gone to sleep after all, or doesn't answer that page, this gets it going again
     async keep(box, b, me) { me.pass(); if (box.status !== "running" || b.lost) await wake(box); return { left: await stay(box) }; },
@@ -97,7 +111,7 @@ export function makeDoor({ find, secret, home, signIn = "", look = fetch, wait =
       if (!act || (guest && b.do !== "keep" && b.do !== "renew")) throw new No(404, "There's no such thing.");
       const box = await find(), here = !guest && inside(box, req.headers.get("cookie") || "");
       const me = {
-        in: here,
+        in: here, guest: !guest && invited(box, req.headers.get("cookie") || ""),
         must() { if (!here) throw new No(401, "Sign in first."); },
         pass() { if (from !== box.domain(PORT) || !lock(box) || !good(keyOf(box, "server"), "keep", (req.headers.get("authorization") || "").replace(/^Bearer /, ""))) throw new No(401, "Come in through the front door again."); },
       };

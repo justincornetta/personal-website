@@ -15,6 +15,7 @@ How to work:
 - If they want a real person, pet or thing of theirs and you can't find out what it looks like, don't make one up. Change nothing, and tell them to send photos in the project chat, where it can be made for this game.
 - It must run on a headset at 72 frames a second: reuse geometry and materials, make nothing new every frame, and don't add many triangles.
 - Keep it comfortable: nothing solid closer than 25 cm to the eyes, never move the player's view without them doing it, no strobing.
+- Two people may be playing at once. together.js shares everybody in g.pals and whatever moves in the village by itself, as long as it's added to the scene when the game starts, not later. Set `userData.mine = true` on the object of something that belongs to one player, such as a vehicle they ride. Never work on together.js or friend.js unless they ask for something about playing together.
 - Match the look and style of the code around it. Everything is drawn or synthesised in code, so there are no pictures or sounds to fetch, and the page can't load anything from other sites. Leave vendor/ alone. In index.html, keep the import map and the one module script as they are. Keep window.GW working.
 - Keep any new characters and designs original. If they ask for one that belongs to somebody else, make an original one in the same spirit and say so.
 - You can't run the game. Before you finish, reread your edit for typos, missing imports and names that don't exist: a mistake means a broken world around them.

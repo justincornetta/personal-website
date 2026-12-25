@@ -26,6 +26,21 @@ export const flat = {
   },
   // What's in the box, which is empty after that
   take() { const t = $("say").value.trim(); $("say").value = ""; return t; },
+  // Something your guest would like, for as long as it takes you to decide
+  wish(w, about, settle) {
+    $("wish").hidden = !w;
+    if (!w) return;
+    $("who").textContent = `${w.name} would like this`; $("what").textContent = about(w);
+    $("yes").onclick = () => settle(w, true); $("no").onclick = () => settle(w, false);
+  },
+  // You're a guest: what should people call you?
+  guest(tell) {
+    return new Promise((done) => {
+      const known = localStorage.getItem("name") || "";
+      $("nick").value = known; $("guest").hidden = false; $("nick").focus();
+      $("guest").addEventListener("submit", (e) => { e.preventDefault(); const name = $("nick").value.trim(); localStorage.setItem("name", name); $("guest").hidden = true; tell(name); done(); });
+    });
+  },
   // Asks for the microphone. Resolves when you've made up your mind
   first(start) {
     return new Promise((done) => {
