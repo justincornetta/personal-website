@@ -81,6 +81,14 @@ describe("the front door", () => {
     s.box.began = Date.now() - 41 * MIN; s.box.expiresAt = new Date(Date.now() + 4 * MIN);
     assert.ok((await s.ask("renew", {}, me)).left > 11 * MIN); assert.ok(s.box.log.includes("stop"));
   });
+  test("a server that has stopped, or stopped answering, is started again", async () => {
+    const s = stand(); await s.ask("set", { phrase: PHRASE, code: s.setup() }); await s.ask("wake");
+    const { pass } = await import("../pass.mjs"), key = s.box.key, me = { origin: AT, authorization: `Bearer ${pass(key, "keep", 60)}` }, runs = () => s.box.log.filter((l) => l === "run").length;
+    s.box.key = null; await s.ask("keep", {}, me); assert.equal(runs(), 1); // nobody noticed yet
+    await s.ask("keep", { lost: true }, me); assert.deepEqual([runs(), s.box.key], [2, key]);
+    await s.ask("keep", { lost: true }, me); assert.equal(runs(), 2); // it's the headset's connection, not the server
+    await s.box.stop(); await s.ask("keep", {}, me); assert.deepEqual([runs(), s.box.key], [3, key]);
+  });
   test("nobody else's page can use it", async () => {
     const s = stand(); await s.ask("set", { phrase: PHRASE, code: s.setup() });
     assert.equal((await s.ask("wake", {}, { origin: "https://evil.example" })).status, 403);

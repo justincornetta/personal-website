@@ -183,9 +183,9 @@ export const panel = {
 
 /* ---------------------------------------------------------------- closing your eyes */
 const lid = put(new T.Mesh(ours(new T.SphereGeometry(0.9, 24, 16)), paint(0x05070f, { side: T.BackSide, opacity: 0 })), 30), words = new Board(0.8, 0.12, 1000, 60);
-words.draw((g, w, h) => words.words("Loading your change", w / 2, h / 2, 64, INK, 600, "center"));
 export const veil = {
-  k: 0, want: 0, rate: 5, done: null,
+  k: 0, want: 0, rate: 5, done: null, text: "",
+  say(text) { if (text !== this.text) { this.text = text; words.draw((g, w, h) => words.words(text, w / 2, h / 2, 64, INK, 600, "center")); } },
   to(want, secs) { this.want = want; this.rate = 1 / secs; return new Promise((ok) => { if (this.done) this.done(); this.done = ok; }); },
   update(dt) {
     const d = this.want - this.k;

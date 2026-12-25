@@ -3,22 +3,24 @@
 // and has the server started afresh at a quiet moment. You play on meanwhile.
 const SOON = 8 * 60e3, NOW = 100e3, AWAY = 10 * 60e3; // time left, in ms: swap when it's quiet, or whatever is going on
 export const stay = {
-  door: "", pass: "", seen: 0, until: Infinity, next: 5000, busy: false,
+  // until: when the server stops. next: when to give the next sign of life. rest: not again before this
+  door: "", pass: "", seen: 0, until: Infinity, next: 5000, rest: 0, busy: false,
   open({ door, pass }) { Object.assign(this, { door, pass, seen: performance.now() }); },
   here() { this.seen = performance.now(); },
   // quiet: nothing is being worked on. lost: the server doesn't answer
   update(quiet, lost) {
     const t = performance.now(), left = this.until - t;
-    if (!this.door || this.busy || t - this.seen > AWAY) return;
-    if (left < NOW || (left < SOON && quiet)) this.tell("renew"); else if (t > this.next || (lost && t > this.next - 200e3)) this.tell("keep");
+    if (!this.door || this.busy || t < this.rest || t - this.seen > AWAY) return;
+    if (left < NOW || (left < SOON && quiet)) this.tell("renew"); else if (t > this.next || lost) this.tell("keep", lost);
   },
-  async tell(what) {
+  async tell(what, lost = false) {
     this.busy = true;
     try {
-      const r = await fetch(`${this.door}/api/door`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${this.pass}` }, body: JSON.stringify({ do: what }) });
+      const r = await fetch(`${this.door}/api/door`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${this.pass}` }, body: JSON.stringify({ do: what, lost }) });
       const t = performance.now();
-      if (r.ok) { this.until = t + (await r.json()).left; this.next = t + 240e3; } else this.next = t + (r.status === 401 ? Infinity : 30e3);
-    } catch { this.next = performance.now() + 20e3; }
+      this.rest = t + (r.ok ? 10e3 : r.status === 401 ? Infinity : 30e3);
+      if (r.ok) { this.until = t + (await r.json()).left; this.next = t + 240e3; }
+    } catch { this.rest = performance.now() + 15e3; }
     this.busy = false;
   },
 };

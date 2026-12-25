@@ -97,7 +97,7 @@ async function steer() {
 async function swap() {
   const v = next, old = stage.now;
   next = null; mode = "swap"; hurry = false;
-  if (old) { stage.freeze(true); await veil.to(1, 0.22); }
+  if (old) { veil.say(worked.includes(v.id) ? "One moment" : "Loading your change"); stage.freeze(true); await veil.to(1, 0.22); }
   const keep = old && attempt(() => game.save(old.win));
   stage.dark = true;
   try {

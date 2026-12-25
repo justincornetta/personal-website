@@ -80,8 +80,8 @@ export function makeDoor({ find, secret, home, signIn = "", look = fetch, wait =
     link: async (box, b, me) => { me.must(); return { link: `${home}/#in=${pass(keyOf(box, "door"), "link", 600)}` }; },
     wake: async (box, b, me) => { me.must(); return { go: await wake(box) }; },
     // From builder mode's page while you play: a sign of life. If the server has
-    // gone to sleep after all, this wakes it
-    async keep(box, b, me) { me.pass(); if (box.status !== "running") await wake(box); return { left: await stay(box) }; },
+    // gone to sleep after all, or doesn't answer that page, this gets it going again
+    async keep(box, b, me) { me.pass(); if (box.status !== "running" || b.lost) await wake(box); return { left: await stay(box) }; },
     // The free plan stops a server after 45 minutes. So stop it at a quiet
     // moment, which saves everything, and start it again straight away
     async renew(box, b, me) { me.pass(); if (box.status === "running" && (await stay(box)) < ENOUGH - MIN) { await box.stop(); box = await find(); } await wake(box); return { left: await stay(box) }; },
