@@ -40,7 +40,7 @@ void main() {
   #include <skinning_vertex>
   vec4 w = vec4(transformed, 1.); vec3 nn = objectNormal;
   #ifdef USE_INSTANCING
-    w = instanceMatrix * w; nn = mat3(instanceMatrix) * nn;
+    mat3 im = mat3(instanceMatrix); w = instanceMatrix * w; nn = im * (nn / vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2])));   // true normals on stretched things
   #endif
   #ifdef INST
     vI = icol;
@@ -58,7 +58,7 @@ void main() {
     #endif
     vB = normal; vX = mat3(modelMatrix) * ax; vY = mat3(modelMatrix) * ay;
   #endif
-  w = modelMatrix * w; vW = w.xyz; vN = mat3(modelMatrix) * nn; vD = det; vC = vec4(tint.rgb * tint.rgb, tint.a); vM = mat;
+  mat3 mm = mat3(modelMatrix); w = modelMatrix * w; vW = w.xyz; vN = mm * (nn / vec3(dot(mm[0], mm[0]), dot(mm[1], mm[1]), dot(mm[2], mm[2]))); vD = det; vC = vec4(tint.rgb * tint.rgb, tint.a); vM = mat;
   #ifdef LIGHTMAP
     if (mat.w > .05 && mat.z > .3) { float ph = dot(position, vec3(17., 11., 14.)); vM.w *= mat.z > .8 ? .60 + .46 * sin(uTime * 1.7 + ph) : .90 + .16 * sin(uTime * 9. + ph) * sin(uTime * 5.3 + ph); }   // strings of lights twinkle, candles flicker
   #endif
@@ -93,7 +93,8 @@ vec3 bump(vec3 n) {
 float shadow() {
   vec3 s = vS.xyz / vS.w * .5 + .5; if (vS.w <= 0. || s.x < 0. || s.x > 1. || s.y < 0. || s.y > 1. || s.z > 1.) return 1.;
   s.z -= .0012; float e = 1.1 / 1024.;
-  return .25 * (texture(uSM, s + vec3(e, e * .4, 0.)) + texture(uSM, s + vec3(-e * .4, e, 0.)) + texture(uSM, s + vec3(-e, -e * .4, 0.)) + texture(uSM, s + vec3(e * .4, -e, 0.)));
+  vec2 b = min(s.xy, 1. - s.xy); float q = .25 * (texture(uSM, s + vec3(e, e * .4, 0.)) + texture(uSM, s + vec3(-e * .4, e, 0.)) + texture(uSM, s + vec3(-e, -e * .4, 0.)) + texture(uSM, s + vec3(e * .4, -e, 0.)));
+  return mix(1., q, smoothstep(0., .12, min(b.x, b.y)));   // shadows melt away at the edge of the shadow picture
 }
 void main() {
   vec3 n0 = normalize(vN); if (!gl_FrontFacing) n0 = -n0;
