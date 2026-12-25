@@ -13,10 +13,13 @@ const LONG = 70000; // tokens; past this a fresh start is quicker and cheaper th
 const IDLE = 3600e3;
 
 export class Claude {
-  // session: { id, tokens, at } from last time, kept by whoever owns this
+  // session: { id, tokens, at, by } from last time, kept by whoever owns this.
+  // Another model, or the same one at another effort, starts a new conversation
   constructor({ bin, cwd, prompt, model, effort, session, onStep = () => {}, onSession = () => {} }) {
-    Object.assign(this, { bin, cwd, prompt, model, effort, onStep, onSession, session: session || { id: null, tokens: 0, at: 0 }, child: null, turn: null, heard: false });
+    Object.assign(this, { bin, cwd, prompt, model, effort, onStep, onSession, child: null, turn: null, heard: false });
+    this.session = session && session.by === this.none.by ? session : this.none;
   }
+  get none() { return { id: null, tokens: 0, at: 0, by: `${this.model} ${this.effort}` }; }
   get env() { return Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("BUILDER_"))); }
   // Is somebody signed in to Claude Code here, and until when?
   login() {
@@ -56,7 +59,7 @@ export class Claude {
   finish(out) { const t = this.turn; this.turn = null; if (t) t(out); }
   // True if the next request should start a new conversation, so say what matters again
   get fresh() { return !this.session.id || this.session.tokens > LONG || Date.now() - this.session.at > IDLE; }
-  forget() { this.quit(); this.session = { id: null, tokens: 0, at: 0 }; this.onSession(this.session); }
+  forget() { this.quit(); this.session = this.none; this.onSession(this.session); }
   quit() { const c = this.child; this.child = null; if (c) c.kill("SIGTERM"); }
 
   // content: what to say, as Claude API content blocks. Resolves to { text },

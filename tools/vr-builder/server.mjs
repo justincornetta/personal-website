@@ -20,7 +20,7 @@ import { good, pass, print } from "./pass.mjs";
 import { Workshop } from "./work.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), text = { type: "string" };
-const { values: opt } = parseArgs({ options: { game: { ...text, default: "gretchens-world-vr" }, repo: { ...text, default: resolve(HERE, "../..") }, data: text, port: { ...text, default: "8080" }, model: { ...text, default: "sonnet" }, effort: { ...text, default: "low" }, claude: { ...text, default: "claude" }, speech: text } });
+const { values: opt } = parseArgs({ options: { game: { ...text, default: "gretchens-world-vr" }, repo: { ...text, default: resolve(HERE, "../..") }, data: text, port: { ...text, default: "8080" }, model: { ...text, default: "claude-opus-5-6" }, effort: { ...text, default: "medium" }, claude: { ...text, default: "claude" }, speech: text } });
 if (!/^[a-z0-9-]+$/.test(opt.game)) throw new Error("--game is the name of a folder in public/");
 const GAME = opt.game, FOLDER = `public/${GAME}`, REPO = resolve(opt.repo), DATA = resolve(opt.data || join(REPO, ".vr-builder"));
 if (!existsSync(join(REPO, FOLDER, "index.html"))) throw new Error(`There's no game at ${join(REPO, FOLDER)}`);

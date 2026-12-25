@@ -46,7 +46,7 @@ npm ci
 npm start -- --repo ../../../a-spare-copy
 ```
 
-Then open http://localhost:8080. Without `BUILDER_KEY` it only answers this computer. `--game` picks another folder in `public/`, `--model` and `--effort` are passed on to Claude Code, and `--speech` is a folder with the speech model (without it, type).
+Then open http://localhost:8080. Without `BUILDER_KEY` it only answers this computer. `--game` picks another folder in `public/`, `--model` and `--effort` are passed on to Claude Code (Opus 5.6 at medium effort if you leave them out), and `--speech` is a folder with the speech model (without it, type).
 
 ## Setting up a server
 
@@ -70,6 +70,7 @@ This uses [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), where the fr
 - **Changes made in VR** only live on the server until somebody brings them into the game's branch. `sync.sh` does the server's half: it brings in what's new in the branch, and prints what the branch doesn't have yet. The steps are at the top of that file.
 - **Claude's sign-in** runs out after about four weeks. Builder mode says so from five days before. Sign in again with the command from step 3.
 - **A forgotten passphrase**, or signing every device out: make a new link with step 5. If `DOOR_SECRET` is gone too, set a new one and deploy the front door again first.
+- **A different Claude**: the model and effort are set near the top of `server.mjs`. A smaller model or less effort answers sooner and uses less of your plan, more effort suits bigger changes. A new choice starts a new conversation, which gets to see the last few changes.
 - **A newer builder mode**: run `setup.sh` again, and deploy the front door again if `door/` or `pass.mjs` changed. It's used from the next time the server wakes up.
 - **When something's wrong**, look in `~/.vr-builder/log` on the server.
 

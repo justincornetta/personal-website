@@ -103,9 +103,14 @@ describe("requests", () => {
   test("a request survives a restart of the server", async () => {
     const s = await shop(); s.work.ask(ask("replace [68, 1,] with [70, 1,] in main.js take 1500 ms")); await s.until((v) => v.text === "Making the change"); const old = s.claude.child; s.claude.child = null; s.work.current = {}; old.kill(); // as if the power went
     const h = new History(s.repo, FOLDER, join(s.repo, "history.json")); await h.open();
-    const c = new Claude({ bin: FAKE, cwd: join(s.repo, FOLDER), prompt: "x", model: "sonnet", effort: "low", session: { id: "lost", tokens: 1, at: Date.now() } }), w = new Workshop({ history: h, claude: c, hear: null, game: GAME, three, file: join(s.repo, "work.json"), changed() {} });
+    const c = new Claude({ bin: FAKE, cwd: join(s.repo, FOLDER), prompt: "x", model: "sonnet", effort: "low", session: { id: "lost", tokens: 1, at: Date.now(), by: "sonnet low" } }), w = new Workshop({ history: h, claude: c, hear: null, game: GAME, three, file: join(s.repo, "work.json"), changed() {} });
     ends.push(() => { c.quit(); return w.saving; }); await w.open(); for (let i = 0; i < 100 && (w.current || w.queue.length); i++) await new Promise((r) => setTimeout(r, 100));
     assert.equal(w.view().phase, "done"); assert.equal(h.list.length, 2);
+  });
+  test("another model or effort starts a new conversation", () => {
+    const was = { id: "a", tokens: 1, at: Date.now(), by: "sonnet low" }, open = (model, effort) => new Claude({ bin: FAKE, cwd: HERE, prompt: "x", model, effort, session: was });
+    assert.equal(open("sonnet", "low").session, was); assert.equal(open("sonnet", "low").fresh, false);
+    for (const c of [open("opus", "low"), open("sonnet", "medium")]) { assert.equal(c.session.id, null); assert.ok(c.fresh); }
   });
   test("says plainly when Claude's limit is reached, and can try again", async () => { const s = await shop(); s.work.ask(ask("say limit")); const v = await s.idle(); assert.match(v.text, /plan's limit for now\. It resets 5pm/); assert.ok(v.retry); });
   test("notices when nobody is signed in", async () => { const s = await shop({ FAKE_SIGNED_OUT: "1" }); assert.equal(s.work.view().login.in, false); s.work.ask(ask("hello")); const v = await s.idle(); assert.match(v.text, /isn't signed in/); });
