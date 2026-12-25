@@ -343,6 +343,24 @@ def bow(c):
   # shave and a haircut. He says the punch line, the cane says the rest
   c.mel(("pizz", "bn"), Grid(49.32, bpm=240), "G4:1' D4:.5' D4' E4:1' D4:1'", v=78); c.mel(("pizz", "tuba", "xyl"), Grid(52.72, bpm=200), "F#3:1' G3:1'", v=108); c.note("timp", 53.02, "G2", .6, 112); c.note("ork", 53.02, 36, .4, 96)
 
+@cue("title", 12.0, lufs=-16.5)
+def title(c):
+  # after Play. The narrator says "For Ashley", and nineteen letters jump out of a present: one step up the scale each, .095 s apart; the last one is the downbeat
+  c.gliss("harp", .02, .42, "D3", "D5", key=7, v=58); c.note("cbt", .50, "D2", .5, 78); c.note("timp", .50, "D2", .6, 84); c.pad(Grid(.5, bpm=60), c.prog("G/D:1.0"), parts=("vn1t", "vn2t", "vat"), lo=60, hi=81, v=40, bass=None)
+  up = "G4 A4 B4 C5 D5 E5 F#5 G5 A5 B5 C6 D6 E6 F#6 G6 A6 B6 C7".split(); t = lambda i: 1.42 + .095 * i
+  for i, n in enumerate(up): [c.note(k, t(i), n, .26, v + 2 * i) for k, v in (("glock", 52), ("xyl", 46), ("pizz", 52)) if i < 14 or k != "pizz"]
+  c.pad(Grid(1.42, bpm=60), c.prog("D7:1.66"), parts=("vn1t", "vn2t", "vat", "vct"), lo=54, hi=84, v=74, bass="cbt"); [c.swell(k, (0, 70), (1.42, 34), (3.05, 120), (3.12, 127)) for k in ("vn1t", "vn2t", "vat", "vct", "cbt")]
+  c.roll(1.42, 3.08, "D3", 26, 122); c.drum(Grid(2.37, bpm=60 / .19), ["o" * 15], [38], step=.25, kit="ork", v=66); c.gliss("harp", 2.45, 3.08, "D4", "D7", key=7, v=84); c.gliss("picc", 2.75, 3.10, "D5", "D6", key=7, v=80, ring=.05)
+  # the title stands: Joy to the World, in G, for the whole orchestra
+  J = Grid(3.13, bpm=172); L = "D5:2 C#5:1.5 B4:.5 | A4:3 G4:1 | F#4:2 E4 | D4:3.4"; P = c.prog("D:4 D:3 G:1 D:2 A7:2 D:3.4", tr=5); c.hit(3.13, "G", 122, .7, crash=True); c.note("bells", 3.13, "G4", 2.4, 96)
+  c.mel(("tpt", "vn1"), J, L, tr=5, v=108, shape=0); c.mel(("vn1s", "fl", "picc"), J, L, tr=17, v=90); c.mel(("hn", "vn2"), J, L, tr=-7, v=100); c.pad(J, P, parts=("va", "tbn", "tbn"), lo=48, hi=69, v=88, bass="tuba", blo=31); c.pad(J, P, parts=("choir",) * 4, lo=55, hi=79, v=84, bass="cb"); c.arp("harp", J, P, step=.5, lo=55, hi=91, v=60, shape="wave")
+  [c.note("timp", J(b), n, .8, v) for b, n, v in ((0, "G2", 118), (3.5, "D2", 84), (4, "G2", 104), (7, "C3", 88), (8, "D3", 98), (10, "D2", 100), (11, "D2", 92), (12, "G2", 108))]; c.note("ork", J(4), 57, 2.2, 84); c.note("bells", J(12), "G4", 2, 74)
+  # down it goes, into the card
+  c.gliss("harp", 6.62, 7.30, "G6", "G4", key=7, v=62); c.gliss("harp", 7.32, 8.0, "G4", "D7", key=7, v=60); c.gliss("glock", 6.7, 7.9, "D7", "D5", key=7, v=40)
+  # and inside, very far away, the bells of the first scene
+  S = Grid(8.05, bpm=160); c.mel("cel", S, bar(SHCH, 3), tr=12, v=60); c.mel("mbox", S, bar(SHCH, 3), v=42); c.pad(Grid(7.95, bpm=60), c.prog("Eb:1.3 D7:2.3"), parts=("vn1t", "vn2t", "vat", "vct"), lo=55, hi=82, v=60, bass="cbt"); c.pad(Grid(7.95, bpm=60), c.prog("Eb:1.3 D7:2.3"), parts=("ooh",) * 3, lo=58, hi=77, v=50, bass=None)
+  [c.swell(k, (7.9, 44), (10.3, 104), (11.2, 60)) for k in ("vn1t", "vn2t", "vat", "vct", "cbt")]; c.roll(9.4, 10.95, "D2", 16, 74)
+
 def render(name):
   f, dur, lufs, o = CUES[name]; c = Cue(name, dur, seed=sum(map(ord, name))); f(c); stems = {i: c.stem(i) for i in c.ev}; y = c.mix(stems, lufs, **{k: v for k, v in o.items() if k in ("tail",)}); np.save(f"/tmp/w/mus/{name}.npy", y) if os.path.isdir("/tmp/w/mus") else None
   if o.get("loop"):

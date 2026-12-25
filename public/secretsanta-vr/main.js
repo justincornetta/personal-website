@@ -32,7 +32,7 @@ function fetchScene(i) {
 }
 film.ready = (i) => { const d = FILM[i]; if (!d.ok) fetchScene(i); return !!d.ok; };
 film.onScene = async (i) => { // keep the next scenes warm and let go of sound that has been played
-  const keep = new Set(["sfx", "amb", "cover", "wewish"]); for (const k of [i, i + 1, i + 2]) if (FILM[k]) { for (const v of voices(FILM[k])) keep.add("v-" + v); for (const m of tunes(FILM[k])) keep.add(m); }
+  const keep = new Set(["sfx", "amb", "cover", "wewish", "title"]); for (const k of [i, i + 1, i + 2]) if (FILM[k]) { for (const v of voices(FILM[k])) keep.add("v-" + v); for (const m of tunes(FILM[k])) keep.add(m); }
   for (const n of Object.keys(Sound.buf)) if (!keep.has(n)) { delete Sound.buf[n]; for (const [k, d] of FILM.entries()) if (voices(d).some((v) => "v-" + v === n) || tunes(d).includes(n)) { d.ok = false; got.delete(k); } }
   for (const k of [i, i + 1, i + 2]) { try { await fetchScene(k); } catch { /* asked for again when it is needed */ } }
 };
@@ -114,9 +114,11 @@ function close() { if (!menu) return; menu = null; board.g.visible = false; Soun
 function skip(n) { if (state !== "film" || film.mode === "turn") return; const i = film.i + n; if (i < 1) return toCard(false); film.go(i); }
 
 /* ---------------------------------------------------------------- the card, and pressing Play */
-let opened = 0;
+let opened = 0, opening; // seconds since Play, and the same moment on the audio clock
+const COVER = [[0.45, 0.06, 1.10], [5.55, 1.42, 1.95], [7.60, 3.42, 2.29]]; // "For Ashley." "A Secret Santa story." "How Cornbot saved Christmas."
+film.thump = (k, ms) => { for (const h of hands) buzz(h, k, ms); };
 function toCard(again) { state = "card"; film.front = false; film.again = again; film.quad.material.color.set(0); film.roll(0); film.shot.dur = 1e9; Sound.tune("wewish", { vol: 0.95, fade: 1 }); hud(); }
-function play(h) { if (state !== "card") return; state = "open"; opened = 0; film.shot.open = 0; const b = film.shot.button.getWorldPosition(new V3()); sparkle(b, 40); buzz(h, 1, 120); Sound.play("boing", b, 0.6); Sound.play("shimmer", null, 0.7); Sound.tune(null, { fade: 3.2 }); if (Sound.ctx) Sound.shot(Sound.buf.cover, { at: Sound.ctx.currentTime + 0.7, bus: Sound.voice, vol: 0.95 }); fetchScene(1); hud(); }
+function play(h) { if (state !== "card") return; state = "open"; opened = 0; film.shot.open = 0; const b = film.shot.button.getWorldPosition(new V3()); sparkle(b, 40); buzz(h, 1, 120); Sound.play("boing", b, 0.6); Sound.play("shimmer", null, 0.7); Sound.tune("title", { vol: 0.85, fade: 0.1 }); const c0 = (opening = Sound.ctx?.currentTime); if (c0 !== undefined) for (const [at, off, dur] of COVER) Sound.shot(Sound.buf.cover, { at: c0 + at, off, dur, bus: Sound.voice, vol: 1.15 }); fetchScene(1); hud(); }
 film.onEnd = () => { if (state === "film") toCard(true); };
 function leave() { if (renderer.xr.isPresenting) renderer.xr.getSession().end(); else front(); }
 function front() { state = "start"; film.front = true; film.again = false; if (film.def?.id !== "card") { film.roll(0); film.shot.dur = 1e9; } Sound.tune(null, { fade: 0.5 }); Sound.hush(); $("start").hidden = false; hud(); }
@@ -152,9 +154,9 @@ const thumps = { quake: [0.8, 500], blast: [1, 260], thunder: [0.7, 420], crash:
 function tick(dt) {
   clock += dt; if (!renderer.xr.isPresenting) { look.yaw += look.vy * dt; look.pitch = clamp(look.pitch + look.vp * dt, -1.1, 0.9); look.vy *= 0.9; look.vp *= 0.9; camera.position.set(0, 1.6, 0); const wide = camera.aspect > 1.05, k = 1 - Math.exp(-dt * 2.2); lean.y += ((state === "start" ? (wide ? 0.3 : 0) : 0) - lean.y) * k; lean.p += ((state === "start" ? (wide ? 0.02 : -0.3) : 0) - lean.p) * k; camera.rotation.set(look.pitch + lean.p, look.yaw + lean.y, 0, "YXZ"); PX.value = renderer.domElement.height / 2; } else { const c = renderer.xr.getCamera().cameras[0]; if (c?.viewport?.w) PX.value = c.viewport.w / 2; }
   rig.updateMatrixWorld(true); camera.getWorldPosition(film.head); camera.getWorldDirection(dir); if (mouse.on) aimMouse();
-  if (state === "open") { opened += dt; film.shot.open = opened; if (opened > 5.3) { film.goal = 1; film.fadeK = 1.7; if (film.dark >= 0.999) { state = "film"; if (FILM[1].ok) film.roll(1); else film.turn(1); hud(); } } }
+  if (state === "open") { opened += dt; if (opening !== undefined && Sound.ctx.state === "running") { const e = Sound.ctx.currentTime - opening - opened; opened += Math.abs(e) > 0.2 ? e : e * 0.06; } film.shot.open = opened; if (opened > film.shot.openFor) { film.goal = 1; film.fadeK = 1.7; if (film.dark >= 0.999) { state = "film"; if (FILM[1].ok) film.roll(1); else film.turn(1); hud(); } } }
   if (menu) { film.T += dt; U.uTime.value = film.T % 3600; film.shot?.update(film.t, film.head, film.T); } else { const t0 = film.t, S0 = film.shot; film.step(dt); if (renderer.xr.isPresenting && film.shot === S0 && S0 && film.mode === "play") for (const e of S0.snd) if (e.t > t0 && e.t <= film.t && thumps[e.name]) for (const h of hands) buzz(h, thumps[e.name][0] * Math.min(1, e.vol), thumps[e.name][1]); }
-  const S = film.shot, on = film.mode === "play" && !!S?.L.some((l) => film.t > l.at - 0.12 && film.t < l.at + l.dur + 0.12); if (on !== talk) { talk = on; Sound.duckTo(on ? 0.4 : 1, on ? 0.12 : 0.4); }
+  const S = film.shot, on = state === "open" ? COVER.some(([at, , dur]) => at > 2 && opened > at - 0.12 && opened < at + dur + 0.12) : film.mode === "play" && !!S?.L.some((l) => film.t > l.at - 0.12 && film.t < l.at + l.dur + 0.12); if (on !== talk) { talk = on; Sound.duckTo(on ? (state === "open" ? 0.25 : 0.4) : 1, on ? 0.12 : 0.4); }
   const held = !menu && film.held; if (held?.at) { const p = held.at(); heldHint += dt; arrow.visible = true; arrow.position.set(p[0], p[1] + 0.34 + 0.03 * Math.sin(clock * 5), p[2]); arrow.rotation.y = clock * 1.6; arrow.scale.setScalar(Math.min(1, heldHint * 3)); } else { heldHint = 0; arrow.visible = false; }
   touches(dt); toys.update(dt, clock, hands, !!menu || state === "start"); starDots.update(clock); Sound.tick(camera);
 }
@@ -193,7 +195,7 @@ function warm() {
   let done = 0; const step = (p, n) => p.then((v) => { done += n; $("bar").firstElementChild.style.width = done + "%"; return v; }), json = (u) => fetch(BASE + u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   try {
     await Promise.all([step(Promise.all(["700 40px Fraunces", "400 40px Fraunces", "italic 400 40px Fraunces", "600 40px Fredoka", "40px 'Patrick Hand'"].map((f) => document.fonts.load(f))).catch(() => {}), 10), step(loadDetail(BASE + "tex/detail.png"), 15), step(film.loadSet("hill"), 30), step(film.loadCast(["cornbot"]), 15), step(json("voice/lines.json").then((l) => { film.lines = l; }), 5), step(json("sfx/sfx.json").then((j) => { Sound.sfx = j?.sfx || {}; Sound.beds = j?.amb || {}; }), 5), step(json("music/loops.json").then((j) => { Sound.loops = j || {}; }), 5), step(new Promise((r) => { film.ash = new Image(); film.ash.onload = film.ash.onerror = r; film.ash.src = "/secretsanta/art/page-01.jpg"; }), 5)]);
-    const soft = (n, u) => Sound.load(n, u).catch(() => {}); await step(Promise.all([soft("wewish", BASE + "music/wewish.mp3"), soft("cover", "/secretsanta/narration/audio/cover.mp3"), soft("sfx", BASE + "sfx/sfx.mp3"), soft("amb", BASE + "sfx/amb.mp3")]), 10);
+    const soft = (n, u) => Sound.load(n, u).catch(() => {}); await step(Promise.all([soft("wewish", BASE + "music/wewish.mp3"), soft("cover", "/secretsanta/narration/audio/cover.mp3"), soft("title", BASE + "music/title.mp3"), soft("sfx", BASE + "sfx/sfx.mp3"), soft("amb", BASE + "sfx/amb.mp3")]), 10);
   } catch (e) { say("The stage didn't load. Check the connection and reload the page. (" + (e?.message || e) + ")"); return; }
   film.extras(); FILM[0].ok = true; film.front = true; film.roll(0); film.shot.dur = 1e9; film.dark = film.goal = 0; warm(); if (!QA) renderer.setAnimationLoop(frame); document.body.classList.add("ready"); $("bar").hidden = true;
   const vr = navigator.xr ? await navigator.xr.isSessionSupported("immersive-vr").catch(() => false) : false; $("go").disabled = false; $("go").dataset.vr = vr ? "1" : ""; $("go").textContent = vr ? "Step inside" : "Watch on this screen"; $("flat").hidden = !vr; say(vr ? "Stand or sit with a little space around you. Sound on." : "To step inside the story, open this page in the browser on your Meta Quest. Sound on.");
