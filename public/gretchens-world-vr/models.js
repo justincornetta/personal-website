@@ -217,6 +217,79 @@ export function yeti() {
   return { v, s: 0.044, arm, flower };
 }
 
+/* ------------------------------------------------------------ the pond folk */
+// These three come with moving parts: { name: [grid, x, y, z, mesh options] },
+// placed in metres. dress(p, m) hangs them on anyone who has a part() method.
+export function dress(p, m) { for (const [k, [v, x, y, z, opt]] of Object.entries(m.parts)) p[k] = p.part(v, m.s, x, y, z, opt); return p; }
+
+// Wallop: a mantis shrimp, every colour at once, with a punch far too big for
+// a creature this friendly
+export function wallop() {
+  const v = new Vox(23, 30, 31), T = jit(0x1f9d8b, 0.07), D = 0x12695f, O = 0xff7a2e, L = 0xffb45e, B = 0x2f6fe0, P = 0x8c5bff;
+  const both = (x0, y0, z0, x1, y1, z1, c) => v.box(11 + x0, y0, z0, 11 + x1, y1, z1, c).box(11 - x1, y0, z0, 11 - x0, y1, z1, c); // the same on the left and the right
+  const shell = (x, y, z) => (hash(x >> 1, y >> 1, z >> 1) > 0.86 ? 0xd8f28a : T(x, y, z));
+  // tail: six plates lying on the snow, each with an orange hem, then the fan
+  for (let k = 0; k < 6; k++) { const z = 15 - k * 2, r = 5.6 - k * 0.24; for (let q = 0; q < 2; q++) for (let x = 0; x < 23; x++) for (let y = 0; y < 8; y++) { const a = (x - 11) / r, c = y / (6.2 - k * 0.45); if (a * a + c * c <= 1) v.set(x, y, z - q, y < 1 ? O : q ? D : shell(x, y, z)); } }
+  for (let k = 0; k < 6; k++) both(2 + k, 1, 4 - k > 0 ? 4 - k : 0, 3 + k, 2, 6 - (k >> 1), k > 3 ? O : B);
+  both(1, 1, 1, 2, 2, 4, P); v.box(10, 1, 0, 12, 2, 4, T).box(10, 1, 0, 12, 2, 0, L);
+  // chest, standing up out of the tail, with a pale front
+  v.ball(11.5, 9, 16.5, 5.2, 8, 4.8, (x, y, z) => (z > 18 && Math.abs(x - 11) < 4 ? (y % 3 ? 0xffe2b0 : 0xf2bd78) : shell(x, y, z)));
+  for (const z of [14, 17, 20]) { both(4, 0, z, 5, 3, z, O); both(6, 0, z, 6, 0, z, L); }
+  // head: a huge grin, blue cheek paddles, and eyes on stalks, wide with joy
+  v.ball(11.5, 18.4, 17.5, 5.6, 4.2, 4.8, T);
+  v.box(7, 16, 21, 15, 18, 22, 0xffe2b0).box(8, 16, 23, 14, 17, 23, INK).box(8, 17, 23, 14, 17, 23, WHITE).box(9, 15, 22, 13, 15, 23, INK).box(10, 15, 23, 12, 15, 23, 0xff6b6b);
+  both(4, 18, 23, 4, 19, 23, INK); both(6, 16, 17, 8, 20, 19, B); both(9, 15, 17, 9, 21, 19, O); both(3, 22, 17, 4, 24, 18, O);
+  for (const s of [-1, 1]) v.ball(11.5 + s * 4.6, 26, 18, 3.2, 3, 3, (x, y) => (y === 25 || y === 26 ? 0x8a5fe0 : y > 26 ? 0xdcc4ff : 0xb794ff));
+  both(4, 24, 20, 5, 27, 21, INK); for (const x of [7, 16]) v.set(x, 27, 21, WHITE); // pupils, each with a glint
+  v.box(10, 22, 18, 10, 26, 18, L).box(12, 22, 19, 12, 27, 19, L); // feelers
+  // the clubs: round, scarlet, always half raised
+  const club = new Vox(8, 8, 14), C = (x, y, z) => (z > 11 && y > 3 && y < 6 ? 0xffd27a : shade(0xe8392e, 0.92 + 0.14 * hash(x, y, z)));
+  club.box(3, 3, 0, 4, 4, 7, O).box(3, 5, 1, 4, 5, 6, L).ball(4, 4, 9.6, 3.6, 3.5, 4, C);
+  const opt = { oy: 4, oz: 1 };
+  return { v, s: 0.042, parts: { cl: [club, 0.27, 0.4, 0.12, opt], cr: [club, -0.27, 0.4, 0.12, opt] } };
+}
+
+// Otis: a narwhal in a nightcap. The cork on his tusk is there to be polite.
+export function otis() {
+  const v = new Vox(27, 42, 31), G = (x, y, z) => (hash(x >> 1, y >> 1, z >> 1) > 0.8 ? 0x3e5872 : shade(0x6b8aa8, 0.95 + 0.08 * hash(x, y, z))), C = jit(0xf3efe4, 0.025), CAP = (x, y) => (y % 4 < 2 ? 0x2d4fa3 : 0xf7f3e6);
+  v.ball(13.5, 11, 15, 10, 12, 8.4, (x, y, z) => (z > 17 && Math.abs(x + 0.5 - 13.5) < 7.4 - Math.abs(y - 10) * 0.22 ? C(x, y, z) : G(x, y, z)));
+  v.ball(13.5, 21, 15.5, 8.8, 9, 8.2, (x, y, z) => (z > 18 && y < 19 && Math.abs(x + 0.5 - 13.5) < 6.4 ? C(x, y, z) : G(x, y, z)));
+  v.box(6, 0, 11, 20, 0, 19, 0x3e5872); // sat firmly on his tail, flukes out behind
+  for (let k = 0; k < 7; k++) v.box(10 - (k >> 2), 1 + (k >> 1), 8 - k, 16 + (k >> 2), 5 + (k >> 1) - (k >> 2), 9 - k, G);
+  for (const s of [-1, 1]) for (let k = 0; k < 9; k++) v.box(13 + s * k, 4 + (k >> 2), Math.max(0, (k >> 1) - 1), 13 + s * k, 5 + (k >> 2), 4 + (k > 6 ? -1 : k >> 1), k > 6 ? 0x3e5872 : 0x55728e);
+  // sleepy eyes, rosy cheeks, a small contented mouth
+  for (const x of [7, 18]) { v.box(x, 21, 21, x + 1, 22, 23, INK).set(x + 1, 22, 23, WHITE); v.box(x - 1, 23, 20, x + 2, 23, 23, 0x3e5872); v.box(x - 1, 18, 22, x + 1, 18, 23, 0xf2a3a3); }
+  v.box(11, 17, 23, 15, 17, 24, INK).set(10, 18, 23, INK).set(16, 18, 23, INK);
+  // nightcap, flopped over to one side
+  v.cyl(13.5, 14.5, 28, 29, 7.6, 7.2, 0xf7f3e6).cyl(13.5, 14.5, 30, 35, 6.6, 4.2, CAP).cyl(15, 14, 36, 38, 3.8, 2.8, CAP);
+  for (let k = 0; k < 8; k++) v.ball(17 + k, 38 - k * k * 0.16, 13.5, 2.4 - k * 0.12, 2.2, 2.2, (x, y) => ((x + y) % 4 < 2 ? 0x2d4fa3 : 0xf7f3e6));
+  v.ball(24.6, 27.5, 13.5, 2.3, 2.3, 2.3, GOLD);
+  const tusk = new Vox(4, 4, 25), cork = new Vox(6, 6, 6), fin = new Vox(4, 14, 7);
+  for (let z = 0; z < 25; z++) { const t = z > 16 ? 1 : 0; tusk.box(t, t, z, 3 - t, 3 - t, z, (x, y) => ((z + x + (3 - y)) % 5 < 2 ? 0xd9c08c : 0xfff6dc)); }
+  cork.cyl(3, 3, 0, 5, 2.9, 2.9, jit(0xb98a5a, 0.1)); for (const [x, y, z] of [[1, 2, 1], [4, 4, 2], [2, 1, 4]]) cork.set(x, y, z, 0x7d5836);
+  for (let y = 0; y < 14; y++) { const w = y > 10 ? 2 : y > 3 ? 3 : 2; fin.box(1, y, 3 - w + (y < 6 ? 1 : 0), 2, y, 3 + w - (y > 10 ? 1 : 0), y < 2 ? 0x3e5872 : G); }
+  const tip = 24.2 * 0.046, up = 0.9;
+  return { v, s: 0.046, parts: { tusk: [tusk, 0.09, 0.93, 0.33, { oy: 2, oz: 0 }], cork: [cork, 0.09, 0.93 + Math.sin(up) * tip, 0.33 + Math.cos(up) * tip, { oy: 3 }], fl: [fin, 0.47, 0.74, 0.06, { oy: 12 }], fr: [fin, -0.47, 0.74, 0.06, { oy: 12 }] }, up };
+}
+
+// Earl: a hermit crab who moved into a copper kettle and never looked back
+export function earl() {
+  const v = new Vox(25, 17, 21), K = (x, y, z) => (hash(x >> 1, y >> 1, z >> 1) > 0.93 ? 0x63a990 : shade(0xc9713a, (y === 7 || y === 8 ? 1.22 : 0.94) * (0.96 + 0.08 * hash(x, y, z)))), R = jit(0xe2563f, 0.06), D = 0x8a4a24;
+  v.cyl(12.5, 10.5, 3, 4, 6.2, 7.2, K).cyl(12.5, 10.5, 5, 9, 7.6, 7.4, K).cyl(12.5, 10.5, 10, 12, 6.9, 5.6, K).cyl(12.5, 10.5, 12, 12, 4.6, 4.6, INK).cyl(12.5, 10.5, 2, 2, 5.6, 5.6, D);
+  // spout one side, handle the other
+  v.box(19, 6, 9, 20, 8, 11, K).box(21, 7, 9, 21, 10, 11, K).box(22, 9, 9, 22, 12, 11, K).box(23, 11, 9, 23, 13, 11, K).box(23, 13, 10, 23, 13, 10, INK);
+  v.box(2, 11, 10, 6, 11, 10, D).box(1, 5, 10, 1, 10, 10, D).box(2, 4, 10, 5, 4, 10, D).box(0, 6, 9, 1, 9, 11, 0x4a2c17);
+  // legs, tucked under
+  for (const s of [-1, 1]) for (const [z, o] of [[7, 0], [10, 1], [13, 0]]) { for (let k = 4; k < 7 + o; k++) v.box(12 + s * k, 1, z, 12 + s * k, 2, z + 1, R); v.box(12 + s * (7 + o), 0, z, 12 + s * (7 + o), 1, z + 1, 0xb23a28); }
+  const lid = new Vox(13, 5, 13), eye = new Vox(11, 7, 4), claw = new Vox(9, 12, 5), nip = new Vox(6, 8, 4), dark = 0xb23a28;
+  lid.cyl(6.5, 6.5, 0, 0, 5.8, 5.8, K).cyl(6.5, 6.5, 1, 1, 4.8, 4.4, K).cyl(6.5, 6.5, 2, 2, 1.4, 1.4, D).ball(6.5, 3.8, 6.5, 1.6, 1.5, 1.6, 0x4a2c17);
+  for (const x of [1, 7]) { eye.box(x + 1, 0, 1, x + 1, 2, 1, R).box(x, 3, 0, x + 2, 5, 2, 0xfff4e0).box(x, 6, 0, x + 2, 6, 2, R).box(x, 5, 2, x + 2, 5, 3, R).box(x + 1, 3, 3, x + 1, 4, 3, INK).box(x + 1, 3, 2, x + 1, 4, 2, INK); } // half shut: nothing impresses him
+  // one big claw, one small one, pincers up
+  claw.box(4, 0, 2, 4, 1, 2, dark).ball(4.5, 4.4, 2.5, 3.9, 3.2, 2.4, R).box(1, 6, 1, 2, 9, 3, R).box(2, 10, 1, 3, 10, 3, R).box(6, 6, 1, 7, 8, 3, dark).box(5, 9, 1, 6, 9, 3, dark).box(3, 7, 2, 3, 7, 2, WHITE).box(5, 7, 2, 5, 7, 2, WHITE);
+  nip.box(3, 0, 1, 3, 1, 1, dark).ball(3, 2.9, 2, 2.6, 2, 1.9, R).box(1, 4, 1, 1, 6, 2, R).box(4, 4, 1, 4, 5, 2, dark).set(2, 7, 1, R);
+  return { v, s: 0.036, parts: { lid: [lid, 0, 0.6, 0, {}], eye: [eye, 0, 0.43, 0.02, {}], cl: [claw, 0.23, 0.09, 0.28, {}], cr: [nip, -0.22, 0.08, 0.28, {}] } };
+}
+
 export function snowman() {
   const v = new Vox(25, 36, 17), W = jit(0xf6f9ff, 0.02);
   v.ball(12.5, 7, 8.5, 8, 7.6, 8, W).ball(12.5, 17.5, 8.5, 6, 5.6, 6, W).ball(12.5, 25.5, 8.5, 4.7, 4.5, 4.7, W);

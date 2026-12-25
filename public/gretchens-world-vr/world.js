@@ -20,7 +20,7 @@ const THATCH = (x, y, z) => shade(0xe3bd55, 0.86 + 0.24 * hash(x, y, z >> 1));
 
 export const PLACES = {
   tree: [-5.6, -1.2], bell: [2.7, -5.2], menorah: [3.7, -1.6], snowman: [-2.3, -2.6], board: [-2.55, 2.6],
-  well: [-10.4, -4.6], cabin: [9.6, 1.4], fire: [11.35, 1.4], spawn: [0, 5.4], pond: [-7.6, 5.2],
+  well: [-10.4, -4.6], cabin: [9.6, 1.4], fire: [11.35, 1.4], spawn: [0, 5.4], pond: [-7.6, 5.2], hole: [-8.35, 6.05],
   lamps: [[-3.7, -5.1], [8.3, -5.3], [5.6, 5.6], [-6.4, 2.4]],
 };
 
@@ -145,6 +145,13 @@ export class World {
       const t2 = ((i + 1) / 74) * Math.PI * 2, x2 = Math.cos(t2) * R, z2 = Math.sin(t2) * R * 0.78 + 0.1;
       for (let k = 0; k <= 12; k++) { const a = gx(x + ((x2 - x) * k) / 12), b = gz(z + ((z2 - z) * k) / 12); v.set(a, 6, b, 0x7d5029); v.set(a, 3, b, 0x7d5029); v.set(a, 7, b, SNOW); }
     }
+    // by the pond: a crate of spare corks, and a cold little fire ring that someone objects to
+    const kx = gx(-9.95), kz = gz(3.95);
+    v.box(kx, 0, kz, kx + 8, 5, kz + 6, (x, y, z) => (y === 5 || y === 2 ? 0x5a3517 : PINE(x, y, z))).box(kx + 1, 3, kz + 1, kx + 7, 5, kz + 5, null);
+    for (let i = 0; i < 26; i++) v.set(kx + 1 + ((hash(i, 1, 9) * 7) | 0), 3 + ((hash(i, 2, 9) * 3.4) | 0), kz + 1 + ((hash(i, 3, 9) * 5) | 0), jit(0xb98a5a, 0.12));
+    const rx = gx(-6.05), rz = gz(3.55);
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; v.box(rx + Math.round(Math.cos(a) * 3.2), 0, rz + Math.round(Math.sin(a) * 3.2), rx + Math.round(Math.cos(a) * 3.2) + 1, 1, rz + Math.round(Math.sin(a) * 3.2) + 1, i % 2 ? 0x8d9097 : 0x74777f); }
+    v.box(rx - 1, 0, rz, rx + 2, 0, rz, 0x3a2413).box(rx, 1, rz - 1, rx, 1, rz + 2, 0x4a2c17);
     // snowdrifts banked against things
     for (let i = 0; i < 46; i++) {
       const a = hash(i, 1, 1) * 6.283, r = 9.5 + hash(i, 2, 1) * 3.6, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8;
@@ -278,6 +285,8 @@ export class World {
       const pond = Math.hypot((x - PLACES.pond[0]) / 1.25, z - PLACES.pond[1]) - 1.9 + (h3 - 0.5) * 0.25;
       if (pond < 0) { const crack = hash((i + j) >> 3, 7, (i - j + 900) >> 3) > 0.86; r = crack ? 214 : 150 + h2 * 16; gg = crack ? 236 : 201 + h2 * 12; b = 240; }
       else if (pond < 0.18) { r = 250; gg = 253; b = 255; }
+      const hole = Math.hypot(x - PLACES.hole[0], z - PLACES.hole[1]) - 0.6 + (h2 - 0.5) * 0.14; // Otis likes to keep one open
+      if (hole < 0) { const deep = hole < -0.16; r = deep ? 24 + h2 * 10 : 60; gg = deep ? 62 + h2 * 14 : 118; b = deep ? 104 + h1 * 12 : 160; } else if (hole < 0.13) { r = 226; gg = 243; b = 252; }
       if (x > bx0 - 0.12 && x < bx1 + 0.12 && z > bz0 - 0.12 && z < bz1 + 0.12) { // cabin floorboards and rug
         const pl = Math.floor(x / 0.25), e = hash(pl, 4, j >> 5); r = 122 + e * 26; gg = 76 + e * 17; b = 42 + e * 9;
         if (i % 4 === 0 && Math.abs(x / 0.25 - Math.round(x / 0.25)) < 0.13) { r *= 0.7; gg *= 0.7; b *= 0.7; }

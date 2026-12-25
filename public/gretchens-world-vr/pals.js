@@ -12,7 +12,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random(
 const CONFETTI = [0xe0313a, 0xf5c542, 0x3cb043, 0x5ad1ff, 0xff8bd0, 0xffffff];
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export const CAST = [["shark", "Shark"], ["cactus", "Cactus"], ["ember", "Ember"], ["sticker", "Sticker Guy"], ["choccy", "Choccy"], ["bucket", "The Bucket"], ["robot", "Delivery Robot"], ["glims", "The Glims"]];
+export const CAST = [["shark", "Shark"], ["cactus", "Cactus"], ["ember", "Ember"], ["sticker", "Sticker Guy"], ["choccy", "Choccy"], ["bucket", "The Bucket"], ["robot", "Delivery Robot"], ["wallop", "Wallop"], ["otis", "Otis"], ["earl", "Earl"], ["glims", "The Glims"]];
 
 export class Pal {
   constructor(g, o) {
@@ -276,7 +276,8 @@ export function makePals(g) {
   let tip = 0;
   const TIPS = () => [
     g.vr ? "Point at anyone and pull the trigger. They love it." : "Click on anyone. They love it.",
-    "Eight pals to meet. The board keeps score.",
+    `${CAST.length} pals to meet. The board keeps score.`,
+    "Three new faces by the frozen pond. Mind the one with the fists.",
     g.vr ? "Left stick walks, right stick turns. Or point at the snow and pull the trigger." : "Click the snow to walk there.",
     g.vr ? "Squeeze the grip to make a snowball. Let go to throw it." : "Press Space to throw a snowball.",
     "The Glims only glow at night. Ring the bell!",
@@ -286,7 +287,7 @@ export function makePals(g) {
     id: "cornbot", name: "Cornbot", model: cm, x: 1.45, z: 2.5, a: -0.35, roam: 0, pitch: 480, h: 1.42, rad: 0.36,
     *act(p, g) {
       p.wave = 1.6; p.sfx("beepboop");
-      p.say(g.done ? "You met everyone! Best. Christmas. Ever." : TIPS()[tip++ % 6], 5);
+      p.say(g.done ? "You met everyone! Best. Christmas. Ever." : TIPS()[tip++ % TIPS().length], 5);
       yield* hop(p, 0.14, 0.3, 1);
       yield 1.2;
     },
@@ -354,6 +355,91 @@ export function makePals(g) {
   yeti.arm = yeti.part(ym.arm, ym.s, 0.52, 1.36, 0.02, { oz: 3, oy: 4.5 });
   const fl = new THREE.Mesh(ym.flower.mesh({ s: 0.03 }), yeti.mat); fl.position.set(0, 0.1, 0.74); yeti.arm.add(fl);
   yeti.reach = 0;
+
+  // Three newcomers have moved in by the frozen pond.
+  // Wallop loves everybody. Unfortunately he also hits like a cannon.
+  const wm = M.wallop();
+  const wallop = add({
+    id: "wallop", name: "Wallop", model: wm, x: -6, z: 6.5, a: 1.9, roam: 1.5, speed: 1.05, pitch: 610, h: 1.12, rad: 0.4,
+    hello: ["HI! Hi hi hi HI!", "You're my favourite! You're ALL my favourite!", "Do you like bubbles? I MAKE bubbles!"],
+    *act(p, g, how) {
+      if (how === "snowball") { p.say("A PRESENT! For ME?!", 2.2); yield* hop(p, 0.35, 0.3, 3); return; }
+      look(p, g.head.x, g.head.z);
+      p.say(pick(["HIGH FIVE!", "Okay okay okay, watch THIS!", "Gentle one. I promise."]), 1.7); yield* hop(p, 0.26, 0.28, 2);
+      p.sfx("whirr"); yield [0.6, (k) => { p.wind = k; p.squash = -0.1 * k; }];
+      p.wind = 0; p.sfx("wham");
+      const [x, z] = ahead(p, 0.95, -0.26); // a real one of these boils the water round its fist
+      g.fx.burst(x, 0.55, z, 46, { speed: 2.6, up: 0.9, g: 0.7, drag: 2.4, colors: [0xbfe9ff, 0xffffff, 0x7fd0ff], size: 0.05, life: 1.2, glow: true, floor: false });
+      g.fx.burst(x, 0.12, z, 34, { speed: 3.2, up: 1.5, size: 0.05, life: 0.8 });
+      const [bx, bz] = ahead(p, -0.55), back = !g.world.blocked(bx, bz, 0.35), x0 = p.x, z0 = p.z;
+      yield [0.34, (k) => { p.hit = 1 - k * k; p.spin = Math.sin(k * 3.14) * 0.5; if (back) { p.x = x0 + (bx - x0) * k; p.z = z0 + (bz - z0) * k; } p.y = Math.sin(k * 3.14) * 0.16; }];
+      p.hit = p.spin = p.y = p.squash = 0;
+      p.say(pick(["SORRY! Too much? SORRY!", "Was that gentle?! That was my GENTLE one!", "Sorry! Sorry. ...Again?"]), 2.6);
+      yield 1.8;
+    },
+    settle() { this.wind = this.hit = 0; },
+    tick() { // up on his toes, fists going
+      const w = this.wind || 0, h = this.hit || 0, b = Math.sin(this.phase * 0.9) * 0.12;
+      this.cl.rotation.set(-0.3 + b, 0.3, 0); this.cl.position.z = 0.12 + b * 0.12;
+      this.cr.rotation.set(-0.3 - b - w * 1.1 + h * 0.35, -0.3 + h * 0.3, 0); this.cr.position.z = 0.12 - b * 0.12 - w * 0.1 + h * 0.4;
+    },
+  });
+  M.dress(wallop, wm); wallop.settle();
+
+  // Otis is mostly asleep. The cork is there to be polite.
+  const om = M.otis();
+  const otis = add({
+    id: "otis", name: "Otis", model: om, x: -9.1, z: 5.2, a: 1.9, roam: 0, pitch: 118, h: 1.86, rad: 0.5,
+    hello: ["Mm? Oh. Hello there.", "Is it spring yet?", "Five more minutes."],
+    *act(p, g, how) {
+      look(p, g.head.x, g.head.z);
+      if (how === "snowball") { p.sfx("tok"); p.say("Mm. Snack.", 2.4); yield [1.2, (k) => { p.nod = Math.sin(k * 9) * 0.1 * (1 - k); }]; p.nod = 0; return; }
+      p.sfx("yawn"); p.say(pick(["Mmm... all right. Once.", "Oh, go on then."]), 2);
+      yield [1.1, (k) => { p.nod = -0.16 * Math.sin(k * 3.14); p.squash = 0.05 * Math.sin(k * 3.14); }];
+      p.sfx("corkpop"); g.fx.burst(p.x + Math.sin(p.a) * 0.95, 1.95, p.z + Math.cos(p.a) * 0.95, 14, { speed: 1.2, up: 1, colors: [0xffffff, 0xbfe9ff], size: 0.03, life: 0.7 });
+      yield [1.5, (k) => { p.toss = k; p.nod = Math.sin(k * 3.14) * 0.07; }]; // up it goes, and he hasn't moved
+      p.toss = p.nod = 0; p.sfx("tok"); p.squash = -0.05;
+      yield [0.25, (k) => { p.squash = -0.05 * (1 - k); }];
+      p.say(pick(["Still got it.", "Every time.", "...and back to sleep."]), 2.4); p.clap = 1; yield 1.6;
+    },
+    settle() { this.toss = this.nod = this.clap = 0; },
+    tick(dt) {
+      const k = this.toss || 0, tip = 24.2 * om.s, up = om.up + Math.sin(this.phase * 0.12) * 0.03 - (this.nod || 0), q = Math.sin(k * 3.1416) * 1.5;
+      this.clap = Math.max(0, (this.clap || 0) - dt * 0.7);
+      this.tusk.rotation.x = -up; this.cork.position.set(0.09, 0.93 + Math.sin(up) * tip + q, 0.33 + Math.cos(up) * tip); this.cork.rotation.x = 1.5708 - up + k * 18.85;
+      const f = 0.3 + Math.sin(this.phase * 0.16) * 0.06 + (this.clap > 0 ? Math.abs(Math.sin(this.phase * 1.6)) * 0.9 * Math.min(1, this.clap * 2) : 0);
+      this.fl.rotation.z = f; this.fr.rotation.z = -f;
+    },
+  });
+  M.dress(otis, om); otis.settle();
+
+  // Earl would like it known that he is not tea.
+  const hm = M.earl();
+  const earl = add({
+    id: "earl", name: "Earl", model: hm, x: -6.75, z: 4.3, a: 1.1, roam: 0.6, speed: 0.13, pitch: 265, h: 0.72, rad: 0.32,
+    hello: ["I'm not tea.", "Nobody home.", "Yes, it's a kettle. Move on."],
+    *act(p, g) {
+      look(p, g.head.x, g.head.z);
+      p.say(pick(["Oh good. Company.", "Do not put me on the stove."]), 1.5); yield 1.3;
+      p.sfx("lid"); yield [0.16, (k) => { p.hide = k; }];
+      yield 0.5;
+      p.sfx("kettle");
+      yield [1.7, (k, dt) => { // coming to the boil
+        p.body.rotation.z = Math.sin(k * 90) * 0.05 * k; p.lift = k > 0.5 ? Math.abs(Math.sin(k * 60)) * 0.05 : 0;
+        if (Math.random() < dt * (20 + 90 * k)) { const [x, z] = ahead(p, 0.02, 0.4); g.fx.add({ x, y: 0.5, z, vx: Math.cos(p.a) * rnd(0.3, 0.9), vz: -Math.sin(p.a) * rnd(0.3, 0.9), vy: rnd(0.7, 1.5), g: 0.5, drag: 1.4, s: rnd(0.04, 0.11) * (0.5 + k), life: rnd(0.5, 1.1), c: 0xf4f8ff, floor: false }); }
+      }];
+      p.body.rotation.z = p.lift = 0; yield 0.7;
+      p.sfx("lid"); yield [0.4, (k) => { p.hide = 1 - k; }];
+      p.hide = 0; p.say(pick(["...Are you still here?", "I live alone on purpose.", "Tea's off."]), 2.6); yield 2;
+    },
+    settle() { this.hide = this.lift = 0; },
+    tick() {
+      const h = this.hide || 0, look2 = Math.sin(this.phase * 0.23) * 0.004;
+      this.eye.position.y = 0.43 - h * 0.2; this.eye.visible = h < 0.9; this.lid.position.y = 0.6 - h * 0.15 + (this.lift || 0) + look2; this.lid.rotation.x = -0.1 * (1 - h);
+      for (const [c, s] of [[this.cl, 1], [this.cr, -1]]) { c.visible = h < 0.6; c.rotation.set(0, s * 0.35, -s * (0.12 + Math.sin(this.phase * 0.31 + s) * 0.05)); }
+    },
+  });
+  M.dress(earl, hm); earl.settle();
 
   // The Glims: asleep by day, glowing by night, and shy if you stare
   g.glims = [[-6.9, 0, -3.1, 0.3, 0], [-4.1, 0.88, -6, 0.5, 1], [8.05, 0, 3.4, -1.9, 2]].map(([x, y, z, a, pose], i) => {
