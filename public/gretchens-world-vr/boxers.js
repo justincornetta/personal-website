@@ -21,7 +21,9 @@ export const PUNCH = {
 };
 // One place for the difficulty: how much your punches do, theirs do to you,
 // how quick they are, and how long a stagger or a tired spell lasts.
-export const TUNE = { yours: 1, theirs: 1, tempo: 1, daze: 1 };
+export const TUNE = { yours: 0.33, theirs: 0.45, tempo: 1, daze: 1 };
+
+const SHOW = 0.16; // boxers go easier on each other, so a match you watch has time to be a match
 
 /* ---------------------------------------------------------------- one boxer */
 export class Boxer {
@@ -77,7 +79,7 @@ export class Boxer {
   touch(p, r, kind, breaks) {
     if (this.down || this.under) return null;
     const near = (c, R) => (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2 < (R + r) ** 2;
-    const inHead = near(this.zone("head"), this.rh), inBody = !inHead && near(this.zone("body"), this.rb);
+    const inHead = near(this.zone("head"), this.rh), lo = this.zone("body"), hi = this.zone("head"), k = clamp((p.y - lo.y) / Math.max(0.01, hi.y - lo.y), 0, 0.8), inBody = !inHead && p.y < hi.y - this.rh * 0.55 && near(lo.lerp(hi, k), this.rb); // the body is everything from the belt to the chin
     if (!inHead && !inBody) return null;
     const z = inHead ? "head" : "body";
     if (!breaks && this.guard && this.daze <= 0 && this.state !== "rest" && this.state !== "strike" && (this.guard === 3 || this.guard === (inHead ? 1 : 2)) && kind !== "hook") return "block:" + z;
@@ -138,7 +140,7 @@ export class Boxer {
     this.state = "wind"; this.guard = both ? 0 : this.guard === 0 ? 0 : 1; this.stats.thrown++;
     // the tell: each kind of punch loads up in its own place
     const back = { jab: [R * 0.35, u * 0.98, R + 0.26], cross: [-R * 0.7, u * 1.04, R + 0.3], hook: [R * 0.2, u * 0.98, R + 0.62], upper: [-R * 0.1, this.h * 0.2, R + 0.2], slam: [0.05, this.h + 0.42, 0.2] }[type];
-    const goal = V(), from = V(), aim = V(); let told = false;
+    const goal = V(), from = V(), aim = V(); let told = false, set = false;
     if (q.hot) for (const h of hs) h.hot = 1;
     Sound.play("load", this.mid());
     let t = 0;
@@ -146,14 +148,14 @@ export class Boxer {
       t += dt; const k = Math.min(1, t / wind), e = 1 - (1 - k) ** 3; if (k < 0.75) this.face();
       for (const h of hs) { this.at(back[0], back[1], h.side * back[2], goal); h.own = h.w.lerp(goal, Math.min(1, dt * 13)); h.glint = Math.sin(k * Math.PI); }
       this.tipT = type === "upper" ? 0.2 : both ? -0.16 : type === "jab" ? -0.04 : -0.13; this.leanT = type === "hook" ? side * 0.14 * e : type === "upper" ? side * 0.12 : 0; this.squash = both ? 0.06 * e : type === "upper" ? -0.12 * e : 0;
-      const reach = this.dist(), gap = this.rad + 0.66; if (reach > gap + 0.25 && k > 0.25) { const s = Math.min(2.6, (reach - gap) / Math.max(0.12, wind - t)) * dt; this.move(Math.sin(this.ta) * s, Math.cos(this.ta) * s); }
+      const reach = this.dist(), gap = this.rad + 0.62; if (reach > gap + 0.25 && k > 0.25) { const s = Math.min(2.6, (reach - gap) / Math.max(0.12, wind - t)) * dt; this.move(Math.sin(this.ta) * s, Math.cos(this.ta) * s); }
+      if (!set && t > wind - 0.17) { set = true; aim.copy(foe.zone(q.zone)); } // from here on it is going where you were
       if (!told && t > wind - 0.3) { told = true; if (foe.sense) foe.sense(q, wind - t + strike); }
       return k >= 1;
     };
-    // the punch goes to where you were a moment before it left, so moving works
-    aim.copy(foe.zone(q.zone)); this.state = "strike"; from.copy(hs[0].w); const from2 = both ? hs[1].w.clone() : null; this.sfx("whoosh"); t = 0; let out = null;
+    if (!set) aim.copy(foe.zone(q.zone)); this.state = "strike"; from.copy(hs[0].w); const from2 = both ? hs[1].w.clone() : null; this.sfx("whoosh"); t = 0; let out = null;
     const reach = V(aim.x - this.x, 0, aim.z - this.z).length(), over = 0.12;
-    const end = aim.clone().add(V(Math.sin(this.a) * over, type === "upper" ? 0.16 : 0, Math.cos(this.a) * over)), step = clamp(reach - this.rad - 0.58, 0, 0.55);
+    const end = aim.clone().add(V(Math.sin(this.a) * over, type === "upper" ? 0.16 : 0, Math.cos(this.a) * over)), step = clamp(reach - this.rad - 0.55, 0, 0.55);
     yield (dt) => {
       t += dt; const k = Math.min(1, t / strike), e = k * k * (3 - 2 * k), arc = Math.sin(e * Math.PI);
       this.move((Math.sin(this.a) * step * dt) / strike, (Math.cos(this.a) * step * dt) / strike);
@@ -166,7 +168,7 @@ export class Boxer {
       return k >= 1 || !!out;
     };
     let got = "miss";
-    if (out) got = foe.take(out, q.dmg * this.power * (foe.ai ? 0.62 : TUNE.theirs), { by: this, kind: type, side, zone: q.zone, p: hs[0].w.clone(), hot: q.hot, breaks: q.breaks });
+    if (out) got = foe.take(out, q.dmg * this.power * (foe.ai ? SHOW : TUNE.theirs), { by: this, kind: type, side, zone: q.zone, p: hs[0].w.clone(), hot: q.hot, breaks: q.breaks });
     if (got === "hit") this.stats.landed++; else if (got === "miss") { this.ring.whiff(this); if (this.lines.miss) this.line("miss", 0.12); }
     if (q.then) q.then(got);
     if (this.down || this.daze > 0) return got;
@@ -182,12 +184,12 @@ export class Boxer {
   area(dmg, test, o = {}) {
     const f = this.foe; if (f.down) return "miss";
     if (f.ai ? Math.random() < 0.3 + f.slip : !test(f)) return "miss";
-    return f.take(f.covers && f.covers("head") && !o.sure ? "block:head" : "body", dmg * this.power * (f.ai ? 0.62 : TUNE.theirs), { by: this, kind: "area", side: 0, p: f.zone("body"), breaks: true });
+    return f.take(f.covers && f.covers("head") && !o.sure ? "block:head" : "body", dmg * this.power * (f.ai ? SHOW : TUNE.theirs), { by: this, kind: "area", side: 0, p: f.zone("body"), breaks: true });
   }
 
   /* ------------------------------------------------------------ every frame */
   *mind() { // move about, then do one of the things in their book
-    const d = this.def, R = this.rad + 0.74;
+    const d = this.def, R = this.rad + 0.68;
     while (true) {
       this.guard = this.keep || 1; this.busy = false;
       yield* this.circle(rnd(d.gap ? d.gap[0] : 0.7, d.gap ? d.gap[1] : 1.6) * TUNE.tempo, R + (d.far || 0.55));
@@ -255,7 +257,7 @@ const puff = (b, c, n = 14, up = 1) => { const p = b.mid(); b.ring.g.fx.burst(p.
 export const CARD = [
   {
     id: "gnome0", name: "Neighbor", nick: "The Polite One", stars: 1, model: () => M.gnome(0xd8343e, 0x3b5f8f), big: 1.28, legs: 0.45, head: 0.46, body: 0.22, rh: 0.23, rb: 0.25, rad: 0.27, shoulder: 0.34,
-    hp: 80, power: 0.75, tempo: 1.35, block: 0.12, slip: 0.03, speed: 0.7, wit: 0.1, gap: [1, 2], gloves: 0x2f8a4a, arms: 0x3b5f8f, pitch: 150,
+    hp: 85, power: 0.95, tempo: 1.35, block: 0.12, slip: 0.03, speed: 0.7, wit: 0.1, gap: [1, 2], gloves: 0x2f8a4a, arms: 0x3b5f8f, pitch: 150,
     about: "Lives next door. Bakes. Never hit anyone before today.",
     hint: ["Listen to him. He's far too polite for this.", "He always says \"Pardon me\" before he swings. Block it or lean away, then hit back."],
     lines: { start: "Good luck to us both!", win: "Oh dear. Shall I fetch ice?", lose: "Lovely punch, that.", dazed: "Oh my.", down: "I'll just... sit." },
@@ -267,7 +269,7 @@ export const CARD = [
   },
   {
     id: "choccy", name: "Choccy", nick: "Shake Well", stars: 1, model: bare(M.choccy, [0, 5, 4, 2, 15, 8], [14, 5, 4, 16, 15, 8]), big: 1.28, legs: 0.58, sink: 3, head: 0.48, body: 0.22, rad: 0.27, rh: 0.25, rb: 0.25, tall: 1.1, shoulder: 0.4,
-    hp: 90, power: 0.85, tempo: 1.15, block: 0.18, slip: 0.08, speed: 1.3, wit: 0.15, gap: [0.6, 1.3], gloves: 0xe0313a, arms: 0x6b3f22, pitch: 700,
+    hp: 90, power: 1.0, tempo: 1.15, block: 0.18, slip: 0.08, speed: 1.3, wit: 0.15, gap: [0.6, 1.3], gloves: 0xe0313a, arms: 0x6b3f22, pitch: 700,
     about: "14 grams of protein and no brakes.",
     hint: ["All that shaking can't be good for him.", "When he yells SHAKE WELL, keep both gloves up until he stops. Then he's dizzy, and he's yours."],
     lines: { start: "SHAKE! SHAKE! SHAKE!", win: "Protein wins again!", lose: "I'm all... settled.", down: "Spilled." },
@@ -281,7 +283,7 @@ export const CARD = [
   },
   {
     id: "bucket", name: "The Bucket", nick: "Ice Cold", stars: 2, model: bare(M.bucket, [0, 11, 9, 1, 14, 11], [19, 11, 9, 20, 14, 11]), big: 1.32, legs: 0.46, head: 0.74, body: 0.33, tall: 1.0, rad: 0.38, rh: 0.29, rb: 0.36, shoulder: 0.55,
-    hp: 110, power: 1.3, tempo: 1.3, block: 0.16, slip: 0, speed: 0.6, weight: 2.2, wit: 0.15, gap: [0.9, 1.8], gloves: 0x5aa7e8, arms: 0x59606b, pitch: 190,
+    hp: 110, power: 1.02, tempo: 1.3, block: 0.16, slip: 0, speed: 0.6, weight: 2.2, wit: 0.15, gap: [0.9, 1.8], gloves: 0x5aa7e8, arms: 0x59606b, pitch: 190,
     about: "Solid steel up to the ice. Not in a hurry.",
     hint: ["Hear that clang? Nobody's home down there.", "Body shots bounce off steel. Hit the ice up top, and curl a hook around when it covers up."],
     lines: { start: "Cheers.", win: "Still ice cold.", lose: "I'm... melting.", dazed: "Brrr.", down: "Bottoms up." },
@@ -296,7 +298,7 @@ export const CARD = [
   },
   {
     id: "cactus", name: "Cactus", nick: "Please Don't", stars: 2, model: bare(M.cactus, [0, 10, 3, 6, 22, 9], [17, 10, 3, 22, 20, 9]), big: 1.14, legs: 0.38, head: 0.7, body: 0.36, rad: 0.25, rh: 0.22, rb: 0.23, shoulder: 0.52,
-    hp: 100, power: 1, tempo: 1.1, block: 0.25, slip: 0.08, speed: 0.8, wit: 0.3, gap: [0.6, 1.4], gloves: 0xff7fb0, arms: 0x3fae4a, pitch: 520,
+    hp: 105, power: 1, tempo: 1.1, block: 0.25, slip: 0.08, speed: 0.8, wit: 0.3, gap: [0.6, 1.4], gloves: 0xff7fb0, arms: 0x3fae4a, pitch: 520,
     about: "Asked everyone very nicely not to touch.",
     hint: ["Some things you shouldn't hug. Or punch. Sometimes.", "When the spines are out, hands off: they hurt you more than you hurt it. Wait until they go in, then swing."],
     lines: { start: "Please don't.", win: "I did say.", lose: "Fixed in three days.", down: "...oops." },
@@ -315,7 +317,7 @@ export const CARD = [
   },
   {
     id: "sticker", name: "Sticker Guy", nick: "The Peel", stars: 3, model: bare(M.sticker, [8, 0, 1, 19, 7, 4]), big: 1.14, legs: 0.6, sink: 7, head: 0.62, body: 0.36, rad: 0.24, rh: 0.25, rb: 0.24, wide: 1.6, shoulder: 0.5,
-    hp: 95, power: 1.05, tempo: 0.98, block: 0.08, slip: 0.15, speed: 1.2, wit: 0.4, gap: [0.5, 1.2], gloves: 0xf5c542, arms: 0x4a4d55, pitch: 240,
+    hp: 110, power: 1.3, tempo: 0.98, block: 0.08, slip: 0.15, speed: 1.2, wit: 0.4, gap: [0.5, 1.2], gloves: 0xf5c542, arms: 0x4a4d55, pitch: 240,
     about: "Two dimensional. Hard to pin down.",
     hint: ["He folds right out of the way. Folding takes legs, though.", "He peels back from every head shot. Go to the body first: he bends over, and then the head's right there."],
     lines: { start: "...what is happening.", win: "So many questions.", lose: "I live here now.", down: "Stuck." },
@@ -334,7 +336,7 @@ export const CARD = [
   },
   {
     id: "robot", name: "Delivery Robot", nick: "Express", stars: 3, model: M.robot, big: 1.24, legs: 0.62, head: 0.6, body: 0.2, tall: 0.6, rad: 0.38, rh: 0.29, rb: 0.34, shoulder: 0.6,
-    hp: 105, power: 1.05, tempo: 0.92, block: 0.12, slip: 0.05, speed: 1.35, weight: 1.6, wit: 0.2, gap: [0.5, 1.1], gloves: 0xff9a2e, arms: 0x2a2c33, pitch: 880,
+    hp: 110, power: 1.2, tempo: 0.92, block: 0.12, slip: 0.05, speed: 1.35, weight: 1.6, wit: 0.2, gap: [0.5, 1.1], gloves: 0xff9a2e, arms: 0x2a2c33, pitch: 880,
     about: "Learns your route. Always on time.",
     hint: ["It's taking notes on you. Don't repeat yourself.", "Never throw the same punch twice in a row: it blocks repeats. Its own punches always come in the same order, too."],
     lines: { start: "Delivering: bruises.", win: "Please rate 5 stars.", lose: "Returned to sender.", down: "Recalculating." },
@@ -349,7 +351,7 @@ export const CARD = [
   },
   {
     id: "ember", name: "Ember", nick: "Hot Hands", stars: 3, model: bare(M.ember, [0, 6, 10, 2, 9, 16], [14, 6, 10, 16, 9, 16]), big: 1.24, legs: 0.46, sink: 2, head: 0.7, body: 0.28, rad: 0.3, rh: 0.27, rb: 0.28, shoulder: 0.42, tall: 1.05,
-    hp: 105, power: 1.05, tempo: 0.92, block: 0.24, slip: 0.14, speed: 1.2, wit: 0.45, gap: [0.5, 1.2], gloves: 0x35c4b5, arms: 0x7a4fd0, pitch: 640,
+    hp: 105, power: 0.95, tempo: 0.92, block: 0.24, slip: 0.14, speed: 1.2, wit: 0.45, gap: [0.5, 1.2], gloves: 0x35c4b5, arms: 0x7a4fd0, pitch: 640,
     about: "In charge of candles. Now also in charge of you.",
     hint: ["Mind the glow. Gloves aren't fireproof.", "Burning gloves go through your guard, so lean away. When Ember breathes in, duck! Afterwards there's no puff left."],
     lines: { start: "Is it candle time?", win: "Ta-da!", lose: "Out like a light.", down: "Fssss." },
@@ -393,7 +395,7 @@ export const CARD = [
   },
   {
     id: "shark", name: "Shark", nick: "Quack", stars: 4, model: M.shark, big: 1.3, legs: 0.62, sink: 1, head: 0.62, body: 0.28, tall: 0.86, rad: 0.36, rh: 0.29, rb: 0.33, shoulder: 0.4,
-    hp: 110, power: 1.2, tempo: 0.8, block: 0.22, slip: 0.24, speed: 1.9, sneaky: true, wit: 0.5, gap: [0.4, 1], gloves: 0xffc93c, arms: 0x87868f, pitch: 300,
+    hp: 100, power: 1.1, tempo: 0.8, block: 0.22, slip: 0.24, speed: 1.9, sneaky: true, wit: 0.5, gap: [0.4, 1], gloves: 0xffc93c, arms: 0x87868f, pitch: 300,
     about: "Father of fifteen. They are all watching.",
     hint: ["Watch the fin, not the duck.", "Shark dives and comes up right where you stood. Keep moving, let the belly flop miss, then punish it."],
     lines: { start: "Quack.", win: "QUACK!", lose: "...quack.", dazed: "quack?", down: "qua..." },
@@ -415,7 +417,7 @@ export const CARD = [
   },
   {
     id: "yeti", name: "Yeti", nick: "The Big One", stars: 5, model: bare(M.yeti, [0, 6, 6, 5, 33, 18]), big: 1.0, tall: 2.28, head: 0.79, body: 0.42, rad: 0.5, rh: 0.33, rb: 0.44, wide: 0.95, shoulder: 0.6,
-    hp: 150, power: 1.4, tempo: 0.95, block: 0.22, slip: 0, speed: 0.75, weight: 4, wit: 0.5, gap: [0.6, 1.4], grip: 2, gloves: 0x8fb4d9, arms: 0xdfe8f5, pitch: 92,
+    hp: 130, power: 0.92, tempo: 0.95, block: 0.22, slip: 0, speed: 0.75, weight: 4, wit: 0.5, gap: [0.6, 1.4], grip: 2, gloves: 0x8fb4d9, arms: 0xdfe8f5, pitch: 92,
     about: "Undefeated. Gentle. Mostly undefeated.",
     hint: ["The bigger they are, the more there is to hit in the middle.", "The head's out of reach, so work the body until the big one bows, then hit the head. Step right back from the slam."],
     lines: { start: "...hello, small one.", win: "Sorry. You are small.", lose: "Good... punch... small one.", dazed: "Ooh.", down: "Nap." },

@@ -68,7 +68,7 @@ class You {
       s.p.lerp(rest.applyQuaternion(q).add(eye), P ? 1 : Math.min(1, dt * 18)); s.v.copy(s.p).sub(s.was).divideScalar(Math.max(dt, 0.001)); s.mesh.position.copy(s.p); s.mesh.quaternion.copy(q); if (!P && up) s.mesh.rotateX(0.7); s.mesh.visible = !this.down; s.seen = true;
     }
   }
-  swing(i, kind) { const s = this.hands[i]; if (s.punch || s.wait > 0 || this.down) return; const big = i === 1 || kind !== "straight"; s.punch = { t: 0, kind, out: big ? 0.15 : 0.105, back: big ? 0.26 : 0.17, L: 0.86, power: (kind === "straight" ? (i ? 0.72 : 0.34) : 0.8), live: true }; s.wait = big ? 0.5 : 0.3; s.ready = true; s.thrown = false; Sound.play("whoosh", s.p.clone()); }
+  swing(i, kind) { const s = this.hands[i]; if (s.punch || s.wait > 0 || this.down) return; const big = i === 1 || kind !== "straight"; s.punch = { t: 0, kind, out: big ? 0.15 : 0.105, back: big ? 0.26 : 0.17, L: 1, power: (kind === "straight" ? (i ? 0.72 : 0.34) : 0.8), live: true }; s.wait = big ? 0.5 : 0.3; s.ready = true; s.thrown = false; Sound.play("whoosh", s.p.clone()); }
   update(dt, vr) {
     this.grace -= dt; this.puff = Math.min(1, this.puff + dt * (this.hands.some((h) => h.v.length() > 1.5) ? 0.07 : 0.24)); if (vr) this.vr(dt); else this.flat(dt);
     const R = this.ring, foe = this.foe; if (!foe || R.phase !== "fight" || this.down) return;
