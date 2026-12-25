@@ -9,6 +9,7 @@ import { Particles, Pieces, Bubbles, Shadows, Sign, canvasPlane } from "./fx.js"
 import { makePals, Ducks, CAST } from "./pals.js";
 import { Sound } from "./sound.js";
 import { GAMES, Host } from "./modes.js";
+import { Gate } from "./gate.js";
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
@@ -73,8 +74,9 @@ function build() {
   const sh = g.world.shelf;
   [M.shark(), M.cactus(), M.choccy(), M.robot(), M.ember()].forEach((m, i) => { const t = new THREE.Mesh(m.v.mesh({ s: 0.0085 }), voxMat()); t.position.set(sh.x + 0.32, sh.y - 0.02, sh.z - 0.54 + i * 0.255); t.rotation.y = -1.5708; village.add(t); });
   makeSigns();
+  g.gate = new Gate(g, village);
 
-  g.lamps = g.world.lampAt;
+  g.lamps = g.world.lampAt; g.lamps.splice(1, 0, g.gate.light); // the gate lights its own corner
   const L = U.uLP.value;
   L[0].set(PLACES.tree[0], 2.4, PLACES.tree[1], 9);
   g.lamps.forEach((p, i) => L[1 + i].set(p.x, p.y, p.z, 7.5));
@@ -220,7 +222,7 @@ function stepBalls(dt) {
     for (let k = 0; k < 3 && b.live; k++) {
       const h = dt / 3; b.vy -= 9.0 * h; p.x += b.vx * h; p.y += b.vy * h; p.z += b.vz * h;
       const hit = targets().find((t) => inside(t, p, 0.04));
-      if (hit) { splat(b); hit.poke("snowball"); } else if (p.y < 0.04 || b.t > 6 || g.world.solid(p.x, p.y, p.z)) splat(b);
+      if (hit) { splat(b); hit.poke("snowball", p); } else if (p.y < 0.04 || b.t > 6 || g.world.solid(p.x, p.y, p.z)) splat(b);
     }
   }
 }
@@ -228,16 +230,17 @@ function stepBalls(dt) {
 /* ---------------------------------------------------------------- pointing at things */
 let targetList = null;
 function targets() {
-  if (!targetList) targetList = [...g.pals.filter((p) => !p.gone), ...g.glims, ...g.ducks.filter((d) => !d.held), g.bell, ...(g.snowmanUp ? [g.snowman] : [])];
+  if (!targetList) targetList = [...g.pals.filter((p) => !p.gone), ...g.glims, ...g.ducks.filter((d) => !d.held), g.bell, ...(g.snowmanUp ? [g.snowman] : []), g.gate];
   return targetList;
 }
 // Characters are treated as upright egg shapes: wide as they are, tall as they are.
 const eggX = (t) => (t.h ? t.rad * 1.05 : t.r), eggY = (t) => (t.h ? t.h * 0.53 : t.r);
-function inside(t, p, grow = 0) { const m = t.mid(), rx = eggX(t) + grow, ry = eggY(t) + grow, x = (p.x - m.x) / rx, y = (p.y - m.y) / ry, z = (p.z - m.z) / rx; return x * x + y * y + z * z < 1; }
+function inside(t, p, grow = 0) { if (t.holds) return t.holds(p, grow); const m = t.mid(), rx = eggX(t) + grow, ry = eggY(t) + grow, x = (p.x - m.x) / rx, y = (p.y - m.y) / ry, z = (p.z - m.z) / rx; return x * x + y * y + z * z < 1; }
 function aim(o, d) {
   const wall = g.world.ray(o, d, 26);
   let best = null, bt = wall + 0.5;
   for (const t of targets()) {
+    if (t.hit) { const k = t.hit(o, d); if (k > 0 && k < bt) { bt = k; best = t; } continue; }
     const m = t.mid(), x = m.x - o.x, y = m.y - o.y, z = m.z - o.z, k = x * d.x + y * d.y + z * d.z;
     if (k < 0.05) continue;
     const rx = eggX(t) + k * 0.014, ry = eggY(t) + k * 0.014, ox = x / rx, oy = y / ry, oz = z / rx, dx = d.x / rx, dy = d.y / ry, dz = d.z / rx;
@@ -274,6 +277,8 @@ function turn(a) {
   p.x = g.head.x + x * c + z * s; p.z = g.head.z - x * s + z * c; rig.rotation.y += a;
 }
 function hopTo(p) { rig.position.x += p.x - g.head.x; rig.position.z += p.z - g.head.z; g.head.x = p.x; g.head.z = p.z; blinkT = 1; Sound.play("blink"); }
+
+g.goTo = (x, z) => { if (renderer.xr.isPresenting) hopTo({ x, z }); else glide = { x, z }; };
 
 // Stand here, facing a (0 looks at the houses). In the headset this moves the
 // whole room round you, so do it with your eyes closed.
@@ -375,7 +380,7 @@ function stepHands(dt) {
     }
     // boop: reach out and touch someone
     const near = h.held ? null : targets().find((t) => inside(t, h.p, 0.03)) || null;
-    if (near && near !== h.touch) { buzz(h, 0.8, 80); near.poke("boop"); }
+    if (near && near !== h.touch) { buzz(h, 0.8, 80); near.poke("boop", h.p); }
     h.touch = near;
     sticks(h, dt);
   }
@@ -482,6 +487,7 @@ function tick(dt) {
   const tw = 0.92 + 0.08 * Math.sin(g.time * 2.6);
   C[0].set(1.0, 0.62, 0.34).multiplyScalar(n * 1.25 * tw * (g.done ? 1.35 : 1));
   for (let i = 1; i < 5; i++) C[i].set(1.0, 0.63, 0.25).multiplyScalar(n * 1.3);
+  C[2].set(0.3, 0.95, 0.78).multiplyScalar((0.12 + n * 0.5) * (0.9 + 0.1 * Math.sin(g.time * 1.9)) * (1 + g.gate.near * 0.5) + g.gate.open);
   C[5].set(1.0, 0.46, 0.15).multiplyScalar((0.55 + n * 0.95) * fl);
   C[6].set(1.0, 0.6, 0.25).multiplyScalar(n * 0.65);
   if (!game) C[7].set(1.0, 0.66, 0.28).multiplyScalar(g.menorahLit ? (0.25 + n * 0.9) * fl : 0); // a game may need this one for itself
@@ -498,6 +504,7 @@ function tick(dt) {
   const b = g.bell; b.cool -= dt; b.swing *= Math.exp(-dt * 0.8); b.rotation.x = Math.sin(g.time * 6) * 0.62 * b.swing; b.mat.uniforms.uHi.value = b.hover ? 0.5 : 0;
   const sm = g.snowman; sm.wob *= Math.exp(-dt * 2.2); sm.body.rotation.z = Math.sin(g.time * 13) * 0.12 * sm.wob; sm.mat.uniforms.uHi.value = sm.hover ? 0.28 : 0; sm.pieces.update(dt);
   g.star.rotation.y = g.time * 0.5;
+  g.gate.update(dt, g.head, !!game);
   g.flames.scale.y = 1; g.flames.material.uniforms.uGlow.value = fl * 1.25;
 
   // the fire in the cabin, and chimney smoke

@@ -194,7 +194,8 @@ export class Vox {
   // Build geometry. s: cube size in metres. The origin is the middle of the
   // floor unless ox/oy/oz (in cubes) say otherwise. sun(x,y,z,nx,ny,nz) gives
   // baked sunlight for a face; ground: treat below the grid as solid.
-  mesh({ s = 0.05, ox = this.w / 2, oy = 0, oz = this.d / 2, x0 = 0, x1 = this.w, z0 = 0, z1 = this.d, sun = null, ground = false } = {}) {
+  // seen(x,y,z,face): leave out faces nobody can ever look at (see FACES).
+  mesh({ s = 0.05, ox = this.w / 2, oy = 0, oz = this.d / 2, x0 = 0, x1 = this.w, z0 = 0, z1 = this.d, sun = null, ground = false, seen = null } = {}) {
     const { w, h, d, g } = this;
     const faces = [];
     for (let y = 0; y < h; y++)
@@ -210,6 +211,11 @@ export class Vox {
           if (z === 0 || !g[i - w]) faces.push(i, 5);
         }
       }
+    if (seen) {
+      let k = 0;
+      for (let f = 0; f < faces.length; f += 2) { const i = faces[f], y = (i / (w * d)) | 0, r = i - y * w * d, z = (r / w) | 0; if (seen(r - z * w, y, z, faces[f + 1])) { faces[k++] = i; faces[k++] = faces[f + 1]; } }
+      faces.length = k;
+    }
     const n = faces.length / 2;
     const pos = new Float32Array(n * 12), nor = new Int8Array(n * 16), col = new Uint8Array(n * 16), bake = new Uint8Array(n * 16);
     const idx = n * 4 > 65535 ? new Uint32Array(n * 6) : new Uint16Array(n * 6);

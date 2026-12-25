@@ -109,6 +109,8 @@ const LIB = {
   tok() { tone({ f: 620, f2: 420, dur: 0.07, type: "triangle", vol: 0.5, a: 0.001 }); noise({ dur: 0.03, f: 1800, q: 2, vol: 0.35, a: 0.001 }); },
   lid() { [[1240, 0.3, 0.16], [1980, 0.22, 0.1], [2870, 0.15, 0.06]].forEach(([f, dur, vol]) => { tone({ f, dur, vol, a: 0.001 }); tone({ f: f * 0.99, t: 0.07, dur: dur * 0.7, vol: vol * 0.5, a: 0.001 }); }); noise({ dur: 0.03, f: 2400, q: 1, vol: 0.4, a: 0.001 }); },
   kettle() { for (let i = 0; i < 10; i++) noise({ t: i * 0.1, dur: 0.09, f: R(300, 700), q: 3, vol: 0.12 + i * 0.02 }); noise({ dur: 1.9, filter: "highpass", f: 3000, vol: 0.12, a: 0.7 }); tone({ f: 900, f2: 2350, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.13, a: 0.4, vib: 21, vibDepth: 0.02 }); tone({ f: 1350, f2: 3520, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.05, a: 0.5, vib: 23, vibDepth: 0.02 }); },
+  /* the gate */
+  ripple() { [523, 659, 784, 1047].forEach((f, i) => tone({ f: f * R(0.99, 1.01), f2: f * 1.03, t: i * 0.05, dur: 1.1 - i * 0.12, vol: 0.1, a: 0.03, vib: 5, vibDepth: 0.012 })); noise({ dur: 0.7, f: 1800, f2: 600, q: 1.2, vol: 0.12, a: 0.08 }); },
   whistle() { tone({ f: 500, f2: 1900, dur: 0.7, vol: 0.06, a: 0.05 }); },
 
   /* battle mode: guns */

@@ -21,7 +21,8 @@ const THATCH = (x, y, z) => shade(0xe3bd55, 0.86 + 0.24 * hash(x, y, z >> 1));
 export const PLACES = {
   tree: [-5.6, -1.2], bell: [2.7, -5.2], menorah: [3.7, -1.6], snowman: [-2.3, -2.6], board: [-2.55, 2.6],
   well: [-10.4, -4.6], cabin: [9.6, 1.4], fire: [11.35, 1.4], spawn: [0, 5.4], pond: [-7.6, 5.2], hole: [-8.35, 6.05],
-  lamps: [[-3.7, -5.1], [8.3, -5.3], [5.6, 5.6], [-6.4, 2.4]],
+  gate: [9.9, -5.2, -1.035], post: [4.75, -3.95], // the gate also says which way it faces
+  lamps: [[-3.7, -5.1], [5.6, 5.6], [-6.4, 2.4]],
 };
 
 export class World {
@@ -155,7 +156,7 @@ export class World {
     // snowdrifts banked against things
     for (let i = 0; i < 46; i++) {
       const a = hash(i, 1, 1) * 6.283, r = 9.5 + hash(i, 2, 1) * 3.6, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8;
-      if (z > 8.6 || (x > 6.5 && z > -2.2 && z < 5.2) || Math.hypot(x + 7.6, z - 5.2) < 2.8) continue;
+      if (z > 8.6 || (x > 6.5 && z > -2.2 && z < 5.2) || Math.hypot(x + 7.6, z - 5.2) < 2.8 || Math.hypot(x - 9.2, z + 4.8) < 3) continue;
       v.ball(gx(x), 0, gz(z), 5 + hash(i, 3, 1) * 8, 2 + hash(i, 4, 1) * 2.4, 4 + hash(i, 5, 1) * 7, (a1, y, c1) => (v.at(a1, y, c1) ? undefined : SNOW(a1, y, c1)));
     }
   }
@@ -235,6 +236,10 @@ export class World {
     }
     return Math.hypot(x - PLACES.snowman[0], z - PLACES.snowman[1]) < r + 0.35;
   }
+  // Make a spot solid underfoot, for things that aren't part of the grid
+  block(x, z, r) {
+    for (let a = gx0(x - r); a <= gx0(x + r); a++) for (let b = gz0(z - r); b <= gz0(z + r); b++) if (a >= 0 && b >= 0 && a < W && b < D && Math.hypot(X0 + (a + 0.5) * S - x, Z0 + (b + 0.5) * S - z) <= r) this.tall[a + W * b] = 1;
+  }
   // March a ray through the village; returns the distance to the first wall.
   ray(o, dir, max) {
     for (let t = 0.2; t < max; t += 0.08) if (this.solid(o.x + dir.x * t, o.y + dir.y * t, o.z + dir.z * t)) return t;
@@ -271,7 +276,7 @@ export class World {
     const [bx0, bz0, bx1, bz1] = this.cabinBox;
     const path = (x, z) => { // trodden lanes from the square to each door
       const seg = (ax, az, bx, bz, r) => { const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); return Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)) - r; };
-      return Math.min(seg(0, 5, 0.4, -6, 0.75), seg(0, 0.4, 7, 2.3, 0.7), seg(0.2, -3.6, -6.8, -5.8, 0.6), seg(0.3, -3.6, 6.9, -5.8, 0.6), Math.hypot(x, z - 0.4) - 2.1);
+      return Math.min(seg(0, 5, 0.4, -6, 0.75), seg(0, 0.4, 7, 2.3, 0.7), seg(0.2, -3.6, -6.8, -5.8, 0.6), seg(0.3, -3.6, 6.9, -5.8, 0.6), seg(0.8, -2.9, 5.6, -3.2, 0.62), seg(5.6, -3.2, 8.9, -4.6, 0.68), Math.hypot(x, z - 0.4) - 2.1);
     };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = ((i + 0.5) / N - 0.5) * span, z = ((j + 0.5) / N - 0.5) * span;
@@ -285,6 +290,13 @@ export class World {
       const pond = Math.hypot((x - PLACES.pond[0]) / 1.25, z - PLACES.pond[1]) - 1.9 + (h3 - 0.5) * 0.25;
       if (pond < 0) { const crack = hash((i + j) >> 3, 7, (i - j + 900) >> 3) > 0.86; r = crack ? 214 : 150 + h2 * 16; gg = crack ? 236 : 201 + h2 * 12; b = 240; }
       else if (pond < 0.18) { r = 250; gg = 253; b = 255; }
+      // in front of the gate: a round of old blue stone with a snowflake let into it
+      const ux = x - PLACES.gate[0], uz = z - PLACES.gate[1], ga = PLACES.gate[2], qx = ux * Math.cos(ga) - uz * Math.sin(ga), qz = ux * Math.sin(ga) + uz * Math.cos(ga) - 1.35, qr = Math.hypot(qx, qz);
+      if (qr < 1.62) {
+        const w = ((Math.atan2(qz, qx) / 1.0472 + 6) % 1) - 0.5, along = Math.cos(w * 1.0472) * qr, side = Math.abs(Math.sin(w * 1.0472) * qr); // (folded, so one arm makes six)
+        const arm = side < 0.05 && along < 1.12, twig = [0.42, 0.74].some((k) => along > k && Math.abs(along - k - side * 0.75) < 0.05 && side < 0.3), rim = qr > 1.3 && qr < 1.42, st = hash(Math.floor(qr / 0.28), 8, Math.floor((Math.atan2(qz, qx) + 3.2) * (2 + qr * 2.4)));
+        if (qr < 0.12 || arm || twig || rim) { r = 206 + h1 * 20; gg = 240; b = 255; } else { r = 92 + st * 26; gg = 116 + st * 26; b = 150 + st * 24; }
+      }
       const hole = Math.hypot(x - PLACES.hole[0], z - PLACES.hole[1]) - 0.6 + (h2 - 0.5) * 0.14; // Otis likes to keep one open
       if (hole < 0) { const deep = hole < -0.16; r = deep ? 24 + h2 * 10 : 60; gg = deep ? 62 + h2 * 14 : 118; b = deep ? 104 + h1 * 12 : 160; } else if (hole < 0.13) { r = 226; gg = 243; b = 252; }
       if (x > bx0 - 0.12 && x < bx1 + 0.12 && z > bz0 - 0.12 && z < bz1 + 0.12) { // cabin floorboards and rug
