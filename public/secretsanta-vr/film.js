@@ -55,8 +55,9 @@ class Shot {
   hold(t, o = {}) { this.holds.push({ t, ...o }); return this; }
   pop(i, t) { return EASE.pop(clamp((t - 0.5 - i * 0.09) / 0.75)); }
   update(t, cam, T) {
-    const intro = this.def.intro !== false && t < 3;
-    this.actors.forEach((a, i) => { a.update(t, cam, T); if (intro && !a.late) a.root.scale.multiplyScalar(Math.max(1e-4, this.pop(i, t))); }); if (intro) this.props.scale.set(1, Math.max(1e-4, EASE.pop(clamp((t - 0.4) / 0.8))), 1); else this.props.scale.set(1, 1, 1);
+    const intro = this.def.intro !== false && t < 3; this.n = (this.n || 0) + 1;
+    this.actors.forEach((a, i) => { if (a.seen && !intro && (a.far || this.film.lite) && (i + this.n) % 2) return; a.seen = true; a.update(t, cam, T); // people in the back move on twos, like real clay
+      if (intro && !a.late) a.root.scale.multiplyScalar(Math.max(1e-4, this.pop(i, t))); }); if (intro) this.props.scale.set(1, Math.max(1e-4, EASE.pop(clamp((t - 0.4) / 0.8))), 1); else this.props.scale.set(1, 1, 1);
     this.g.updateMatrixWorld(true); for (const f of this.ticks) f(t, cam, T);
   }
   close() { this.g.removeFromParent(); this.g.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); return; } if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); const m = o.material; if (m?.uniforms?.uMap?.value && !m.uniforms.uMap.value.userData?.keep) m.uniforms.uMap.value.dispose(); }); }
@@ -130,5 +131,6 @@ export class Film {
   }
   /** for testing: jump straight to a moment */
   seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); }
-  draw() { this.odd = !this.odd; if (!this.lite || this.odd) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
+  /** the shadow moves on twos as well, and slower still when the headset is short of breath */
+  draw() { this.fr = (this.fr || 0) + 1; if (this.mode === "qa" || this.fr % (2 + (this.lite || 0)) === 0) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
 }

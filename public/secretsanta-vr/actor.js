@@ -76,11 +76,11 @@ class Actor {
     return null;
   }
   mouthNow(t, m) {
-    const s = this.speech(t); if (!s) return m; const w = {}; const k = clamp(s.v * 1.5); for (const n in m) w[n] = m[n] * (1 - 0.72 * k); const amp = clamp(s.v * 1.25, 0, 1.1); if (s.loud) { w.scream = (w.scream || 0) + amp * s.loud; w.ah = (w.ah || 0) + amp * (1 - s.loud); } else w[s.kind] = (w[s.kind] || 0) + amp; return w;
+    const s = this.speech(t); if (!s) return m; const w = {}; const k = clamp(s.v * 1.5); for (const n in m) w[n] = m[n] * (1 - 0.72 * k); const amp = clamp(s.v * 1.25, 0, 1.1); if (s.loud) { w.scream = (w.scream || 0) + amp * s.loud; w.ah = (w.ah || 0) + amp * (1 - s.loud); } else w[s.kind] = (w[s.kind] || 0) + amp; if (w.scream > 1) w.scream = 1; return w;
   }
   blink(t) { const c = Math.floor((t + this.seed) / 3.1), at = (hash(c + this.seed) * 2.2 + 0.4), u = ((t + this.seed) % 3.1) - at; return u > 0 && u < 0.17 ? Math.sin((u / 0.17) * Math.PI) : 0; }
   gaze(t, from, cam) { // unit direction, in world space, blending between looks
-    const get = (a) => { if (!a) return null; if (a === "you") return _c.copy(cam); if (a.head) return _c.copy(a.head); if (a.isObject3D) return a.getWorldPosition(_c); if (typeof a === "function") { const q = a(t); return _c.set(q[0], q[1], q[2]); } return _c.set(a[0], a[1], a[2]); };
+    const get = (a) => { if (!a) return null; if (a === "you") return _c.copy(cam); if (a.head) return _c.copy(a.head); if (a.isObject3D) return a.getWorldPosition(_c); if (typeof a === "function") { const q = a(t); return q.isVector3 ? _c.copy(q) : _c.set(q[0], q[1], q[2]); } return _c.set(a[0], a[1], a[2]); };
     let have = false; const out = this._g || (this._g = new V3());
     for (const k of this.looks) { if (t < k.t) break; const p = get(k.at); let d; if (p) d = p.clone().sub(from).normalize(); else d = this.fwd.clone(); const x = have ? EASE.sm(clamp((t - k.t) / k.d)) : 1; if (!have) out.copy(d); else out.lerp(d, x).normalize(); have = true; }
     return have ? out : out.copy(this.fwd);
@@ -136,10 +136,10 @@ export class Human extends Actor {
     }
     // where the head is, then where it looks
     const rootM = _n.compose(this.root.position, this.root.quaternion, this.root.scale), hw = this.head.copy(B.neck).applyMatrix4(cm).add(_a.set(0, 0.26, 0.03).applyQuaternion(_q.setFromRotationMatrix(cm))).applyMatrix4(rootM);
-    const d = this.gaze(t, hw, cam).clone().applyQuaternion(_q.setFromRotationMatrix(_m.copy(rootM).multiply(cm)).invert()); let yaw = Math.atan2(d.x, d.z), pit = -Math.asin(clamp(d.y, -1, 1)); const behind = Math.abs(yaw) > 2.2 ? 0.3 : 1; yaw = clamp(yaw, -1.25, 1.25) * behind; pit = clamp(pit, -0.75, 0.8);
+    const d = this.gaze(t, hw, cam).clone().applyQuaternion(_q.setFromRotationMatrix(_m.copy(rootM).multiply(cm)).invert()); let yaw = Math.atan2(d.x, d.z), pit = -Math.asin(clamp(d.y, -1, 1)); const behind = Math.abs(yaw) > 2.2 ? 0.3 : 1; yaw = clamp(yaw, -1.25, 1.25) * behind; const low = clamp(pit, -0.75, 0.95); pit = clamp(pit, -0.75, 0.55); // the eyes do the rest, so hats and hair don't hide the face
     const jit = life * (sp ? 1.6 : 1), hy = yaw * 0.72 + p.hy + wob(idl * 0.55, s + 2) * 0.03 * jit, hx = pit * 0.66 + p.hp + wob(idl * 0.7, s + 6) * 0.02 * jit - emph * 0.05, hz = p.hr + wob(idl * 0.45, s + 8) * 0.025 * jit;
     b.neck.rotation.set(hx * 0.35, hy * 0.35, hz * 0.3); b.head.rotation.set(hx * 0.65, hy * 0.65, hz * 0.7, "YXZ");
-    const ex = clamp(pit - pit * 0.66, -0.4, 0.4) + (hash(Math.floor(idl * 1.1 + s)) - 0.5) * 0.05 * life, ey = clamp(yaw - yaw * 0.72, -0.55, 0.55) + (hash(Math.floor(idl * 0.9 + s * 2)) - 0.5) * 0.08 * life; b.eyeL.rotation.set(ex, ey, 0); b.eyeR.rotation.set(ex, ey, 0);
+    const ex = clamp(low - pit * 0.66, -0.4, 0.45) + (hash(Math.floor(idl * 1.1 + s)) - 0.5) * 0.05 * life, ey = clamp(yaw - yaw * 0.72, -0.55, 0.55) + (hash(Math.floor(idl * 0.9 + s * 2)) - 0.5) * 0.08 * life; b.eyeL.rotation.set(ex, ey, 0); b.eyeR.rotation.set(ex, ey, 0);
     if (b.hairB) { const v = (this.T.tr.hy.at(t) - this.T.tr.hy.at(t - 0.14)) * 0.5 + (this.T.tr.yaw.at(t) - this.T.tr.yaw.at(t - 0.14)) * 0.5; b.hairB.rotation.set(-hx * 0.55 + g * Math.abs(cw) * 0.06, -hy * 0.35 - clamp(v, -0.5, 0.5), -hz * 0.5 + g * sw * 0.05 + wob(idl, s) * 0.01); }
     // face
     const m = this.mood(t), bl = this.blink(idl) * (m.l > 0.2 ? 1 : 0), open = clamp(m.l * (p.lid), 0, 1.75) * (1 - bl); const lid = lerp(0.36, -0.62, clamp(open * 0.92, 0, 1.4)) + ex * 0.5; b.lidL.rotation.x = b.lidR.rotation.x = lid;

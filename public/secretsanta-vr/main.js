@@ -133,7 +133,7 @@ function touches(dt) {
 const slow = { n: 0, sum: 0, level: 0 };
 function pace(gap) { // if the headset can't keep up, quietly give up a little shadow quality first
   if (!renderer.xr.isPresenting || gap > 0.4 || film.dark > 0.5) { slow.n = slow.sum = 0; return; } slow.sum += gap; if (++slow.n < 140) return; const fps = slow.n / slow.sum, want = renderer.xr.getSession()?.frameRate || 72; slow.n = slow.sum = 0;
-  if (fps < want * 0.86 && slow.level < 3) { slow.level++; film.lite = slow.level; if (slow.level === 3) { film.shadow.on = false; U.uShadow.value = 0; } } window.__fps = fps;
+  if (fps < want * 0.86 && slow.level < 3) { slow.level++; film.lite = slow.level; if (slow.level > 1) U.uFine.value = 0; if (slow.level === 3) { film.shadow.on = false; U.uShadow.value = 0; } } window.__fps = fps;
 }
 const thumps = { quake: [0.8, 500], blast: [1, 260], thunder: [0.7, 420], crash: [0.7, 160], smash: [1, 260], launch: [0.8, 260], treehit: [0.8, 220], bodythud: [0.6, 140], thud: [0.3, 60], jet: [0.4, 900], dun: [0.5, 120], alarm: [0.25, 90], popper: [0.5, 80], stamp: [0.5, 70], pop: [0.12, 20] };
 function tick(dt) {

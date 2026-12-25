@@ -8,7 +8,7 @@ export const U = {
   uLP: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, 2, 0, 1)) }, uLC: { value: Array.from({ length: NL }, () => new THREE.Color(0, 0, 0)) },
   uSky: { value: new THREE.Color(0.3, 0.33, 0.45) }, uGround: { value: new THREE.Color(0.2, 0.14, 0.1) }, uRim: { value: new THREE.Color(0.25, 0.3, 0.5) },
   uFog: { value: new THREE.Vector4(0, 0, 0, 0) }, uFade: { value: 1 }, uExpo: { value: 1 },
-  uSM: { value: null }, uSMat: { value: new THREE.Matrix4() }, uShadow: { value: 1 },
+  uSM: { value: null }, uSMat: { value: new THREE.Matrix4() }, uShadow: { value: 1 }, uFine: { value: 1 },
   uPop: { value: 99 },
 };
 const VERT = /* glsl */ `
@@ -59,12 +59,15 @@ void main() {
     vB = normal; vX = mat3(modelMatrix) * ax; vY = mat3(modelMatrix) * ay;
   #endif
   w = modelMatrix * w; vW = w.xyz; vN = mat3(modelMatrix) * nn; vD = det; vC = vec4(tint.rgb * tint.rgb, tint.a); vM = mat; vS = uSMat * vec4(w.xyz + normalize(vN) * .012, 1.);
-  gl_Position = projectionMatrix * viewMatrix * w;
+  vec4 v = viewMatrix * w; gl_Position = projectionMatrix * v;
+  #ifdef LIFT
+    v.z += .016; v = projectionMatrix * v; gl_Position.z = v.z / v.w * gl_Position.w;   // a mouth is a thin patch: draw it over the skin it lies on
+  #endif
 }`;
 const FRAG = /* glsl */ `
 #include <common>
 varying vec3 vN, vW, vD; varying vec4 vC, vM; varying vec4 vS;
-uniform sampler2D uDet; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uSky, uGround, uRim, uTintC; uniform vec4 uFog; uniform float uFade, uExpo, uShadow, uTime, uGlow, uBump, uAlpha;
+uniform sampler2D uDet; uniform vec4 uLP[${NL}]; uniform vec3 uLC[${NL}]; uniform vec3 uSky, uGround, uRim, uTintC; uniform vec4 uFog; uniform float uFade, uExpo, uShadow, uFine, uTime, uGlow, uBump, uAlpha;
 uniform highp sampler2DShadow uSM;
 #ifdef LIGHTMAP
 varying vec2 vL; uniform sampler2D uLM; uniform float uLMk;
@@ -78,7 +81,7 @@ varying vec3 vI;
 varying vec2 vU; uniform sampler2D uMap;
 #endif
 vec3 bump(vec3 n) {
-  vec3 b = pow(abs(n), vec3(4.)); b /= b.x + b.y + b.z; float kn = vM.x; vec3 p = vD * mix(2.6, 6.2, step(.6, kn));
+  vec3 b = n * n; b *= b; b /= b.x + b.y + b.z; float kn = vM.x; vec3 p = vD * mix(2.6, 6.2, step(.6, kn));
   vec4 x = texture2D(uDet, p.zy) * 2. - 1., y = texture2D(uDet, p.xz) * 2. - 1., z = texture2D(uDet, p.xy) * 2. - 1.;
   vec2 a = mix(x.xy, x.zw, kn), c = mix(y.xy, y.zw, kn), d = mix(z.xy, z.zw, kn);
   return vec3(0., a.y, a.x) * b.x + vec3(c.x, 0., c.y) * b.y + vec3(d.x, d.y, 0.) * b.z;
@@ -91,7 +94,7 @@ float shadow() {
 void main() {
   vec3 n0 = normalize(vN); if (!gl_FrontFacing) n0 = -n0;
   vec3 V = normalize(cameraPosition - vW); float gloss = vM.y, sss = vM.z, glow = vM.w;
-  float near = 1. - smoothstep(3., 7., distance(cameraPosition, vW));
+  float near = uFine * (1. - smoothstep(3., 7., distance(cameraPosition, vW)));
   #ifdef LIGHTMAP
     vec3 bm = near > 0. ? bump(n0) * near : vec3(0.);
   #else
@@ -106,7 +109,7 @@ void main() {
   #ifdef MAP
     vec4 tx = texture2D(uMap, vU); alb *= tx.rgb; A *= tx.a; if (A < .02) discard;
   #endif
-  float ao = vC.a, sh = mix(1., shadow(), uShadow); vec3 col, spec = vec3(0.);
+  float ao = vC.a, sh = uShadow > 0. ? shadow() : 1.; vec3 col, spec = vec3(0.);
   float shin = mix(6., 90., gloss * gloss), sk = mix(.02, .55, gloss * gloss);
   #ifdef LIGHTMAP
     vec3 lm = texture2D(uLM, vL).rgb; lm = lm * lm * uLMk;
@@ -139,6 +142,7 @@ export function clayMat(o = {}) {
   if (o.lm) m.defines.LIGHTMAP = 1;
   if (o.inst) m.defines.INST = 1;
   if (o.map) m.defines.MAP = 1;
+  if (o.lift) m.defines.LIFT = 1;
   return m;
 }
 
@@ -195,7 +199,7 @@ export async function loadClay(url) {
 }
 export async function loadDetail(url) {
   const im = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-  const t = new THREE.Texture(im); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; t.needsUpdate = true; U.uDet.value = t; return t;
+  const t = new THREE.Texture(im); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 2; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; t.needsUpdate = true; U.uDet.value = t; return t;
 }
 
 /* ---- a character: one skeleton, its parts, and a mouth that changes shape */
@@ -212,7 +216,7 @@ export class Puppet {
       this.mp = new Float32Array(mo.f[0]); g.setAttribute("position", new THREE.BufferAttribute(this.mp, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(mo.nor), 3)); g.setAttribute("det", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
       const t = new Float32Array(n * 4), m = new Float32Array(n * 4); for (let i = 0; i < n; i++) { t[i * 4] = mo.col[i * 3]; t[i * 4 + 1] = mo.col[i * 3 + 1]; t[i * 4 + 2] = mo.col[i * 3 + 2]; t[i * 4 + 3] = 1; m[i * 4 + 1] = 0.45; m[i * 4 + 2] = 0.5; }
       g.setAttribute("tint", new THREE.BufferAttribute(t, 4)); g.setAttribute("mat", new THREE.BufferAttribute(m, 4)); g.setIndex(mo.idx);
-      mouthMat ||= clayMat({ side: THREE.DoubleSide, bump: 0 }); const hb = tpl.bones.find((b) => b[0] === (mo.bone || "head"))[2]; this.mouth = new THREE.Mesh(g, mouthMat); this.mouth.frustumCulled = false; this.mouth.position.set(-hb[0], -hb[1], -hb[2]); this.bone[mo.bone || "head"].add(this.mouth); this.mw = {};
+      mouthMat ||= clayMat({ side: THREE.DoubleSide, bump: 0, lift: 1 }); const hb = tpl.bones.find((b) => b[0] === (mo.bone || "head"))[2]; this.mouth = new THREE.Mesh(g, mouthMat); this.mouth.frustumCulled = false; this.mouth.position.set(-hb[0], -hb[1], -hb[2]); this.bone[mo.bone || "head"].add(this.mouth); this.mw = {};
     }
   }
   show(part, on) { if (this.part[part]) this.part[part].visible = on; return this; }
