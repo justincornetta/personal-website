@@ -218,7 +218,8 @@ export class Hall {
   /* ------------------------------------------------------------ in and out */
   start(vr) {
     Object.assign(this, { vr, on: true, state: "choose", t: 0, sel: null, wait: false, drag: null, words: "" }); this.root.visible = true; this.ring.visible = false;
-    for (const q of this.globes) { q.sink = 1; q.over = false; q.size = q.id === "town" ? 0.56 : 1; q.root.position.copy(q.home); q.write(); }
+    this.slim = !vr && innerWidth < innerHeight * 0.8; // a phone held upright: bigger titles, and Cornbot keeps quiet
+    for (const q of this.globes) { q.sink = 1; q.over = false; q.sign.m.scale.setScalar(this.slim && q.id !== "town" ? 1.3 : 1); q.size = q.id === "town" ? 0.56 : 1; q.root.position.copy(q.home); q.write(); }
     const { g, kit } = this; g.dusk(1); this.mood();
     kit.put(0, 0.35, 0); Object.assign(this.look, { yaw: 0, pitch: -0.06 }); if (!vr) this.eye();
     // Cornbot came along
@@ -253,8 +254,12 @@ export class Hall {
     for (const [t, y, size, col, fancy] of lines) { let px = size; const f = () => (g.font = fancy ? `700 ${px}px 'Mountains of Christmas', serif` : `${px}px Monocraft, monospace`); f(); const w = g.measureText(t).width; if (w > 1340) { px = ((px * 1340) / w) | 0; f(); } g.lineWidth = px * 0.24; g.strokeText(t, 700, y); g.fillStyle = col; g.fillText(t, 700, y); }
     tex.needsUpdate = true;
   }
-  heading() { this.panel.m.position.set(0, 2.42, -2.5); this.panel.m.rotation.set(0.08, 0, 0); this.text([["Where to?", 130, 190, "#fff", true], [this.vr ? "Point at a globe and pull the trigger" : "Click a globe", 300, 50, "#9dffe6"]]); }
-  hover(q) { if (q && !q.over) { Sound.play("glass", q.mid()); if (q.wrote !== q.line) q.write(); if (this.clock > (this.sayAt2 || 0) && LINES[q.id] && this.t > 3) { this.sayAt2 = this.clock + 7; this.g.corn.say(pick(LINES[q.id]), 2.4); } } for (const e of this.globes) e.over = e === q; }
+  heading() {
+    const { m } = this.panel, tap = !matchMedia("(any-pointer: fine)").matches;
+    m.position.set(0, 2.42 + (this.slim ? 0.12 : 0), -2.5); m.rotation.set(0.08, 0, 0); m.scale.setScalar(this.slim ? 1.4 : 1);
+    this.text([["Where to?", 130, 190, "#fff", true], [this.vr ? "Point at a globe and pull the trigger" : tap ? "Tap a globe" : "Click a globe", 300, this.slim ? 74 : 50, "#9dffe6"]]);
+  }
+  hover(q) { if (q && !q.over) { Sound.play("glass", q.mid()); if (q.wrote !== q.line) q.write(); if (this.clock > (this.sayAt2 || 0) && LINES[q.id] && this.t > 3 && !this.slim) { this.sayAt2 = this.clock + 7; this.g.corn.say(pick(LINES[q.id]), 2.4); } } for (const e of this.globes) e.over = e === q; }
   at(o, d) { let best = null, bk = 1e9; for (const q of this.globes) { const k = q.hit(o, d); if (k > 0 && k < bk) { bk = k; best = q; } } return best ? { q: best, k: bk } : null; }
 
   press(h, what, down) { if (down && what === "trigger" && h.over) { this.kit.buzz(h, 0.7, 70); this.pick(h.over); } }
@@ -299,7 +304,7 @@ export class Hall {
     C.forEach((c) => c.set(0, 0, 0)); L[0].set(0, 5.5, -1, 11); C[0].set(0.16, 0.85, 0.7).multiplyScalar(0.5 + 0.1 * Math.sin(t * 0.8));
     this.globes.forEach((q, i) => { if (i > 5) return; const m = q.mid(), c = this._c || (this._c = new THREE.Color()); c.set(q.col); L[1 + i].set(m.x, m.y + 0.2, m.z + 0.12, 2.5 * Math.max(0.7, q.size)); C[1 + i].set(c.r, c.g, c.b).multiplyScalar((1.05 + q.hot * 0.9 + q.stir * 0.5) * (1 - q.sink)); });
     // Cornbot
-    if (this.sayAt && this.t > this.sayAt) { this.sayAt = 0; if (this.state === "choose") { g.corn.wave = 2; g.corn.say(this.met ? pick(["Back again! Which one?", "Another go?"]) : "Every globe's a game. Pick one!", 3.6); this.met = true; } }
+    if (this.sayAt && this.t > this.sayAt) { this.sayAt = 0; if (this.state === "choose" && !this.slim) { g.corn.wave = 2; g.corn.say(this.met ? pick(["Back again! Which one?", "Another go?"]) : "Every globe's a game. Pick one!", 3.6); this.met = true; } }
     g.corn.update(dt, g.head);
   }
   loading(dt) {
