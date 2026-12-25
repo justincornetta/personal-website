@@ -112,9 +112,14 @@ describe("requests", () => {
     assert.equal(open("sonnet", "low").session, was); assert.equal(open("sonnet", "low").fresh, false);
     for (const c of [open("opus", "low"), open("sonnet", "medium")]) { assert.equal(c.session.id, null); assert.ok(c.fresh); }
   });
+  test("another folder can be looked at, but not changed", () => {
+    const args = (look) => new Claude({ bin: FAKE, cwd: HERE, prompt: "x", model: "sonnet", effort: "low", look }).args, some = args("/srv/also"), no = some.slice(some.indexOf("--disallowedTools") + 1, some.indexOf("--model"));
+    assert.equal(some[some.indexOf("--add-dir") + 1], "/srv/also"); assert.deepEqual(no, ["Edit(vendor/**)", "Write(vendor/**)", "Edit(//srv/also/**)", "Write(//srv/also/**)"]);
+    assert.ok(!args().includes("--add-dir")); assert.ok(args().includes("Edit(vendor/**)"));
+  });
   test("says plainly when Claude's limit is reached, and can try again", async () => { const s = await shop(); s.work.ask(ask("say limit")); const v = await s.idle(); assert.match(v.text, /plan's limit for now\. It resets 5pm/); assert.ok(v.retry); });
   test("notices when nobody is signed in", async () => { const s = await shop({ FAKE_SIGNED_OUT: "1" }); assert.equal(s.work.view().login.in, false); s.work.ask(ask("hello")); const v = await s.idle(); assert.match(v.text, /isn't signed in/); });
-  test("a recording becomes words", async () => { const s = await shop({}, async (wav) => `answer [${wav.length} bytes]`); s.work.ask({ id: "a", audio: Buffer.alloc(100).toString("base64"), marks: [], images: [] }); assert.equal((await s.until((v) => v.phase === "said")).text, "100 bytes"); });
+  test("a recording becomes words", async () => { const s = await shop({}, async (wav) => `answer [${wav.length} bytes]`); s.work.ask({ id: "a", audio: Buffer.alloc(100).toString("base64"), marks: [], images: [] }); assert.equal(s.work.view().hearing, 1); const v = await s.until((w) => w.phase === "said"); assert.equal(v.text, "100 bytes"); assert.equal(v.hearing, 0); });
 });
 
 describe("who may come in", () => {

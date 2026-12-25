@@ -7,11 +7,12 @@ export const stay = {
   door: "", pass: "", seen: 0, until: Infinity, next: 5000, rest: 0, busy: false,
   open({ door, pass }) { Object.assign(this, { door, pass, seen: performance.now() }); },
   here() { this.seen = performance.now(); },
-  // quiet: nothing is being worked on. lost: the server doesn't answer
-  update(quiet, lost) {
+  // quiet: a restart would cost nothing now. lost: the server doesn't answer.
+  // hearing: it's making out what you said, which a restart would lose
+  update(quiet, lost, hearing) {
     const t = performance.now(), left = this.until - t;
     if (!this.door || this.busy || t < this.rest || t - this.seen > AWAY) return;
-    if (left < NOW || (left < SOON && quiet)) this.tell("renew"); else if (t > this.next || lost) this.tell("keep", lost);
+    if (!hearing && (left < NOW || (left < SOON && quiet))) this.tell("renew"); else if (t > this.next || lost) this.tell("keep", lost);
   },
   async tell(what, lost = false) {
     this.busy = true;

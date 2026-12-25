@@ -20,11 +20,12 @@ import { good, pass, print } from "./pass.mjs";
 import { Workshop } from "./work.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), text = { type: "string" };
-const { values: opt } = parseArgs({ options: { game: { ...text, default: "gretchens-world-vr" }, repo: { ...text, default: resolve(HERE, "../..") }, data: text, port: { ...text, default: "8080" }, model: { ...text, default: "claude-opus-5-6" }, effort: { ...text, default: "medium" }, claude: { ...text, default: "claude" }, speech: text } });
+const { values: opt } = parseArgs({ options: { game: { ...text, default: "gretchens-world-vr" }, repo: { ...text, default: resolve(HERE, "../..") }, data: text, port: { ...text, default: "8080" }, model: { ...text, default: "claude-opus-5-6" }, effort: { ...text, default: "medium" }, claude: { ...text, default: "claude" }, speech: text, look: text } });
 if (!/^[a-z0-9-]+$/.test(opt.game)) throw new Error("--game is the name of a folder in public/");
 const GAME = opt.game, FOLDER = `public/${GAME}`, REPO = resolve(opt.repo), DATA = resolve(opt.data || join(REPO, ".vr-builder"));
 if (!existsSync(join(REPO, FOLDER, "index.html"))) throw new Error(`There's no game at ${join(REPO, FOLDER)}`);
 mkdirSync(DATA, { recursive: true, mode: 0o700 });
+const LOOK = opt.look && existsSync(opt.look) ? resolve(opt.look) : ""; // other things of yours that Claude may look at
 
 /* ------------------------------------------------------------- who may come in */
 // The front door (door/) checks that it's you, then sends you here with a pass
@@ -44,7 +45,8 @@ if (!threeFile) throw new Error("The game has no vendor/three.module.min.js");
 const three = exportsOf(String(threeFile));
 let hear = null;
 if (opt.speech) hear = await (await import(opt.speech.endsWith(".mjs") ? pathToFileURL(resolve(opt.speech)).href : "./speech.mjs")).open(resolve(opt.speech)).catch((e) => { console.error("Speech didn't start:", e.message); return null; });
-const claude = new Claude({ bin: opt.claude, cwd: join(REPO, FOLDER), prompt: readFileSync(join(HERE, "prompt.md"), "utf8"), model: opt.model, effort: opt.effort, session: read(keep("claude")), onSession: (s) => writeFileSync(keep("claude"), JSON.stringify(s)) });
+const brief = [readFileSync(join(HERE, "prompt.md"), "utf8"), LOOK && readFileSync(join(HERE, "also.md"), "utf8").replaceAll("LOOK", () => LOOK)].filter(Boolean).join("\n");
+const claude = new Claude({ bin: opt.claude, cwd: join(REPO, FOLDER), prompt: brief, look: LOOK, model: opt.model, effort: opt.effort, session: read(keep("claude")), onSession: (s) => writeFileSync(keep("claude"), JSON.stringify(s)) });
 const watchers = new Set();
 let checked = Date.now(); // when we last looked if Claude Code is signed in
 const work = new Workshop({ history, claude, hear, game: GAME, three, file: keep("work"), changed() { const line = `data: ${JSON.stringify(work.view())}\n\n`; for (const w of watchers) w.write(line); } });

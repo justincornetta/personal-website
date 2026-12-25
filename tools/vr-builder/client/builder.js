@@ -207,7 +207,9 @@ stage.each = (dt) => {
   if (stage.vr) { hand.show(text, kind); flat.status(""); } else { hand.show(""); flat.status(text, kind, mic.level); }
   caption.update(dt); hand.update(dt, mic.level); veil.update(dt);
   if (stage.vr) stay.here();
-  stay.update(mode === "play" && !link.state.busy && !link.state.waiting && !sending, lost);
+  // Work that has only just begun starts over by itself, so between two requests is a good moment too
+  const { busy, waiting, hearing } = link.state;
+  stay.update(mode === "play" && !sending && (busy ? performance.now() - began < 4000 : !waiting), lost, hearing > 0);
 };
 stage.session = (vr) => {
   if (mode === "panel" || mode === "talk") { mic.cancel(); play(); }

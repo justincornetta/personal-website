@@ -12,14 +12,14 @@ export class Workshop {
   // hear: a WAV recording → what was said, or null if speech isn't set up.
   // three: the names three.js exports. changed: called whenever view() is different
   constructor({ history, claude, hear, game, three, file, changed }) {
-    Object.assign(this, { history, claude, hear, game, three, file, changed, queue: [], current: null, failed: null, note: "", seen: [], fixes: 0, names: "", speech: Promise.resolve(), login: { in: true, until: 0 } });
+    Object.assign(this, { history, claude, hear, game, three, file, changed, queue: [], current: null, failed: null, note: "", seen: [], ears: 0, fixes: 0, names: "", speech: Promise.resolve(), login: { in: true, until: 0 } });
     this.state = { phase: "idle", text: "", heard: "", n: 0 };
     claude.onStep = (tool) => this.tell({ phase: "working", text: STEPS[tool] || "Working on it" });
   }
   // What the headset gets to know
   view() {
     const { list, at, now } = this.history, step = (e) => e && { id: e.id, say: e.say };
-    return { ...this.state, waiting: this.queue.length, busy: !!this.current, retry: !!this.failed, now: { id: now.id, say: now.say, reply: now.reply || "" }, before: step(list[at - 1]) || null, after: step(list[at + 1]) || null, recent: list.slice(Math.max(1, at - 3), at + 1).map((e) => e.say), canHear: !!this.hear, login: this.login };
+    return { ...this.state, hearing: this.ears, waiting: this.queue.length, busy: !!this.current, retry: !!this.failed, now: { id: now.id, say: now.say, reply: now.reply || "" }, before: step(list[at - 1]) || null, after: step(list[at + 1]) || null, recent: list.slice(Math.max(1, at - 3), at + 1).map((e) => e.say), canHear: !!this.hear, login: this.login };
   }
   tell(more = {}) { Object.assign(this.state, more); this.changed(); }
   say(phase, text) { this.state.n++; this.tell({ phase, text }); }
@@ -45,7 +45,8 @@ export class Workshop {
     const id = str(b.id, 40);
     if (id && this.seen.includes(id)) return; // it was sent twice because an answer got lost
     this.seen = [...this.seen, id].slice(-40);
-    this.speech = this.speech.then(() => this.take(b)).catch((e) => console.error(e));
+    this.ears++;
+    this.speech = this.speech.then(() => this.take(b)).catch((e) => console.error(e)).then(() => { this.ears--; this.changed(); });
   }
   async take(b) {
     const r = {

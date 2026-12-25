@@ -4,7 +4,8 @@
 // This is the ordinary, unmodified Claude Code, signed in by you with its own
 // `claude auth login`. This file never sees that sign-in: it only starts the
 // program and talks to it. Claude Code can read and edit files in the game's
-// folder and nothing else: no shell, no web, no connectors, no other folders.
+// folder, look at one other folder if there is one, and nothing else: no shell,
+// no web, no connectors.
 import { execFile, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
@@ -15,8 +16,9 @@ const IDLE = 3600e3;
 export class Claude {
   // session: { id, tokens, at, by } from last time, kept by whoever owns this.
   // Another model, or the same one at another effort, starts a new conversation
-  constructor({ bin, cwd, prompt, model, effort, session, onStep = () => {}, onSession = () => {} }) {
-    Object.assign(this, { bin, cwd, prompt, model, effort, onStep, onSession, child: null, turn: null, heard: false });
+  // look: another folder it may look at, but not change
+  constructor({ bin, cwd, prompt, model, effort, session, look = "", onStep = () => {}, onSession = () => {} }) {
+    Object.assign(this, { bin, cwd, prompt, model, effort, look, onStep, onSession, child: null, turn: null, heard: false });
     this.session = session && session.by === this.none.by ? session : this.none;
   }
   get none() { return { id: null, tokens: 0, at: 0, by: `${this.model} ${this.effort}` }; }
@@ -25,11 +27,13 @@ export class Claude {
   login() {
     return new Promise((done) => execFile(this.bin, ["auth", "status"], { env: this.env, timeout: 20000 }, (e, out) => { try { const s = JSON.parse(out); done({ in: !!s.loggedIn, until: Date.parse(s.loginExpiresAt) || 0 }); } catch { done({ in: false, until: 0 }); } }));
   }
+  get args() {
+    const leave = ["vendor/**", ...(this.look ? [`/${this.look}/**`] : [])].flatMap((f) => [`Edit(${f})`, `Write(${f})`]); // (two slashes: from the top of the disk)
+    return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--tools", TOOLS, "--permission-mode", "acceptEdits", "--permission-prompts", "none", ...(this.look ? ["--add-dir", this.look] : []), "--disallowedTools", ...leave, "--model", this.model, "--effort", this.effort, "--append-system-prompt", this.prompt, ...(this.session.id ? ["--resume", this.session.id] : [])];
+  }
   start() {
     if (this.child) return;
-    const args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--restricted", "--strict-mcp-config", "--disable-slash-commands", "--tools", TOOLS, "--permission-mode", "acceptEdits", "--permission-prompts", "none", "--disallowedTools", "Edit(vendor/**)", "Write(vendor/**)", "--model", this.model, "--effort", this.effort, "--append-system-prompt", this.prompt];
-    if (this.session.id) args.push("--resume", this.session.id);
-    const child = (this.child = spawn(this.bin, args, { cwd: this.cwd, env: this.env, stdio: ["pipe", "pipe", "pipe"] }));
+    const child = (this.child = spawn(this.bin, this.args, { cwd: this.cwd, env: this.env, stdio: ["pipe", "pipe", "pipe"] }));
     let err = "";
     this.heard = false;
     child.stderr.on("data", (d) => { err = (err + d).slice(-2000); });

@@ -7,4 +7,4 @@ mkdir -p .vr-builder
 # something else, even to this very script, so look what it is first.)
 old=$(cat .vr-builder/pid 2>/dev/null) && grep -qs vr-builder/server.mjs "/proc/$old/cmdline" && kill "$old"
 echo $$ > .vr-builder/pid
-exec node builder/tools/vr-builder/server.mjs --repo "$HOME/game" --data "$HOME/.vr-builder" --speech "$HOME/speech" >> .vr-builder/log 2>&1
+exec node builder/tools/vr-builder/server.mjs --repo "$HOME/game" --data "$HOME/.vr-builder" --speech "$HOME/speech" --look "$HOME/also" >> .vr-builder/log 2>&1

@@ -28,6 +28,7 @@ None of this is part of the public site. It works on a copy of the game that onl
 | `work.mjs` | One request after the other: listen, change, check, keep. Takes back what crashes |
 | `claude.mjs` | Talks to Claude Code, which runs as it comes, signed in with your own subscription |
 | `prompt.md` | What Claude is told about its job |
+| `also.md` | What else Claude may look at: the Secret Santa book and movie, so their characters can visit the game |
 | `check.mjs` | Finds slips in the code that would break the game: bad syntax, names nobody defined, imports that aren't there |
 | `history.mjs` | The versions, as commits in the copy |
 | `speech.mjs` | Speech to text on the server itself |
@@ -46,14 +47,14 @@ npm ci
 npm start -- --repo ../../../a-spare-copy
 ```
 
-Then open http://localhost:8080. Without `BUILDER_KEY` it only answers this computer. `--game` picks another folder in `public/`, `--model` and `--effort` are passed on to Claude Code (Opus 5.6 at medium effort if you leave them out), and `--speech` is a folder with the speech model (without it, type).
+Then open http://localhost:8080. Without `BUILDER_KEY` it only answers this computer. `--game` picks another folder in `public/`, `--model` and `--effort` are passed on to Claude Code (Opus 5.6 at medium effort if you leave them out), `--speech` is a folder with the speech model (without it, type), and `--look` is another copy of the repository that Claude may look at but not change.
 
 ## Setting up a server
 
 This uses [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), where the free plan covers roughly 100 hours of play a month (as of late 2026) and pauses instead of charging. Any Linux server with an https address would do, but then the front door needs changing.
 
 1. Make a sandbox that keeps its files (2 processors, 4 GB of memory, port 8080, snapshots that never expire), in a Vercel project of its own.
-2. On it, run `sh setup.sh <repository> <branch with the game> <branch with builder mode>`.
+2. On it, run `sh setup.sh <repository> <branch with the game> <branch with builder mode> <branch with the Secret Santa movie>`. Leave the last ones out once everything is on one branch.
 3. Sign in to Claude Code there, from your own terminal: `npx sandbox exec -it --project <project> --scope <team> <sandbox> -- claude auth login`. That's Anthropic's own sign-in. Nothing in here sees it or passes it on.
 4. Deploy `door/` to that project: root directory `tools/vr-builder/door`, files outside it included, output directory `public`. It needs three environment variables:
    - `DOOR_SECRET`: a long random text, such as the output of `openssl rand -hex 32`
@@ -70,6 +71,7 @@ This uses [Vercel Sandbox](https://vercel.com/docs/vercel-sandbox), where the fr
 - **Changes made in VR** only live on the server until somebody brings them into the game's branch. `sync.sh` does the server's half: it brings in what's new in the branch, and prints what the branch doesn't have yet. The steps are at the top of that file.
 - **Claude's sign-in** runs out after about four weeks. Builder mode says so from five days before. Sign in again with the command from step 3.
 - **A forgotten passphrase**, or signing every device out: make a new link with step 5. If `DOOR_SECRET` is gone too, set a new one and deploy the front door again first.
+- **What Claude can see**: the game's folder, which it may change, and `~/also`, which it may only look at. `setup.sh` picks what goes in there and `also.md` explains it to Claude. It can't see photos, other projects or the web.
 - **A different Claude**: the model and effort are set near the top of `server.mjs`. A smaller model or less effort answers sooner and uses less of your plan, more effort suits bigger changes. A new choice starts a new conversation, which gets to see the last few changes.
 - **A newer builder mode**: run `setup.sh` again, and deploy the front door again if `door/` or `pass.mjs` changed. It's used from the next time the server wakes up.
 - **When something's wrong**, look in `~/.vr-builder/log` on the server.
