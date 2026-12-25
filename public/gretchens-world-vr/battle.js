@@ -160,13 +160,16 @@ export class Battle {
   drawHud() {
     this.hudDirty = false;
     const { g, c, tex } = this.wrist, hp = Math.max(0, Math.ceil(this.hp)), col = hp > 55 ? "#5fd35a" : hp > 28 ? "#f5c542" : "#ff4a3a";
+    this.page({ hp, max: this.max, col, left: this.left, bombs: this.bombs, gun: this.arms.cur.name, i: this.arms.i, ammo: this.arms.cur.melee ? "" : this.arms.load > 0 ? "..." : `${this.arms.cur.ammo}/${this.arms.cur.mag}` });
+    const key = [hp, this.left, this.bombs, this.arms.i].join(); // only repaint the shield when something on it changed
+    if (key === this.shownHud) return;
+    this.shownHud = key;
     g.fillStyle = "#101319"; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = "#f5c542"; g.lineWidth = 8; g.strokeRect(4, 4, c.width - 8, c.height - 8);
     g.textBaseline = "middle"; g.textAlign = "left"; g.font = "44px Monocraft, monospace"; g.fillStyle = "#fff"; g.fillText("HP", 30, 56); g.textAlign = "right"; g.fillText(String(hp), 484, 56);
     g.fillStyle = "#3a1216"; g.fillRect(112, 34, 270, 44); g.fillStyle = col; g.fillRect(112, 34, (270 * hp) / this.max, 44);
     g.textAlign = "left"; g.fillStyle = "#ffe7c2"; g.font = "36px Monocraft, monospace"; g.fillText("Town left", 30, 140); g.fillText("Bombs", 30, 208); g.textAlign = "right"; g.fillStyle = "#ff8a7a"; g.fillText(String(this.left), 484, 140); g.fillStyle = "#f5c542"; g.fillText(String(this.bombs), 484, 208);
     g.textAlign = "center"; g.fillStyle = "#9fb0cc"; g.font = "24px Monocraft, monospace"; g.fillText(this.arms.cur.name, 256, 258);
     tex.needsUpdate = true;
-    this.page({ hp, max: this.max, col, left: this.left, bombs: this.bombs, gun: this.arms.cur.name, i: this.arms.i, ammo: this.arms.cur.melee ? "" : this.arms.load > 0 ? "..." : `${this.arms.cur.ammo}/${this.arms.cur.mag}` });
   }
   announce(title, sub = "", secs = 3.4, col = "#fff") {
     const { g, c, tex, m } = this.sign; g.clearRect(0, 0, c.width, c.height); g.textAlign = "center"; g.textBaseline = "middle";
@@ -346,7 +349,7 @@ export class Battle {
       else if (!down && h.bomb) { const a = h.hist[0], b = h.hist[h.hist.length - 1], v = V(); if (a && b && b.t > a.t) v.copy(b.p).sub(a.p).divideScalar(b.t - a.t).multiplyScalar(1.75); if (v.length() > 14) v.setLength(14); if (v.length() > 1.5) v.y += 0.8; this.toss(h.bomb, v); h.bomb = null; }
     } else h.hop = down ? true : this.hop(h);
   }
-  hop(h) { const p = h.goal; this.g.marker.visible = false; h.goal = null; if (h.hop && p && this.time > this.hopAt) { this.hopAt = this.time + 1; this.hopTo(p); } return false; }
+  hop(h) { const p = h.goal; this.g.marker.visible = false; h.goal = null; if (h.hop && p && this.time > this.hopAt) { this.hopAt = this.time + 1; this.hopTo(p); } else if (h.hop && !p && h.src && h.src.hand) this.arms.pickGun(this.arms.i + 1); return false; }
   buttons(h) { // A and B change weapon; Y (or B on the other hand) swaps hands
     const b = h.src.gamepad ? h.src.gamepad.buttons : [], now = [4, 5].map((i) => !!(b[i] && b[i].pressed)), was = h.btn || [false, false]; h.btn = now;
     if (h === this.hand()) { if (now[0] && !was[0]) this.arms.pickGun(this.arms.i + 1); if (now[1] && !was[1]) this.arms.pickGun(this.arms.i - 1); }
@@ -394,6 +397,8 @@ export class Battle {
     const { g, c, tex } = this.menu.find((q) => q.id === "score"); g.clearRect(0, 0, c.width, c.height); g.textAlign = "center"; g.textBaseline = "middle";
     g.fillStyle = "rgba(16,19,25,.94)"; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = "#f5c542"; g.lineWidth = 10; g.strokeRect(5, 5, c.width - 10, c.height - 10);
     fit(g, title, 88, 800); g.fillStyle = col; g.fillText(title, 450, 80); g.font = `${size}px Monocraft, monospace`;
+    const wide = Math.max(...rows.map(([k, v]) => g.measureText(`${k}  ${v}`).width)); // shrink the text rather than let two columns touch
+    if (wide > 780) g.font = `${Math.floor((size * 780) / wide)}px Monocraft, monospace`;
     const gap = Math.min(68, (foot ? 330 : 380) / rows.length);
     rows.forEach(([k, v], i) => { const y = 168 + i * gap; g.textAlign = "left"; g.fillStyle = "#f5c542"; g.fillText(k, 60, y); g.textAlign = "right"; g.fillStyle = "#fff"; g.fillText(v, 840, y); });
     if (foot) { g.textAlign = "center"; g.fillStyle = "#9dff7a"; g.fillText(foot, 450, 516); }
@@ -403,7 +408,9 @@ export class Battle {
   // The first time in the headset: what every button does, and it waits for you.
   briefing() {
     this.brief = true; this.told = true; this.sign.m.visible = false;
-    this.board("Before they notice you", "#ff6b5a", [["Right trigger", "fire"], ["Right grip", "reload"], ["A or B", "change weapon"], ["Left grip", "bomb: let go to throw"], ["Left trigger", "hop where you point"], ["Left hand up", "shield and health"], ["Sticks", "walk and turn"], ["Y", "swap hands"]], "Pull the trigger when you're ready", 34);
+    const bare = this.hands.some((h) => h.src && h.src.hand); // no controllers, just hands
+    if (bare) this.board("Before they notice you", "#ff6b5a", [["Right pinch", "fire"], ["Left pinch at snow", "hop there"], ["Left pinch at sky", "change weapon"], ["Left hand up", "shield and health"], ["Controllers", "add bombs and walking"]], "Pinch when you're ready", 34);
+    else this.board("Before they notice you", "#ff6b5a", [["Right trigger", "fire"], ["Right grip", "reload"], ["A or B", "change weapon"], ["Left grip", "bomb: let go to throw"], ["Left trigger", "hop where you point"], ["Left hand up", "shield and health"], ["Sticks", "walk and turn"], ["Y", "swap hands"]], "Pull the trigger when you're ready", 34);
     this.hang(this.menu.find((q) => q.id === "score"), 0, -0.05, 1.75);
   }
   ready() { this.brief = false; for (const p of this.menu) p.m.visible = false; Sound.play("cock"); this.announce("Something's wrong...", "The whole town is staring at you.", 2.6, "#ff6b5a"); }

@@ -109,8 +109,10 @@ export class Arsenal {
   paint() { // the little ammo counter on the back of each gun
     for (const w of this.guns) {
       if (!w.count) continue;
-      const { g, c, tex } = w.count, low = w.ammo <= w.mag * 0.25, wait = w === this.cur && this.load > 0;
-      g.fillStyle = "#101319"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = wait ? "#f5c542" : low ? "#ff5a4f" : "#9dff7a"; g.font = "44px Monocraft, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(wait ? "..." : String(w.ammo), 64, 34); tex.needsUpdate = true;
+      const { g, c, tex } = w.count, low = w.ammo <= w.mag * 0.25, wait = w === this.cur && this.load > 0, text = wait ? "..." : String(w.ammo);
+      if (w.painted === text) continue;
+      w.painted = text;
+      g.fillStyle = "#101319"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = wait ? "#f5c542" : low ? "#ff5a4f" : "#9dff7a"; g.font = "44px Monocraft, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 64, 34); tex.needsUpdate = true;
     }
   }
   reload() { const w = this.cur; if (w.melee || this.load > 0 || w.ammo === w.mag) return; this.load = w.reload; Sound.play("magout", this._o.clone()); this.b.gibs.add({ x: this._o.x, y: this._o.y - 0.05, z: this._o.z, vy: -0.3, vx: rnd(-0.2, 0.2), s: 0.032, c: 0x3b3f48, life: 5 }); this.paint(); this.b.hud(); }

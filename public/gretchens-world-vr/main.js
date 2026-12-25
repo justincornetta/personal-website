@@ -507,6 +507,15 @@ function pace(gap) {
   if (fps < want * 0.86 && slow.level < 3) g.world.thin(++slow.level);
 }
 
+// Draw everything once behind the start card, hidden things too, so no enemy or
+// effect has to load in the middle of a fight.
+function warm() {
+  const was = [];
+  scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  renderer.render(scene, camera);
+  for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+}
+
 /* ---------------------------------------------------------------- starting up */
 const status = (t) => ($("status").textContent = t);
 function begin(vr, fighting) { g.vr = vr; Sound.unlock(); Sound.start({ x: PLACES.tree[0], y: 2.2, z: PLACES.tree[1] }, { x: PLACES.fire[0], y: 0.5, z: PLACES.fire[1] }); if (!g.begun && !fighting) { g.begun = true; setTimeout(() => { g.corn.wave = 2; g.corn.say("Welcome to Gretchen's World!", 3.4); }, 1300); setTimeout(() => { if (!g.met.size) g.corn.say(g.vr ? "Point at anyone and pull the trigger to say hi." : "Click on anyone to say hi.", 4.6); }, 5600); } }
@@ -540,6 +549,7 @@ $("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound
   await new Promise((r) => setTimeout(r, 30)); // let the card paint first
   build();
   battle = new Battle({ g, rig, camera, hands, buzz, sticks: (h, dt) => sticks(h, dt, 2.6), hopTo, page: (s) => war.page(s), done: (o, s) => war.done(o, s), peace });
+  warm();
   let last = 0;
   if (!QA) renderer.setAnimationLoop((t) => { const gap = (t - last) / 1000; last = t; pace(gap); tick(Math.min(0.05, Math.max(0.001, gap))); renderer.render(scene, camera); });
   document.body.classList.add("ready");
