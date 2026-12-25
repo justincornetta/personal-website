@@ -49,7 +49,7 @@ class You {
     const { rig } = this.ring, q = new THREE.Quaternion();
     for (const s of this.hands) s.seen = false;
     for (const h of this.ring.input) {
-      if (!h.src) continue; const s = this.hands[h.src.handedness === "right" ? 1 : 0], gr = h.grip.visible ? h.grip : h.ray; s.seen = true; s.h = h; if (h.mitt) h.mitt.visible = false;
+      if (!h.src) continue; const s = this.hands[h.src.handedness === "right" ? 1 : 0], gr = h.grip.visible ? h.grip : h.ray; s.seen = true; s.h = h; s.mesh.scale.setScalar(0.84); if (h.mitt) h.mitt.visible = false;
       s.was.copy(s.p); gr.getWorldPosition(s.p); gr.getWorldQuaternion(q); s.mesh.quaternion.copy(q); s.p.addScaledVector(V(0, 0, -1).applyQuaternion(q), 0.05); s.mesh.position.copy(s.p);
       const at = s.p.clone().sub(rig.position); if (this.turned) s.hist.length = 0; s.hist.push({ t: this.ring.time, p: at }); if (s.hist.length > 5) s.hist.shift();
       const a = s.hist[0], b = s.hist[s.hist.length - 1]; if (b.t > a.t) s.v.copy(b.p).sub(a.p).divideScalar(b.t - a.t); else s.v.set(0, 0, 0); s.mesh.visible = true;
@@ -65,7 +65,7 @@ class You {
         P.t += dt; const k = P.t / P.out, e = k < 1 ? k * k * (3 - 2 * k) : Math.max(0, 1 - (P.t - P.out) / P.back), arc = Math.sin(Math.min(1, k) * Math.PI) * (k < 1 ? 1 : 0), L = P.L;
         rest.lerp(P.kind === "upper" ? V(0.03 * x, 0.02, -L * 0.86) : V(0.02 * x, -0.02, -L), e); if (P.kind === "hook") rest.x += x * 0.32 * arc; if (P.kind === "upper") rest.y -= 0.3 * arc; P.live = k <= 1.15; if (P.t > P.out + P.back) s.punch = null;
       }
-      s.p.lerp(rest.applyQuaternion(q).add(eye), P ? 1 : Math.min(1, dt * 18)); s.v.copy(s.p).sub(s.was).divideScalar(Math.max(dt, 0.001)); s.mesh.position.copy(s.p); s.mesh.quaternion.copy(q); if (!P && up) s.mesh.rotateX(0.7); s.mesh.visible = !this.down; s.seen = true;
+      s.p.lerp(rest.applyQuaternion(q).add(eye), P ? 1 : Math.min(1, dt * 18)); s.v.copy(s.p).sub(s.was).divideScalar(Math.max(dt, 0.001)); s.mesh.position.copy(s.p); s.mesh.quaternion.copy(q); if (!P && up) s.mesh.rotateX(0.7); s.mesh.visible = !this.down; s.seen = true; s.mesh.scale.setScalar(1);
     }
   }
   swing(i, kind) { const s = this.hands[i]; if (s.punch || s.wait > 0 || this.down) return; const big = i === 1 || kind !== "straight"; s.punch = { t: 0, kind, out: big ? 0.15 : 0.105, back: big ? 0.26 : 0.17, L: 1, power: (kind === "straight" ? (i ? 0.72 : 0.34) : 0.8), live: true }; s.wait = big ? 0.5 : 0.3; s.ready = true; s.thrown = false; Sound.play("whoosh", s.p.clone()); }
@@ -76,7 +76,7 @@ class You {
     for (const s of this.hands) {
       if (!s.seen) continue; const sp = s.v.length(), fwd = s.v.dot(to);
       s.wait = vr ? s.wait - dt : s.wait;
-      if (!s.thrown && sp > 1.9 && (fwd > 0.9 || s.v.y > 1.6)) { s.thrown = true; this.stats.thrown++; this.puff = Math.max(0, this.puff - 0.035); if (vr) Sound.play("whoosh", s.p.clone()); if (Math.hypot(foe.x - this.x, foe.z - this.z) < foe.rad + 1.15) foe.sense({ zone: s.p.y + s.v.y * 0.1 < FLOOR + (foe.headY + foe.bodyY) / 2 ? "body" : "head" }, 0.14); }
+      if (!s.thrown && sp > 1.9 && (fwd > 0.9 || (s.v.y > 1.6 && fwd > -0.2))) { s.thrown = true; this.stats.thrown++; this.puff = Math.max(0, this.puff - 0.035); if (vr) Sound.play("whoosh", s.p.clone()); if (Math.hypot(foe.x - this.x, foe.z - this.z) < foe.rad + 1.15) foe.sense({ zone: s.p.y + s.v.y * 0.1 < FLOOR + (foe.headY + foe.bodyY) / 2 ? "body" : "head" }, 0.14); }
       if (sp < 0.9 || fwd < -0.3) s.thrown = false;
       const live = vr ? sp > 1.15 && s.wait <= 0 : s.punch && s.punch.live && s.ready;
       if (!s.ready && vr && (fwd < -0.25 || sp < 0.5) && s.wait <= 0) s.ready = true;
@@ -84,7 +84,7 @@ class You {
       const up = s.v.y > sp * 0.62, side = Math.abs(s.v.x * to.z - s.v.z * to.x), kind = vr ? (up ? "upper" : side > Math.max(fwd, 0.4) * 1.05 ? "hook" : "straight") : s.punch.kind, n = Math.max(1, Math.ceil(s.p.distanceTo(s.was) / 0.06)), at = V(); let res = null;
       for (let i = 1; i <= n && !res; i++) res = foe.touch(at.lerpVectors(s.was, s.p, i / n), this.r, kind);
       if (!res) continue;
-      const pw = vr ? clamp((sp - 1.1) / 4.4, 0.06, 1) : s.punch.power, dmg = (1.7 + 6.6 * pw) * (0.45 + 0.55 * this.puff) * (kind === "straight" ? 1 : 1.12) * TUNE.yours;
+      const pw = vr ? clamp((sp - 1.1) / 3.6, 0.06, 1) : s.punch.power, dmg = (1.7 + 6.6 * pw) * (0.45 + 0.55 * this.puff) * (kind === "straight" ? 1 : 1.12) * TUNE.yours;
       s.ready = false; s.wait = vr ? 0.15 : s.wait; this.puff = Math.max(0, this.puff - 0.02 - 0.05 * pw);
       const got = foe.take(res, dmg, { by: this, kind, side: s.side, p: at.clone() }); R.shake(s, got === "hit" ? 0.45 + 0.55 * pw : 0.3, got === "hit" ? 50 + 70 * pw : 30);
       if (got === "hit") { this.stats.landed++; this.stats.best = Math.max(this.stats.best, dmg); } else if (got === "miss") R.whiff(this);

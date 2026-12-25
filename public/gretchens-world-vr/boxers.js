@@ -417,7 +417,7 @@ export const CARD = [
   },
   {
     id: "yeti", name: "Yeti", nick: "The Big One", stars: 5, model: bare(M.yeti, [0, 6, 6, 5, 33, 18]), big: 1.0, tall: 2.28, head: 0.79, body: 0.42, rad: 0.5, rh: 0.33, rb: 0.44, wide: 0.95, shoulder: 0.6,
-    hp: 130, power: 1.02, tempo: 0.95, block: 0.22, slip: 0, speed: 0.75, weight: 4, wit: 0.5, gap: [0.6, 1.4], grip: 2, gloves: 0x8fb4d9, arms: 0xdfe8f5, pitch: 92,
+    hp: 130, power: 0.97, tempo: 0.95, block: 0.22, slip: 0, speed: 0.75, weight: 4, wit: 0.5, gap: [0.6, 1.4], grip: 2, gloves: 0x8fb4d9, arms: 0xdfe8f5, pitch: 92,
     about: "Undefeated. Gentle. Mostly undefeated.",
     hint: ["The bigger they are, the more there is to hit in the middle.", "The head's out of reach, so work the body until the big one bows, then hit the head. Step right back from the slam."],
     lines: { start: "...hello, small one.", win: "Sorry. You are small.", lose: "Good... punch... small one.", dazed: "Ooh.", down: "Nap." },
