@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Builder mode</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="door.css">
+</head>
+<body>
+<main>
+  <h1>Builder mode</h1>
+  <p id="say" role="status">One moment.</p>
+  <form id="form" hidden>
+    <input type="text" name="username" autocomplete="username" value="builder" hidden>
+    <label for="phrase">Passphrase</label>
+    <input id="phrase" type="password" name="password" required minlength="12" maxlength="200" autocapitalize="none" spellcheck="false">
+    <label class="show"><input id="show" type="checkbox"> Show it</label>
+    <button id="go"></button>
+  </form>
+  <div id="ways" hidden>
+    <button id="send" type="button">Send it to my headset</button>
+    <button id="here" type="button" class="quiet">Open it here</button>
+  </div>
+  <p id="more" hidden>Your headset gets a link that signs it in and works for ten minutes. It goes through Meta's own page for sending links, so sign in there if it asks.</p>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

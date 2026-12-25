@@ -18,9 +18,9 @@ export class Claude {
     Object.assign(this, { bin, cwd, prompt, model, effort, onStep, onSession, session: session || { id: null, tokens: 0, at: 0 }, child: null, turn: null, heard: false });
   }
   get env() { return Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("BUILDER_"))); }
-  // Is somebody signed in to Claude Code here?
-  signedIn() {
-    return new Promise((done) => execFile(this.bin, ["auth", "status"], { env: this.env, timeout: 20000 }, (e, out) => { try { done(!!JSON.parse(out).loggedIn); } catch { done(false); } }));
+  // Is somebody signed in to Claude Code here, and until when?
+  login() {
+    return new Promise((done) => execFile(this.bin, ["auth", "status"], { env: this.env, timeout: 20000 }, (e, out) => { try { const s = JSON.parse(out); done({ in: !!s.loggedIn, until: Date.parse(s.loginExpiresAt) || 0 }); } catch { done({ in: false, until: 0 }); } }));
   }
   start() {
     if (this.child) return;

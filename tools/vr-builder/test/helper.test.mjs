@@ -108,7 +108,7 @@ describe("requests", () => {
     assert.equal(w.view().phase, "done"); assert.equal(h.list.length, 2);
   });
   test("says plainly when Claude's limit is reached, and can try again", async () => { const s = await shop(); s.work.ask(ask("say limit")); const v = await s.idle(); assert.match(v.text, /plan's limit for now\. It resets 5pm/); assert.ok(v.retry); });
-  test("notices when nobody is signed in", async () => { const s = await shop({ FAKE_SIGNED_OUT: "1" }); assert.equal(s.work.view().signedIn, false); s.work.ask(ask("hello")); const v = await s.idle(); assert.match(v.text, /isn't signed in/); });
+  test("notices when nobody is signed in", async () => { const s = await shop({ FAKE_SIGNED_OUT: "1" }); assert.equal(s.work.view().login.in, false); s.work.ask(ask("hello")); const v = await s.idle(); assert.match(v.text, /isn't signed in/); });
   test("a recording becomes words", async () => { const s = await shop({}, async (wav) => `answer [${wav.length} bytes]`); s.work.ask({ id: "a", audio: Buffer.alloc(100).toString("base64"), marks: [], images: [] }); assert.equal((await s.until((v) => v.phase === "said")).text, "100 bytes"); });
 });
 

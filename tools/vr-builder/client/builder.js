@@ -9,6 +9,7 @@ import { link } from "./link.js";
 import { mic } from "./mic.js";
 import { Pointing } from "./point.js";
 import { stage, Version } from "./stage.js";
+import { stay } from "./stay.js";
 import { caption, hand, look, panel, pointer, veil } from "./ui.js";
 
 const boot = JSON.parse(document.getElementById("boot").textContent), game = adapter(boot.game);
@@ -38,6 +39,14 @@ function heard(s) {
   steer();
 }
 
+// Claude's sign-in on the server lasts about four weeks
+function signIn(vr) {
+  const { login } = link.state, days = Math.ceil((login.until - Date.now()) / 86400e3), how = vr ? "Open builder mode on your computer to see how to sign in again." : `To sign in again, type this in your computer's terminal: ${boot.signIn}`;
+  if (!login.in) return ["Claude isn't signed in on the server any more", how];
+  if (login.until && days <= 5) return [`Claude's sign-in here runs out ${days <= 1 ? "today" : `in ${days} days`}`, how];
+  return null;
+}
+
 /* ---------------------------------------------------------------- the right version */
 const bad = new Set(), known = new Set(), errors = [];
 let next = null, worked = [], hurry = false, tries = 0;
@@ -52,9 +61,10 @@ const on = {
     known.add(key); errors.push(text.slice(0, 700)); errors.splice(0, errors.length - 3);
     if (v === stage.now && v.id === now.id && before && worked.length > 1) link.send("broke", { id: v.id, error: text, fatal: false });
   },
-  touch() { wake(); mic.wake(); },
+  touch() { wake(); mic.wake(); stay.here(); },
   move: flat.move,
   key(e) {
+    stay.here();
     if (e.code !== "KeyB" && e.code !== "KeyN") return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat || stage.vr) return;
@@ -77,7 +87,7 @@ async function steer() {
   try { await v.fetched; } catch (e) {
     if (v !== next) return;
     next = null; v.remove();
-    if (tries++ < 3) setTimeout(steer, 1500 * tries); else { tries = 0; fail(v, e); }
+    if (!link.up || tries++ < 3) setTimeout(steer, 1500 + 1000 * tries); else { tries = 0; fail(v, e); } // (a server that's away for a moment says nothing about the version)
     return;
   }
   if (v !== next || mode !== "play") return;
@@ -171,7 +181,7 @@ function menu() {
   else if (waits) keys.push({ label: "Load it now", sub: quote(s.now.say), run: () => { hurry = true; play(); } });
   else if (s.retry) keys.push({ label: "Try again", sub: quote(s.heard), run: act("retry") });
   keys.push({ label: "Back to the game", wide: true, run: play });
-  const text = !s.signedIn ? "Claude isn't signed in on the server any more." : s.busy ? `${s.text}: ${quote(s.heard)}` : s.phase === "failed" || s.phase === "said" ? s.text : s.now.reply || `Hold ${stage.vr ? "Y" : "B"}, point at something and say what you'd like to change.`;
+  const login = signIn(stage.vr), text = login ? login.join(". ") : s.busy ? `${s.text}: ${quote(s.heard)}` : s.phase === "failed" || s.phase === "said" ? s.text : s.now.reply || `Hold ${stage.vr ? "Y" : "B"}, point at something and say what you'd like to change.`;
   return { title: "Builder mode", note: s.waiting ? `${s.waiting} more waiting` : "", text, keys, list: s.recent };
 }
 
@@ -193,11 +203,19 @@ stage.each = (dt) => {
   const [text, kind] = status();
   if (stage.vr) { hand.show(text, kind); flat.status(""); } else { hand.show(""); flat.status(text, kind, mic.level); }
   caption.update(dt); hand.update(dt, mic.level); veil.update(dt);
+  if (stage.vr) stay.here();
+  stay.update(mode === "play" && !link.state.busy && !link.state.waiting && !sending, lost);
 };
-stage.session = (vr) => { if (mode === "panel" || mode === "talk") { mic.cancel(); play(); } caption.hush(); flat.hush(); if (vr) hint = 14; };
+stage.session = (vr) => {
+  if (mode === "panel" || mode === "talk") { mic.cancel(); play(); }
+  caption.hush(); flat.hush();
+  if (vr) { hint = 14; const login = signIn(true); if (login) say(...login, 12); }
+};
 
 /* ---------------------------------------------------------------- off we go */
+stay.open(boot);
 link.open(boot.state, heard, (gone) => { lost = gone; });
+if (boot.door && navigator.serviceWorker) navigator.serviceWorker.register("/sw.js").catch(() => {});
 steer();
 mic.allowed().then((yes) => (yes ? mic.start().catch(() => flat.first(() => mic.start())) : flat.first(() => mic.start())));
 addEventListener("pointerdown", on.touch, true);

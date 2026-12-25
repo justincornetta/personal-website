@@ -10,9 +10,12 @@ export function pass(key, what, secs) {
   const text = `${what}.${now() + secs}`;
   return `${text}.${sign(key, text).toString("base64url")}`;
 }
+// When the pass runs out, or false if it isn't a good one
 export function good(key, what, token) {
   const [a, b, c, more] = String(token || "").split(".");
   if (a !== what || !c || more !== undefined || !(Number(b) > now())) return false;
   const want = sign(key, `${a}.${b}`), got = Buffer.from(c, "base64url");
-  return got.length === want.length && timingSafeEqual(got, want);
+  return got.length === want.length && timingSafeEqual(got, want) && Number(b);
 }
+// Shows which key somebody has without giving it away
+export const print = (key) => sign(key, "print").toString("base64url").slice(0, 16);

@@ -12,14 +12,14 @@ export class Workshop {
   // hear: a WAV recording → what was said, or null if speech isn't set up.
   // three: the names three.js exports. changed: called whenever view() is different
   constructor({ history, claude, hear, game, three, file, changed }) {
-    Object.assign(this, { history, claude, hear, game, three, file, changed, queue: [], current: null, failed: null, note: "", seen: [], fixes: 0, names: "", speech: Promise.resolve(), signedIn: true });
+    Object.assign(this, { history, claude, hear, game, three, file, changed, queue: [], current: null, failed: null, note: "", seen: [], fixes: 0, names: "", speech: Promise.resolve(), login: { in: true, until: 0 } });
     this.state = { phase: "idle", text: "", heard: "", n: 0 };
     claude.onStep = (tool) => this.tell({ phase: "working", text: STEPS[tool] || "Working on it" });
   }
   // What the headset gets to know
   view() {
     const { list, at, now } = this.history, step = (e) => e && { id: e.id, say: e.say };
-    return { ...this.state, waiting: this.queue.length, busy: !!this.current, retry: !!this.failed, now: { id: now.id, say: now.say, reply: now.reply || "" }, before: step(list[at - 1]) || null, after: step(list[at + 1]) || null, recent: list.slice(Math.max(1, at - 3), at + 1).map((e) => e.say), canHear: !!this.hear, signedIn: this.signedIn };
+    return { ...this.state, waiting: this.queue.length, busy: !!this.current, retry: !!this.failed, now: { id: now.id, say: now.say, reply: now.reply || "" }, before: step(list[at - 1]) || null, after: step(list[at + 1]) || null, recent: list.slice(Math.max(1, at - 3), at + 1).map((e) => e.say), canHear: !!this.hear, login: this.login };
   }
   tell(more = {}) { Object.assign(this.state, more); this.changed(); }
   say(phase, text) { this.state.n++; this.tell({ phase, text }); }
@@ -28,10 +28,11 @@ export class Workshop {
   async open() {
     try { const s = JSON.parse(await readFile(this.file, "utf8")); Object.assign(this, { queue: s.queue, seen: s.seen, note: s.note }); } catch { /* nothing was waiting */ }
     await this.history.discard(); // whatever Claude was halfway through starts again
-    this.signedIn = await this.claude.signedIn();
+    await this.checkLogin();
     this.queue = this.queue.filter((r) => (r.tries || 0) < 2);
     this.work();
   }
+  async checkLogin() { const was = JSON.stringify(this.login); this.login = await this.claude.login(); if (JSON.stringify(this.login) !== was) this.changed(); }
   async save() {
     const s = JSON.stringify({ queue: [this.current, ...this.queue].filter(Boolean), seen: this.seen, note: this.note });
     this.saving = Promise.resolve(this.saving).then(async () => { await writeFile(`${this.file}.new`, s); await rename(`${this.file}.new`, this.file); }).catch((e) => console.error(e));
@@ -168,12 +169,12 @@ export class Workshop {
     const { history } = this;
     if (out.text === undefined) {
       await history.discard();
-      if (/log ?in|logged|oauth|authenticat|401/i.test(out.error)) this.signedIn = false;
+      if (/log ?in|logged|oauth|authenticat|401/i.test(out.error)) this.login = { in: false, until: 0 };
       if (r.broken) return this.dropIt("That change crashed and I couldn't fix it, so I took it out.");
       this.failed = r;
       return this.say("failed", out.why || friendly(out.error));
     }
-    this.signedIn = true;
+    this.login.in = true;
     const changed = await history.keep(r.text, out.text);
     if (r.broken && !changed) return this.dropIt("That change crashed and I couldn't fix it, so I took it out.");
     if (!r.fix) this.fixes = 0;

@@ -16,11 +16,11 @@ import { exportsOf } from "./check.mjs";
 import { Claude } from "./claude.mjs";
 import { History } from "./history.mjs";
 import { page } from "./page.mjs";
-import { good, pass } from "./pass.mjs";
+import { good, pass, print } from "./pass.mjs";
 import { Workshop } from "./work.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), text = { type: "string" };
-const { values: opt } = parseArgs({ options: { game: { ...text, default: "gretchens-world-vr" }, repo: { ...text, default: resolve(HERE, "../..") }, data: text, port: { ...text, default: "8080" }, model: { ...text, default: "sonnet" }, effort: { ...text, default: "medium" }, claude: { ...text, default: "claude" }, speech: text } });
+const { values: opt } = parseArgs({ options: { game: { ...text, default: "gretchens-world-vr" }, repo: { ...text, default: resolve(HERE, "../..") }, data: text, port: { ...text, default: "8080" }, model: { ...text, default: "sonnet" }, effort: { ...text, default: "low" }, claude: { ...text, default: "claude" }, speech: text } });
 if (!/^[a-z0-9-]+$/.test(opt.game)) throw new Error("--game is the name of a folder in public/");
 const GAME = opt.game, FOLDER = `public/${GAME}`, REPO = resolve(opt.repo), DATA = resolve(opt.data || join(REPO, ".vr-builder"));
 if (!existsSync(join(REPO, FOLDER, "index.html"))) throw new Error(`There's no game at ${join(REPO, FOLDER)}`);
@@ -30,7 +30,7 @@ mkdirSync(DATA, { recursive: true, mode: 0o700 });
 // The front door (door/) checks that it's you, then sends you here with a pass
 // signed with a key that only the two of them know. Without a key, this only
 // listens to its own computer.
-const KEY = process.env.BUILDER_KEY || "", DOOR = process.env.BUILDER_DOOR || "";
+const KEY = process.env.BUILDER_KEY || "", DOOR = process.env.BUILDER_DOOR || "", SIGN_IN = process.env.BUILDER_SIGN_IN || "claude auth login"; // SIGN_IN: what to type to sign in to Claude Code here
 if (KEY && KEY.length < 32) throw new Error("BUILDER_KEY is too short to be safe.");
 const known = (req) => !KEY || good(KEY, "in", (/(?:^|;\s*)__Host-builder=([\w.-]+)/.exec(req.headers.cookie || "") || [])[1]);
 const origin = (req) => (KEY ? `https://${req.headers.host}` : `http://${req.headers.host}`);
@@ -46,6 +46,7 @@ let hear = null;
 if (opt.speech) hear = await (await import(opt.speech.endsWith(".mjs") ? pathToFileURL(resolve(opt.speech)).href : "./speech.mjs")).open(resolve(opt.speech)).catch((e) => { console.error("Speech didn't start:", e.message); return null; });
 const claude = new Claude({ bin: opt.claude, cwd: join(REPO, FOLDER), prompt: readFileSync(join(HERE, "prompt.md"), "utf8"), model: opt.model, effort: opt.effort, session: read(keep("claude")), onSession: (s) => writeFileSync(keep("claude"), JSON.stringify(s)) });
 const watchers = new Set();
+let checked = Date.now(); // when we last looked if Claude Code is signed in
 const work = new Workshop({ history, claude, hear, game: GAME, three, file: keep("work"), changed() { const line = `data: ${JSON.stringify(work.view())}\n\n`; for (const w of watchers) w.write(line); } });
 const ACTIONS = { ask: (b) => work.ask(b), retry: () => work.retry(), stop: () => work.stop(), undo: () => work.undo(), redo: () => work.redo(), broke: (b) => work.broke(b) };
 
@@ -73,7 +74,7 @@ const own = (name) => readFileSync(join(HERE, "client", name));
 
 async function answer(req, res) {
   const url = new URL(req.url, "http://x"), path = decodeURIComponent(url.pathname), out = (...a) => send(req, res, ...a);
-  if (path === "/up") return out(200, "ok", undefined, { "cache-control": "no-store" });
+  if (path === "/up") return out(200, KEY ? print(KEY) : "ok");
   if (path === "/sw.js") return out(200, own("sw.js").toString().replace("DOOR", () => JSON.stringify(DOOR)), TYPES[".js"], FRESH);
   if (path === "/enter") {
     if (!KEY || !good(KEY, "enter", url.searchParams.get("t"))) return out(303, "", undefined, { location: DOOR || "/" });
@@ -91,7 +92,7 @@ async function answer(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return out(405, "No.");
 
   if (path === "/") {
-    const boot = JSON.stringify({ game: GAME, door: DOOR, pass: KEY ? pass(KEY, "keep", 86400) : "", state: work.view() }).replace(/</g, "\\u003c");
+    const boot = JSON.stringify({ game: GAME, door: DOOR, pass: KEY ? pass(KEY, "keep", 86400) : "", signIn: SIGN_IN, state: work.view() }).replace(/</g, "\\u003c");
     return out(200, own("index.html").toString().replaceAll("GAME", GAME).replace("BOOT", () => boot), TYPES[".html"]);
   }
   if (path === "/events") {
@@ -119,5 +120,6 @@ async function answer(req, res) {
 const server = createServer((req, res) => answer(req, res).catch((e) => { console.error(e); if (res.headersSent) res.end(); else send(req, res, 500, "Something went wrong."); }));
 server.listen(Number(opt.port), KEY ? "0.0.0.0" : "127.0.0.1", () => console.log(`Builder mode is on, port ${server.address().port}. Speech: ${hear ? "yes" : "no"}.`));
 await work.open();
+setInterval(() => { if (watchers.size && (!work.login.in || Date.now() - checked > 1800e3)) { checked = Date.now(); work.checkLogin(); } }, 15000);
 const quit = () => { claude.quit(); process.exit(0); };
 process.on("SIGINT", quit); process.on("SIGTERM", quit);

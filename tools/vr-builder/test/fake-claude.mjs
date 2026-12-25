@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
-if (process.argv[2] === "auth") { console.log(JSON.stringify({ loggedIn: !process.env.FAKE_SIGNED_OUT })); process.exit(process.env.FAKE_SIGNED_OUT ? 1 : 0); }
+if (process.argv[2] === "auth") { console.log(JSON.stringify({ loggedIn: !process.env.FAKE_SIGNED_OUT, loginExpiresAt: process.env.FAKE_UNTIL })); process.exit(process.env.FAKE_SIGNED_OUT ? 1 : 0); }
 const resume = process.argv.indexOf("--resume"), id = resume > 0 ? process.argv[resume + 1] : `fake-${process.pid}`;
 if (id === "lost") { console.error("No conversation found with session ID: lost"); process.exit(1); }
 const out = (m) => process.stdout.write(JSON.stringify({ session_id: id, ...m }) + "\n"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
