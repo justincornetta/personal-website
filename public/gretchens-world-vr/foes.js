@@ -31,8 +31,10 @@ export function shapes() {
   const fire = new Vox(7, 7, 7); fire.ball(3.5, 3.5, 3.5, 3.4, 3.4, 3.4, (x, y, z) => LAMP + (Math.hypot(x - 3, y - 3, z - 3) > 2.6 ? 0xff5a2e : hash(x, y, z) > 0.5 ? 0xffa42e : 0xffe07a));
   const parcel = M.present(0).v; parcel.box(3, 8, 3, 5, 8, 5, EVIL);
   const ball = new Vox(8, 8, 8); ball.ball(4, 4, 4, 3.9, 3.9, 3.9, 0xf8fbff);
+  const cork = new Vox(6, 6, 6); cork.cyl(3, 3, 0, 5, 2.9, 2.9, jit(0xb98a5a, 0.1)).set(1, 2, 1, 0x7d5836).set(4, 4, 2, 0x7d5836);
+  const bubble = new Vox(10, 10, 10); bubble.ball(5, 5, 5, 4.9, 4.9, 4.9, (x, y, z) => LAMP + (x < 4 && y > 5 && z > 4 ? 0xffffff : hash(x, y, z) > 0.6 ? 0xbfe9ff : 0x5ab8f0));
   const mid = (v, s) => v.mesh({ s, oy: v.h / 2 });
-  return { axe: mid(axe, 0.028), star: mid(star, 0.026), bottle: mid(bottle, 0.032), rock: mid(rock, 0.042), corn: mid(corn, 0.034), fire: mid(fire, 0.03), parcel: mid(parcel, 0.036), ball: mid(ball, 0.02), held: axe.mesh({ s: 0.028, oy: 5 }) };
+  return { cork: mid(cork, 0.046), bubble: mid(bubble, 0.03), axe: mid(axe, 0.028), star: mid(star, 0.026), bottle: mid(bottle, 0.032), rock: mid(rock, 0.042), corn: mid(corn, 0.034), fire: mid(fire, 0.03), parcel: mid(parcel, 0.036), ball: mid(ball, 0.02), held: axe.mesh({ s: 0.028, oy: 5 }) };
 }
 
 /* ---------------------------------------------------------------- one enemy */
@@ -62,6 +64,7 @@ export class Foe {
     if (this.mesh.geometry !== this.geo) { this.mesh.geometry.dispose(); this.mesh.geometry = this.geo; }
     this.mesh.visible = true; for (const p of this.parts) p.visible = true;
     this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0); this.mat.uniforms.uGlow.value = 1;
+    if (this.born) this.born(this);
     this.root.visible = true; this.brain = this.mind(this, this.b); this.place();
     this.b.g.fx.burst(x, 0.05, z, 16, { speed: 1.7, up: 1.6, size: 0.06, life: 0.8 }); Sound.play("rise", { x, y: 0.1, z });
   }
@@ -96,7 +99,7 @@ export class Foe {
   *sidle(secs, keep, sp) { let dir = Math.random() < 0.5 ? 1 : -1, t = secs; yield (dt) => { if (!this.orbit(dt, dir, keep || Math.max(2.2, this.dist()), sp)) dir = -dir; return (t -= dt) < 0; }; }
   *wind(secs, f) { let t = 0; yield (dt) => { t += dt; this.aimAt(); const k = Math.min(1, t / secs); this.arm = k; this.squash = -0.1 * k; if (f) f(k, dt); return k >= 1; }; this.squash = 0; }
   *lunge({ secs = 0.6, up = 0, over = 0.5, reach = 0.6, dmg = 10, spin = 0, roll = 0, max = 9, stop = false }) {
-    const b = this.b, d = this.dist() || 1, sx = (b.head.x - this.x) / d, sz = (b.head.z - this.z) / d, L = Math.min(max, d + over), y0 = this.y;
+    const b = this.b, d = this.dist() || 1, sx = (b.head.x - this.x) / d, sz = (b.head.z - this.z) / d, L = Math.max(0, Math.min(max, d + over)), y0 = this.y;
     let t = 0, bit = false, wall = false; this.a = this.ta = Math.atan2(sx, sz);
     yield (dt) => {
       t += dt; const k = Math.min(1, t / secs);
@@ -144,6 +147,12 @@ export class Foe {
   hit(n, p, d, o = {}) {
     if (this.out || this.gone) return;
     const b = this.b, c = o.cube || this.cubeAt(p), r = (o.bite || 1.6) * Math.min(1.25, 0.045 / this.s);
+    if (!this.dead && this.guard && this.guard(this, o)) { // it bounced off, or very nearly
+      this.hp -= n * 0.12; this.flash = 0.4; this.sfx("clank");
+      for (let i = 0; i < 7; i++) b.fx.add({ x: p.x, y: p.y, z: p.z, vx: -d.x * rnd(0.5, 3) + rnd(-1.6, 1.6), vy: rnd(0.2, 2.6), vz: -d.z * rnd(0.5, 3) + rnd(-1.6, 1.6), s: 0.022, g: -7, life: rnd(0.2, 0.45), c: pick([0xffe07a, 0xffa42e, 0xffffff]), glow: true });
+      if (this.hp <= 0) this.die("blast", d);
+      return;
+    }
     if (this.dead) { this.fell += 0.4; } else { this.hp -= n; this.flash = 1; }
     let off = [];
     if (this.mesh.visible) { off = bite(this.vox, c.x, c.y, c.z, r, this.gore); if (off.length) this.dirty = true; }
@@ -365,6 +374,62 @@ const minds = {
       f.arm = 0; yield 0.4;
     }
   },
+  // Hits first and apologises after. Mind the wind-up: the fist goes back, then he's there.
+  *wallop(f, b) {
+    f.intro("HI! I'm SO sorry about this!"); let dir = 1;
+    for (;;) {
+      let t = rnd(0.7, 1.4); dir = Math.random() < 0.6 ? dir : -dir;
+      yield (dt) => { if (f.dist() > 5.4 || !f.sees()) f.seek(dt); else if (!f.orbit(dt, dir, 3.4)) dir = -dir; return (t -= dt) < 0; };
+      if (!f.sees()) continue;
+      const near = f.dist() < 2.8 || (f.dist() < 4.6 && Math.random() < 0.6);
+      if (!b.may(near ? "melee" : "shot")) continue;
+      f.sfx("whirr"); yield* f.wind(near ? 0.55 : 0.45); f.arm = -1; f.sfx("wham");
+      if (near) {
+        const had = b.took, met = b.blocks; yield* f.lunge({ secs: 0.24, up: 0.08, over: 0.1, reach: 0.72, dmg: 16, max: 4.8, stop: true });
+        b.fx.burst(f.x + Math.sin(f.a) * 0.7, 0.6, f.z + Math.cos(f.a) * 0.7, 26, { speed: 2.4, up: 0.8, g: 0.7, drag: 2.4, colors: [0xbfe9ff, 0xffffff, 0x7fd0ff], size: 0.045, life: 0.9, glow: true, floor: false });
+        f.push(-Math.sin(f.a) * 3, -Math.cos(f.a) * 3); // it blows him backwards as well
+        if (b.blocks > met) f.say("Ooh! NICE shield!"); else if (b.took > had) f.say(pick(["SORRY!", "Sorry! Sorry!", "That was the GENTLE one!"]));
+      } else f.shoot({ kind: "bubble", speed: 8.6, dmg: 9, R: 0.95, up: 0.46, out: 0.75, wild: 0.02, spin: [3, 2, 0], trail: 0xbfe9ff }); // so fast that the air boils
+      yield 0.3; f.arm = 0; yield rnd(0.4, 0.8);
+    }
+  },
+  // Fires his cork, and then the rest of himself.
+  *otis(f, b) {
+    f.intro("It is PAST. My. BEDTIME."); f.sfx("yawn"); yield 0.9;
+    for (;;) {
+      yield (dt) => { f.seek(dt); return f.dist() < 7.5 && f.sees(); };
+      if (!b.may("shot")) { yield* f.sidle(rnd(0.6, 1.2), 5.4); continue; }
+      f.sfx("yawn"); yield* f.wind(0.85); // the tusk comes down until it points at you
+      f.sfx("corkpop"); f.cork.visible = false; f.shoot({ kind: "cork", speed: 11, dmg: 11, up: 0.6, out: Math.min(1.35, Math.max(0.2, f.dist() - 0.5)), wild: 0.02, spin: [11, 0, 0] });
+      b.fx.burst(f.x + Math.sin(f.a) * 1.4, 1.15, f.z + Math.cos(f.a) * 1.4, 12, { speed: 1.4, up: 0.6, colors: [0xffffff, 0xbfe9ff], size: 0.035, life: 0.6 }); yield 0.45;
+      if (f.dist() < 8 && f.sees()) { // down on his belly, tusk first
+        f.sfx("bighum"); yield* f.wind(0.6, (k) => { f.arm = 1; f.lean = -0.2 * k; }); f.lean = 0.86; f.sfx("throw");
+        const wall = yield* f.lunge({ secs: 0.4 + f.dist() * 0.1, over: 2.3, reach: 0.8, dmg: 19, stop: true, max: 8.5 });
+        if (wall) { f.sfx("tok"); f.lean = 0; f.stun = 2.4; f.say(pick(["...I'm stuck.", "That was a wall.", "Oh, a pillow."])); yield 0.1; } else { yield 0.6; let t = 0; yield (dt) => { t += dt; f.lean = 0.86 * Math.max(0, 1 - t / 0.55); return t > 0.55; }; }
+      }
+      f.lean = f.arm = 0; yield 0.4; f.cork.visible = !f.dead; f.sfx("tok"); yield* f.sidle(rnd(0.5, 1.1), 5);
+    }
+  },
+  // Bullets bounce off his kettle. Wait until he looks out, or bring a bomb.
+  *earl(f, b) {
+    f.intro("I SAID nobody home.");
+    for (;;) {
+      if (f.bare) { // no lid, no dignity, only claws
+        yield (dt) => { f.seek(dt, f.sp * 1.7, Math.sin(b.time * 7) * 0.5); return f.dist() < 1.25; };
+        if (!b.may("melee")) { yield* f.sidle(0.5, 2); continue; }
+        yield* f.wind(0.32); f.sfx("clink"); yield* f.lunge({ secs: 0.3, up: 0.35, over: 0.2, reach: 0.5, dmg: 8 }); f.arm = 0; yield rnd(0.5, 0.9); continue;
+      }
+      let t = rnd(0.9, 1.7); yield (dt) => { f.seek(dt); return (t -= dt) < 0 || f.dist() < 1.7; };
+      if (f.dist() > 6.5 || !f.sees() || !b.may("melee")) continue;
+      f.shut = true; f.sfx("lid"); yield 0.3; f.sfx("whirr"); // in he goes, across the snow like a curling stone,
+      yield* f.lunge({ secs: 0.3 + f.dist() * 0.12, over: -1.15, reach: 0.35, dmg: 6, spin: 12.566, stop: true });
+      let k = 0; b.warn(f.x, f.z, 2.3, 1.5); f.sfx("kettle"); // and on to the boil
+      yield (dt) => { k += dt / 1.5; f.roll = Math.sin(k * 90) * 0.06 * k; if (Math.random() < dt * (15 + 70 * k)) f.puff(0.9, 0.09); return k >= 1; };
+      f.roll = 0; f.sfx("hiss"); for (let i = 0; i < 70; i++) f.puff(3.6, 0.17);
+      if (f.dist() < 2.3) b.hurt(16, f);
+      yield 0.6; f.shut = false; f.sfx("lid"); if (Math.random() < 0.6) f.say(pick(["Still here?", "I am NOT tea.", "Is it safe?"])); yield rnd(1.7, 2.3); // now's your chance
+    }
+  },
   *yeti(f, b) {
     f.intro("GO HOME, SMALL ONE."); f.sfx("roar");
     for (;;) {
@@ -419,6 +484,31 @@ export function roster(geo) {
   add({ id: "snowman", name: "Snowman", kind: "snowman", model: evil(M.snowman, (v) => { glow(v, [10, 26, 12, 10, 27, 13], [14, 26, 12, 14, 27, 13]); for (const [x, y] of [[9, 29], [10, 28], [14, 28], [15, 29]]) if (y < 29) v.set(x, y, 13, INK); }), hp: 110, sp: 0, gait: 0, neck: 22, crown: above(21), rad: 0.4, pitch: 300, weight: 9, mind: minds.snowman, gore: [0xf4f8ff, 0xdcecff, 0xd01c2a], pool: 0xc9dcf2, home: PLACES.snowman, lines: ["Do you smell... fear?"] });
   add({ id: "shark", name: "Shark", kind: "shark", model: evil(M.shark, (v) => glow(v, [3, 13, 16, 3, 14, 17], [13, 13, 16, 13, 14, 17])), hp: 190, sp: 2, neck: 11, crown: (x, y, z) => z > 11 && y > 8, h: 0.88, rad: 0.45, pitch: 220, weight: 1.8, tough: true, mind: minds.shark, ...RED });
   add({ id: "ember", name: "Ember", kind: "ember", model: evil(M.ember, (v) => glow(v, [4, 17, 16, 4, 18, 16], [12, 17, 16, 12, 18, 16], [5, 17, 17, 5, 18, 17], [11, 17, 17, 11, 18, 17])), hp: 150, sp: 2.4, fly: true, gait: 0, neck: 12, crown: above(12), rad: 0.42, pitch: 520, mind: minds.ember, gore: [0x8a2fd0, 0xc05af0, 0xff8a2e], pool: 0x7a2ab8, rig(f, m) { f.wl = f.part(m.wing, 0.06, 0.14, 0.32, -0.12, { ox: 0 }); f.wr = f.part(m.wing, 0.06, -0.14, 0.32, -0.12, { ox: 0 }); }, tick(f, b, dt) { const w = Math.sin(b.time * 11) * 0.7; f.wl.rotation.set(0, 0.25, w * 0.6); f.wr.rotation.set(0, Math.PI - 0.25, w * 0.6); if (!f.fn || f.lean < 0.1) f.y += (1.75 + Math.sin(b.time * 2) * 0.25 - f.y) * Math.min(1, dt * 2); } });
+  // the three from the pond
+  add({ id: "wallop", name: "Wallop", kind: "wallop", pond: true, model: evil(M.wallop, (v) => angry(v, 6, 15, 24, 21, 4)), hp: 125, sp: 2.4, neck: 15, crown: above(15), h: 1.2, rad: 0.42, pitch: 610, weight: 1.3, mind: minds.wallop, gore: [0x3f9fff, 0x8fd0ff, 0xff7a2e], pool: 0x3b7fc4, rig(f, m) { M.dress(f, m); },
+    tick(f) { const w = Math.max(0, f.arm), h = Math.max(0, -f.arm), q = Math.sin(f.phase * 0.9) * 0.12; f.cl.rotation.set(-0.3 + q, 0.3, 0); f.cl.position.z = 0.12 + q * 0.12; f.cr.rotation.set(-0.3 - q - w * 1.1 + h * 0.35, -0.3 + h * 0.3, 0); f.cr.position.z = 0.12 - q * 0.12 - w * 0.1 + h * 0.4; } });
+  add({ id: "otis", name: "Otis", kind: "otis", pond: true, model: evil(M.otis, (v) => angry(v, 7, 18, 21, 23, 2)), hp: 215, sp: 0.95, gait: 0.7, neck: 19, crown: above(19), h: 1.86, rad: 0.5, pitch: 118, weight: 3, tough: true, mind: minds.otis, ...RED, rig(f, m) { M.dress(f, m); }, born(f) { f.tip = 0.9; },
+    onDie(f) { f.body.position.z = 0; },
+    tick(f, b, dt) { // the tusk points where he means it to
+      const flat = f.lean > 0.3, L = 24.2 * f.s; f.tip += ((flat ? f.lean + 0.05 : 0.9 - 0.75 * Math.max(0, f.arm)) - f.tip) * Math.min(1, dt * 14);
+      f.tusk.rotation.x = -f.tip; f.cork.position.set(0.09, 0.93 + Math.sin(f.tip) * L, 0.33 + Math.cos(f.tip) * L); f.cork.rotation.x = 1.5708 - f.tip;
+      const w = flat ? 1.1 : 0.3 + Math.sin(f.phase * 0.5) * 0.12; f.fl.rotation.z = w; f.fr.rotation.z = -w; f.body.position.z = -Math.sin(Math.max(0, f.lean)) * 0.8;
+      if (flat && f.moving) for (const s of [-1, 1]) b.fx.add({ x: f.x + Math.cos(f.a) * s * 0.4, y: 0.06, z: f.z - Math.sin(f.a) * s * 0.4, vx: Math.cos(f.a) * s * rnd(0.6, 2), vz: -Math.sin(f.a) * s * rnd(0.6, 2), vy: rnd(0.8, 2.2), s: rnd(0.04, 0.09), life: 0.6 });
+    } });
+  add({ id: "earl", name: "Earl", kind: "earl", pond: true, model: evil(M.earl, (v, o) => glow(o.parts.eye[0], [1, 3, 2, 3, 4, 2], [7, 3, 2, 9, 4, 2])), hp: 95, sp: 1.35, neck: 0, crown: above(11), h: 0.72, rad: 0.34, pitch: 265, weight: 1.6, tough: true, mind: minds.earl, gore: [0xe2563f, 0xf2a38a, 0xa9612c], pool: 0x8a4a24,
+    rig(f, m) { M.dress(f, m); f.puff = (sp, s) => { const a = rnd(0, 6.283), q = rnd(0.4, 1) * sp; f.b.fx.add({ x: f.x, y: rnd(0.35, 0.65), z: f.z, vx: Math.cos(a) * q, vz: Math.sin(a) * q, vy: rnd(0.4, 1.6), g: 0.5, drag: 2, s: rnd(0.4, 1.2) * s, life: rnd(0.7, 1.6), c: 0xf4f8ff, floor: false }); }; },
+    born(f) { f.shut = f.bare = false; f.hid = f.duck = f.cool = 0; }, guard: (f, o) => f.hid > 0.5 && !o.blast,
+    tick(f, b, dt) {
+      f.cool -= dt; f.duck -= dt;
+      if (!f.bare && !f.shut && f.flash > 0.85 && f.cool < 0) { f.duck = 0.8; f.cool = 3; } // shoot, and he ducks
+      if (!f.bare && f.hp < f.max * 0.42) { // off comes the lid
+        f.bare = true; f.shut = false; f.calm(); f.lid.visible = false; f.sfx("lid"); f.say("MY ROOF!", 2.4); f.puff(1, 0.1);
+        b.loose(f.lid.geometry.clone(), f.x, f.y + 0.65, f.z, f.a, { x: rnd(-1, 1), z: rnd(-1, 1) }, 0.08, { gore: f.gore, pool: f.pool, wet: false });
+      }
+      f.hid += ((f.shut || (f.duck > 0 && !f.bare) ? 1 : 0) - f.hid) * Math.min(1, dt * 16); const h = f.hid, w = f.arm;
+      f.eye.visible = h < 0.85; f.eye.position.y = 0.43 - h * 0.2 + (f.bare ? 0.1 : 0); f.lid.position.y = 0.6 - h * 0.15; f.lid.rotation.x = -0.1 * (1 - h);
+      for (const [c, s] of [[f.cl, 1], [f.cr, -1]]) { c.visible = h < 0.6; c.rotation.set(0.5 * w, s * 0.35, -s * (0.12 + Math.sin(f.phase * (f.bare ? 1.6 : 0.6) + s) * (f.bare ? 0.35 : 0.08))); }
+    } });
   add({ id: "yeti", name: "Yeti", kind: "yeti", model: evil(M.yeti, (v) => { glow(v, [14, 40, 21, 16, 42, 22], [20, 40, 21, 22, 42, 22]); v.box(13, 43, 21, 15, 43, 21, INK).box(16, 42, 21, 16, 42, 22, INK).box(21, 43, 21, 23, 43, 21, INK).box(20, 42, 21, 20, 42, 22, INK); }), hp: 330, sp: 1.25, neck: 32, crown: above(33), h: 2.28, rad: 0.66, pitch: 80, weight: 5, tough: true, mind: minds.yeti, ...RED, rig(f, m) { f.arm2 = f.part(m.arm, m.s, 0.52, 1.36, 0.02, { oz: 3, oy: 4.5 }); }, tick(f) { f.arm2.rotation.x = 1.2 - f.arm * 3.2; } });
   add({ id: "cornbot", name: "Cornbot", kind: "cornbot", boss: true, model: evil(M.cornbot, (v) => { for (let i = 0; i < v.pal.length; i++) if (v.pal[i] === LAMP + 0x7df3ff) v.pal[i] = EVIL; v.box(7, 26, 13, 8, 26, 13, EVIL).box(12, 26, 13, 13, 26, 13, EVIL); }), hp: 640, sp: 1.9, neck: 19, crown: above(19), h: 1.42, rad: 0.36, pitch: 360, weight: 4, tough: true, mind: minds.cornbot, gore: [0xfff3c4, 0xffd43a, 0xfff8e2], pool: 0xe8c860,
     rig(f, m) { const pv = { oy: 11.5 }; f.al = f.part(m.arm, m.s, -0.24, 0.72, 0, pv); f.ar = f.part(m.arm, m.s, 0.24, 0.72, 0, pv); }, tick(f) { f.ar.rotation.set(-f.arm * 1.5, 0, 0.16); f.al.rotation.set(-f.arm * 1.5, 0, -0.16); },

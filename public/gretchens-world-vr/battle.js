@@ -19,6 +19,7 @@ const ducks = (from, n, at) => Array.from({ length: n }, (_, i) => ["duck" + (fr
 export const WAVES = [
   { title: "The Welcoming Committee", night: 0, gap: 1.25, who: [["gnome0", 0], ...ducks(0, 4, 2), ["gnome1", 8], ["sticker", 15]] },
   { title: "Snack Attack", night: 0.4, gap: 1.1, who: [["choccy", 0], ...ducks(4, 4, 3), ["cactus", 6], ["popper", 12], ["gnome2", 15]] },
+  { title: "Pond Life", night: 0.6, gap: 1.05, who: [["earl", 0], ["wallop", 5], ["otis", 13]] },
   { title: "Last Call", night: 0.8, gap: 1, who: [["bucket", 0], ["snowman", 2], ["robot", 7], ...ducks(8, 3, 12), ["shark", 16]] },
   { title: "Lights Out", night: 1, gap: 0.95, who: [["glim0", 0], ["glim1", 1], ["glim2", 2], ["ember", 7], ...ducks(11, 4, 13), ["yeti", 17]] },
   { title: "Your Host", night: 1, gap: 0.8, who: [["cornbot", 0.5]] },
@@ -76,9 +77,10 @@ class Shots {
     else if (k === "bottle") { b.splash(q.x, q.z, q.R, q.dmg, q); Sound.play("shatter", V(q.x, q.y, q.z)); b.fx.burst(q.x, q.y, q.z, 22, { speed: 2.6, up: 1.4, colors: [0x2f8a4a, 0x7fd69a, 0xffe9a8], size: 0.035, life: 0.7 }); b.splats.put(q.x, q.z, 0.5, 0xd8b04a); }
     else if (k === "corn") { b.splash(q.x, q.z, q.R, q.dmg, q); Sound.play("popcorn", V(q.x, q.y, q.z)); b.light(V(q.x, 0.6, q.z), 0.8, 4); for (let i = 0; i < 14; i++) b.gibs.add({ x: q.x, y: q.y + 0.1, z: q.z, vx: rnd(-2.6, 2.6), vy: rnd(1.5, 4), vz: rnd(-2.6, 2.6), s: rnd(0.05, 0.08), c: pick([0xfff3c4, 0xffd43a]), life: 4 }); }
     else if (k === "fire") { b.fx.burst(q.x, q.y, q.z, 16, { speed: 2, up: 0.8, colors: [0xffe07a, 0xffa42e, 0xff5a2e], size: 0.06, life: 0.5, glow: true }); if (q.y < 0.3) b.splats.put(q.x, q.z, 0.3, 0x5a4a44); }
+    else if (k === "bubble") { b.splash(q.x, q.z, q.R, q.dmg, q); Sound.play("splat", V(q.x, q.y, q.z)); b.fx.burst(q.x, q.y, q.z, 26, { speed: 2.6, up: 0.8, g: 0.6, drag: 2.4, colors: [0xbfe9ff, 0xffffff, 0x7fd0ff], size: 0.045, life: 0.8, glow: true, floor: false }); }
     else if (q.snow) { b.fx.burst(q.x, q.y, q.z, k === "rock" ? 30 : 14, { speed: 2.4, up: 1.2, size: k === "rock" ? 0.08 : 0.04, life: 0.7 }); Sound.play("splat", V(q.x, q.y, q.z)); if (k === "rock" && !hit) b.splash(q.x, q.z, q.R, q.dmg * 0.7, q); }
     else if (q.milk) { if (q.y < 0.2) b.splats.put(q.x, q.z, rnd(0.08, 0.16), 0x5a3018); }
-    else if (k) { b.gibs.add({ x: q.x, y: Math.max(0.1, q.y), z: q.z, vx: -q.vx * 0.15, vy: 1.4, vz: -q.vz * 0.15, s: 0.07, c: k === "star" ? 0x25c7b4 : 0x9aa0ab, life: 3 }); if (!hit) Sound.play("chip", V(q.x, q.y, q.z)); }
+    else if (k) { b.gibs.add({ x: q.x, y: Math.max(0.1, q.y), z: q.z, vx: -q.vx * 0.15, vy: 1.4, vz: -q.vz * 0.15, s: 0.07, c: k === "star" ? 0x25c7b4 : k === "cork" ? 0xb98a5a : 0x9aa0ab, life: 3 }); if (!hit) Sound.play(k === "cork" ? "tok" : "chip", V(q.x, q.y, q.z)); }
     this.drop(q);
   }
   update(dt) {
@@ -241,7 +243,7 @@ export class Battle {
     this.announce(w.title, n === WAVES.length - 1 ? "Cornbot has had enough" : `Wave ${n + 1} of ${WAVES.length}`); Sound.play("wave"); if (n === WAVES.length - 1) Sound.tune("carol2");
   }
   gate(f) {
-    const h = this.head, ok = GATES.filter(([x, z]) => !this.world.blocked(x, z, 0.34)).map(([x, z]) => { const dx = x - h.x, dz = z - h.z, d = Math.hypot(dx, dz) || 1; return { x, z, s: -Math.abs(d - 7.5) + 2.4 * ((dx * this.gaze.x + dz * this.gaze.z) / d) + rnd(0, 3.4) - (d < 4.2 ? 20 : 0) - this.foes.filter((q) => !q.out && Math.hypot(q.x - x, q.z - z) < 1).length * 4 }; }).sort((a, b) => b.s - a.s)[0];
+    const h = this.head, ok = GATES.filter(([x, z]) => !this.world.blocked(x, z, 0.34)).map(([x, z]) => { const dx = x - h.x, dz = z - h.z, d = Math.hypot(dx, dz) || 1; return { x, z, s: -Math.abs(d - 7.5) + 2.4 * ((dx * this.gaze.x + dz * this.gaze.z) / d) + rnd(0, 3.4) - (d < 4.2 ? 20 : 0) - this.foes.filter((q) => !q.out && Math.hypot(q.x - x, q.z - z) < 1).length * 4 + (f.pond && x < -3 && z > 2 ? 3.5 : 0) }; }).sort((a, b) => b.s - a.s)[0];
     return ok ? [ok.x + (f.kind === "duck" ? rnd(-0.3, 0.3) : 0), ok.z] : [0, -3];
   }
   spot(min, max) { for (let i = 0; i < 30; i++) { const a = rnd(0, 6.283), r = rnd(min, max), x = this.head.x + Math.cos(a) * r, z = this.head.z + Math.sin(a) * r, [c, d] = this.nav.cell(x, z); if (!this.world.blocked(x, z, 0.3) && this.nav.d[c + this.nav.w * d] < 65535) return [x, z]; } return [0, 0.5]; }

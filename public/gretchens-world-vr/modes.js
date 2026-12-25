@@ -33,7 +33,7 @@ const aims = (vr) => vr || matchMedia("(any-pointer: fine)").matches;
 export const GAMES = [
   {
     id: "survival", name: "Survival", line: "The whole town against you", col: 0xff6a4d, needs: aims, file: () => import("./survival.js"),
-    tips: (vr) => (vr ? ["Right trigger fires. Right grip reloads.", "Raise your left hand and you have a shield.", "Squeeze the left grip for a bomb. Let go to throw it.", "A or B changes weapon.", "Press X on the left to take a break."] : ["Click to fire, R to reload.", "Hold Shift or right click for the shield.", "Space throws a bomb. 1 to 4 change weapon.", "Press Escape to take a break."]),
+    tips: (vr) => (vr ? ["Right trigger fires. Right grip reloads.", "Raise your left hand and you have a shield.", "Squeeze the left grip for a bomb. Let go to throw it.", "A or B changes weapon.", "Bullets bounce off Earl while his lid is on.", "Otis can't steer. Stand in front of something solid.", "Press X on the left to take a break."] : ["Click to fire, R to reload.", "Hold Shift or right click for the shield.", "Space throws a bomb. 1 to 4 change weapon.", "Bullets bounce off Earl while his lid is on.", "Otis can't steer. Stand in front of something solid.", "Press Escape to take a break."]),
   },
   {
     id: "boxing", name: "Boxing", line: "Three rounds in the cage", col: 0xffc94d, file: () => import("./boxing.js"),
