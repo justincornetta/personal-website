@@ -55,13 +55,13 @@ export class Cage {
     this.put(post.mesh({ s: 0.05 }), WORLD_MAT, CORNERS.map(([x, z]) => [x, FLOOR, z, 0]));
     const L = Math.round(R / 0.05) - 4, rail = new Vox(L, 2, 2); rail.box(0, 0, 0, L - 1, 1, 1, (x) => ((x >> 3) % 2 ? 0xd9c49a : GOLD));
     const rails = [];
-    for (const [nx, nz, a] of SIDES) for (const y of [0.02, 1.18, 2.24]) rails.push([nx * WALL, FLOOR + y, nz * WALL, Math.PI / 2 - a]);
+    for (const [nx, nz, a] of SIDES) for (const y of [0.02, 0.7, 2.24]) rails.push([nx * WALL, FLOOR + y, nz * WALL, Math.PI / 2 - a]);
     this.put(rail.mesh({ s: 0.05 }), WORLD_MAT, rails);
     // wire
     const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.strokeStyle = "#fff"; g.lineWidth = 5;
     for (const [a, b, d, e] of [[0, 0, 64, 64], [64, 0, 0, 64]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(d, e); g.stroke(); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(R / 0.15, 2.2 / 0.15); t.anisotropy = 4;
-    this.wire = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, color: 0x8b9ab8 });
+    this.wire = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, color: 0x8b9ab8 });
     const w = this.put(new THREE.PlaneGeometry(R - 0.2, 2.2), this.wire, SIDES.map(([nx, nz, a]) => [nx * WALL, FLOOR + 1.16, nz * WALL, Math.PI / 2 - a])); w.renderOrder = 9;
   }
   lights() {

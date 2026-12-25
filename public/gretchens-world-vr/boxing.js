@@ -11,6 +11,7 @@ import { ringSounds, ringTune, murmur } from "./ringsound.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const FLATQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.15); // lying back on the cuff, tipped to your eyes
 const CONFETTI = [0xe0313a, 0xf5c542, 0x3cb043, 0x5ad1ff, 0xff8bd0, 0xffffff];
 export const RULES = { rounds: 3, secs: 120, rest: 14, mend: 10, knock: 2 }; // knock: how many times you may be floored and get back up
 
@@ -59,7 +60,7 @@ class You {
   flat(dt) { // a mouse has no fists, so the punches are drawn for it
     const cam = this.ring.camera, f = this.ring.ctl, q = cam.getWorldQuaternion(new THREE.Quaternion()), eye = cam.getWorldPosition(V()), bob = Math.sin(this.ring.time * 5) * 0.006;
     for (const s of this.hands) {
-      const x = -s.side, up = f.guard && !s.punch, rest = up ? V(0.1 * x, -0.09, -0.3) : V(0.21 * x, -0.23 + bob * x, -0.42), P = s.punch; s.was.copy(s.p); s.wait -= dt;
+      const x = -s.side, up = f.guard && !s.punch, rest = up ? V(0.1 * x, -0.09, -0.3) : V(0.27 * x, -0.29 + bob * x, -0.5), P = s.punch; s.was.copy(s.p); s.wait -= dt;
       if (P) {
         P.t += dt; const k = P.t / P.out, e = k < 1 ? k * k * (3 - 2 * k) : Math.max(0, 1 - (P.t - P.out) / P.back), arc = Math.sin(Math.min(1, k) * Math.PI) * (k < 1 ? 1 : 0), L = P.L;
         rest.lerp(P.kind === "upper" ? V(0.03 * x, 0.02, -L * 0.86) : V(0.02 * x, -0.02, -L), e); if (P.kind === "hook") rest.x += x * 0.32 * arc; if (P.kind === "upper") rest.y -= 0.3 * arc; P.live = k <= 1.15; if (P.t > P.out + P.back) s.punch = null;
@@ -210,7 +211,7 @@ export class Boxing {
   // Stand somewhere, facing something
   stand(x, z, tx, tz, y = FLOOR) {
     const g = this.g, r = this.rig, want = Math.atan2(tx - x, tz - z);
-    if (this.vr) { const a = wrapA(want - Math.atan2(g.gaze.x, g.gaze.z)); this.spin(a); r.position.x += x - g.head.x; r.position.z += z - g.head.z; } else { r.rotation.y = 0; r.position.x = x; r.position.z = z; this.ctl.yaw = wrapA(want + Math.PI); this.ctl.pitch = 0; g.gaze.set(tx - x, 0, tz - z).normalize(); g.head.y = y + 1.6; }
+    if (this.vr) { const a = wrapA(want - Math.atan2(g.gaze.x, g.gaze.z)); this.spin(a); r.position.x += x - g.head.x; r.position.z += z - g.head.z; } else { r.rotation.y = 0; r.position.x = x; r.position.z = z; this.ctl.yaw = wrapA(want + Math.PI); this.ctl.pitch = -0.1; g.gaze.set(tx - x, 0, tz - z).normalize(); g.head.y = y + 1.6; }
     r.position.y = y; g.head.x = x; g.head.z = z; this.you.turned = true; this.dark = 1;
   }
   spin(a) { const p = this.rig.position, h = this.g.head, x = p.x - h.x, z = p.z - h.z, c = Math.cos(a), s = Math.sin(a); p.x = h.x + x * c + z * s; p.z = h.z - x * s + z * c; this.rig.rotation.y += a; this.you.turned = true; const g = this.g.gaze, gx = g.x * c + g.z * s; g.z = -g.x * s + g.z * c; g.x = gx; }
@@ -343,7 +344,7 @@ export class Boxing {
   }
 
   /* ------------------------------------------------------------ watching */
-  look(i) { const S = [[CX, CZ + 4.12, FLOOR], [CX + 2.35, CZ + 1.05, FLOOR], [CX - 2.35, CZ - 1.05, FLOOR], [CX + 3.7, CZ - 2.1, 0.2]]; this.view = i % S.length; const [x, z, y] = S[this.view]; this.stand(x, z, CX, CZ, y); }
+  look(i) { const S = [[CX + 0.9, CZ + 2.35, FLOOR], [CX, CZ + 4.12, FLOOR], [CX - 2.35, CZ - 1.05, FLOOR], [CX + 3.7, CZ - 2.1, 0.2]]; this.view = i % S.length; const [x, z, y] = S[this.view]; this.stand(x, z, CX, CZ, y); }
 
   /* ------------------------------------------------------------ controls */
   press(h, what, down) {
@@ -399,9 +400,9 @@ export class Boxing {
       if (this.phase === "rest" && (this.restT -= dt) <= 0) { if (this.playing) { this.panel.close(); this.stand(CX, CZ + 1.35, CX, CZ); this.grab(); } if (B.ai) B.place(CX, CZ - 1.2, 0); if (A.ai) A.place(CX, CZ + 1.2, Math.PI); this.bell(); }
       if (this.phase === "verdict" || this.phase === "intro") this.ref.at = null;
       const seen = this.phase === "menu" || this.phase === "lesson" ? this.boxers.filter((b) => b.root.visible) : F.filter((f) => f.ai);
-      for (const b of seen) b.update(dt, this.phase === "fight"); if (F.length === 2) this.apart(A, B); for (const b of seen) b.body(dt); if (this.playing || vr) { this.you.update(dt, vr); if (this.phase === "menu" || !this.playing) this.you.show(vr && !this.panel.on); }
+      for (const b of seen) b.update(dt, this.phase === "fight"); if (F.length === 2) this.apart(A, B); for (const b of seen) b.pose(dt); if (this.playing || vr) { this.you.update(dt, vr); if (this.phase === "menu" || !this.playing) this.you.show(vr && !this.panel.on); }
       if (!this.playing && vr && this.phase === "fight") for (const s of this.you.hands) if (s.v.length() > 2.6 && this.time > (this.rattle || 0)) { this.rattle = this.time + 0.35; this.excite(0.14); Sound.play("jingle1"); this.call("cheer"); } // shake your fists and the crowd joins in
-      const idle = [CX - 1.9, CZ - 0.9], mid = [CX - 0.9, CZ - 0.1]; this.ref.update(dt, A || { x: CX, z: CZ + 1 }, B || { x: CX, z: CZ + 1 }, !A ? idle : this.phase === "verdict" || this.phase === "rest" ? mid : null);
+      const idle = [CX + 0.05, CZ - 2.0], mid = [CX - 0.9, CZ - 0.1]; this.ref.update(dt, A || { x: CX, z: CZ + 1 }, B || { x: CX, z: CZ + 1 }, !A ? idle : this.phase === "verdict" || this.phase === "rest" ? mid : null);
       this.hype += (0.1 + (fight ? 0.08 : 0) - this.hype) * Math.min(1, dt * 0.55); if (fight && Math.random() < dt * 0.045) { this.call("stomp"); this.excite(0.2); }
       if (this.confetti > 0) { this.confetti -= dt; if (Math.random() < dt * 60) this.g.fx.add({ x: CX + rnd(-2.6, 2.6), y: FLOOR + 3.6, z: CZ + rnd(-2.4, 2.4), vx: rnd(-0.4, 0.4), vz: rnd(-0.4, 0.4), vy: -0.4, g: -1.1, drag: 0.8, s: 0.045, life: 3, c: pick(CONFETTI), floor: false }); }
       if (this.hype > 0.55 && Math.random() < dt * 9) { const s = pick(this.cage.seats); this.g.fx.add({ x: s.x, y: s.y + 1.1, z: s.z, vy: 0, g: 0, s: 0.16, life: 0.12, c: 0xffffff, glow: true, floor: false }); } // camera flashes
@@ -409,7 +410,7 @@ export class Boxing {
       this.crowd(dt); this.mood = (this.mood || 0) - dt; if (this.mood <= 0) { this.mood = 0.2; murmur(this.phase === "menu" ? 0.05 : this.hype); }
       if (this.signT > 0) { this.signT -= dt; this.signAt(Math.min(1, dt * 3)); this.sign.m.material.opacity = Math.min(1, this.signT * 3); if (this.signT <= 0) this.sign.m.visible = false; } else this.sign.m.visible = false; if (F.length) this.board();
     }
-    this.cage.update(dt, this.time, this.hype); this.light(); this.eyes(dt); this.gauge(dt);
+    this.cage.update(dt, this.time, this.hype); this.light(); this.eyes(dt); this.gauge();
     const S = this.shade0; S.begin(); for (const b of this.boxers) if (b.root.visible && !b.under) S.put(b.x, b.z, b.rad * 0.95, b.y); if (this.ref.root.visible) S.put(this.ref.x, this.ref.z, 0.36); S.end();
   }
   apart(a, b) { if (a.under || b.under || a.down || b.down) return; const ar = a.ai ? a.rad : 0.24, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01, m = ar + b.rad + 0.16; if (d >= m) return; const k = (m - d) / d; if (a.ai) { a.x -= dx * k * 0.5; a.z -= dz * k * 0.5; b.x += dx * k * 0.5; b.z += dz * k * 0.5; } else { b.x += dx * k; b.z += dz * k; } }
@@ -427,9 +428,10 @@ export class Boxing {
     this.dark += (this.darkT - this.dark) * Math.min(1, dt * (this.darkT > this.dark ? 5 : 6)); this.darkQ.visible = this.dark > 0.01; this.darkQ.material.opacity = this.dark;
   }
   // Your health and puff, floating low in front of you
-  gauge(dt) {
+  gauge() {
     const m = this.bar.m, on = this.playing && ["fight", "resume", "count"].includes(this.phase) && !this.panel.on; m.visible = on; if (!on) return; const y = this.you, key = Math.ceil(y.hp) + "|" + Math.round(y.puff * 20); if (key !== this.barKey) { this.barKey = key; const { g, tex } = this.bar; g.clearRect(0, 0, 420, 120); g.fillStyle = "rgba(14,20,38,.8)"; g.fillRect(0, 0, 420, 120); const k = y.hp / y.max; g.fillStyle = "#33202a"; g.fillRect(96, 16, 306, 46); g.fillStyle = k > 0.55 ? "#5fd35a" : k > 0.28 ? "#f5c542" : "#ff4a3a"; g.fillRect(96, 16, 306 * k, 46); g.fillStyle = "#26324c"; g.fillRect(96, 78, 306, 24); g.fillStyle = "#6ac8ff"; g.fillRect(96, 78, 306 * y.puff, 24); g.textBaseline = "middle"; g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "38px Monocraft, monospace"; g.fillText(String(Math.ceil(y.hp)), 84, 40); g.font = "22px Monocraft, monospace"; g.fillStyle = "#9fd8ff"; g.fillText("puff", 84, 90); tex.needsUpdate = true; }
-    const h = this.g.head, z = this.g.gaze, f = Math.hypot(z.x, z.z) || 1, d = this.vr ? 1.15 : 1.05; const t = V(h.x + (z.x / f) * d, h.y - (this.vr ? 0.62 : 0.55), h.z + (z.z / f) * d); if (this.vr) m.position.lerp(t, Math.min(1, dt * 6)); else m.position.copy(t); if (m.position.distanceTo(t) > 1) m.position.copy(t); m.lookAt(h.x, h.y, h.z);
+    // in the headset it is strapped to your left cuff; on a screen it sits at the bottom
+    if (this.vr) { const s = this.you.hands[0], q = s.mesh.quaternion; m.visible = s.mesh.visible; m.scale.setScalar(0.3); m.position.copy(s.p).add(V(0, 0.082, 0.1).applyQuaternion(q)); m.quaternion.copy(q).multiply(FLATQ); } else { const q = this.camera.getWorldQuaternion(new THREE.Quaternion()), k = Math.tan((this.camera.fov * Math.PI) / 360); m.scale.setScalar(0.62); m.position.copy(this.camera.getWorldPosition(V())).add(V(0, -k * 0.88, -1).applyQuaternion(q)); m.quaternion.copy(q); }
   }
   board() { const s = Math.ceil(this.clock - 1e-3), A = this.red0, B = this.gold; if (!A) return; this.cage.score({ a: A, b: B, round: this.round ? `Round ${this.round} of ${RULES.rounds}` : "Up next", clock: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, note: this.phase === "count" ? `Count: ${Math.max(0, this.count)}` : this.phase === "rest" ? `Next round in ${Math.max(0, Math.ceil(this.restT))}` : this.over ? (this.over.w ? `${this.over.w.name} by ${this.over.how}` : "Draw") : `${"★".repeat(B.stars || 0)}` }); }
   shade(S) { if (this.g.snowman && this.g.snowman.visible) S.put(this.g.snowman.position.x, this.g.snowman.position.z, 0.4); for (const { p } of this.was || []) if (p.root.visible && p.sit === 0) S.put(p.x, p.z, p.rad * 0.92, 0); }
