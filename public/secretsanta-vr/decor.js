@@ -94,8 +94,32 @@ function motes(n, eye) {
     const d = Math.hypot(a.x - eye.x, a.y - eye.y, a.z - eye.z), e = (a.y - 0.30) / 2.1; a.s = 0.0035 + 0.0045 * rnd(i + 7.9); [a.r, a.g, a.b] = c; a.a = 0.55 * (0.45 + 0.55 * Math.sin(t * 0.45 + i * 1.9)) * clamp((d - 0.35) * 3) * clamp(Math.min(e, 1 - e) * 8);
   });
 }
+/** what hangs where the ceilings glow, each from its hook: a paper globe, a paper star, a ring of candles. They give the light that is baked into the rooms, dim along with it, and swing when a snowball hits them */
+const LAMPS = {
+  office: [[-0.2, 2.65, -0.5], 0.33, 0.20, (c, y) => {
+    c.ball(0.185, { c: "#ffc266", at: [0, y, 0], s: [1, 0.90, 1], seg: 26, glow: 0.38, gloss: 0.1 }); for (let i = -4; i <= 4; i++) { const u = i / 5, R = 0.187 * Math.sqrt(1 - u * u); c.ring(R, 0.0022, { c: "#c98a3a", at: [0, y + u * 0.167, 0], r: [PI / 2, 0, 0], seg2: 4, seg: 26, glow: 0.16 }); }
+    for (const k of [1, -1]) c.cyl(0.042, 0.012, { c: "#6b4327", at: [0, y + k * 0.166, 0], seg: 16 }); for (const k of [1, -1]) c.ball(0.030, { c: "#a92b30", at: [k * 0.030, y + 0.186, 0.020], s: [1.25, 0.7, 0.6], r: [0, 0, k * 0.5], seg: 12, gloss: 0.4 }).tube([[k * 0.006, y + 0.180, 0.026], [k * 0.028, y + 0.150, 0.075], [k * 0.034, y + 0.110, 0.135]], 0.0055, { c: "#a92b30", seg: 6, n: 6, gloss: 0.4 }); c.ball(0.014, { c: "#8c2328", at: [0, y + 0.188, 0.026], seg: 10, gloss: 0.4 });
+  }],
+  kitchen: [[0.1, 2.6, -0.7], 0.31, 0.21, (c, y) => {
+    c.ball(0.080, { c: "#ffd27a", at: [0, y, 0], seg: 14, glow: 0.5 }); const d = new V3(), up = new V3(0, 1, 0), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const n = Math.abs(i) + Math.abs(j) + Math.abs(k); if (!n) continue; d.set(i, j, k).normalize(); const L = [0, 0.165, 0.120, 0.135][n]; e.setFromQuaternion(q.setFromUnitVectors(up, d), "YXZ"); c.geo(new THREE.ConeGeometry([0, 0.056, 0.044, 0.048][n], L, 4, 1, true).toNonIndexed(), { c: n === 2 ? "#ffd483" : "#ffb143", at: d.multiplyScalar(0.056 + L / 2).toArray().map((v, a) => v + (a === 1 ? y : 0)), r: [e.x, e.y, e.z], glow: n === 2 ? 0.46 : 0.36, jit: 0.10 }); }
+  }],
+  living: [[0.4, 2.8, -0.4], 0.46, 0.30, (c, y) => {
+    const R = 0.30, wood = "#5a3a22"; c.ring(R, 0.021, { c: wood, at: [0, y, 0], r: [PI / 2, 0, 0], seg: 30, gloss: 0.3 }).cyl(0.030, 0.050, { c: "#2a2624", at: [0, -0.09, 0], seg: 12, gloss: 0.5 }); for (let i = 0; i < 3; i++) { const a = (i * 2 * PI) / 3 + 0.5; c.tube([[0, -0.09, 0], [Math.cos(a) * R * 0.55, y * 0.55 - 0.02, Math.sin(a) * R * 0.55], [Math.cos(a) * R, y, Math.sin(a) * R]], 0.0055, { c: "#2a2624", seg: 6, n: 5, gloss: 0.5 }); }
+    for (let i = 0; i < 6; i++) { const a = (i * PI) / 3 + 0.2, x = Math.cos(a) * R, z = Math.sin(a) * R; c.cyl(0.030, 0.010, { c: GOLD, at: [x, y + 0.026, z], r2: 0.034, seg: 14, gloss: 0.8 }).cyl(0.0135, 0.075, { c: "#f3e8d0", at: [x, y + 0.068, z], seg: 12, glow: 0.10 }).ball(0.0125, { c: "#ffd070", at: [x, y + 0.122, z], s: [0.8, 1.75, 0.8], seg: 10, glow: 0.95 }); }
+    for (let i = 0; i < 34; i++) { const a = (i / 34) * 2 * PI, b = i * 2.4, r = R + 0.020 * Math.cos(b); c.ball(0.028, { c: ["#2f6b45", "#285c3b", "#3a7a4f"][i % 3], at: [Math.cos(a) * r, y - 0.004 + 0.020 * Math.sin(b), Math.sin(a) * r], s: [0.45, 0.5, 1.5], r: [0.5 * Math.sin(b), -a + 0.6 * Math.cos(b * 1.3), 0], seg: 7 }); if (i % 4 === 1) c.ball(0.013, { c: i % 8 === 1 ? "#b23a3a" : GOLD, at: [Math.cos(a) * (R + 0.026), y - 0.016, Math.sin(a) * (R + 0.026)], seg: 10, gloss: 0.75 }); }
+    for (const k of [1, -1]) c.ball(0.034, { c: "#a92b30", at: [k * 0.034, y - 0.035, R + 0.02], s: [1.25, 0.75, 0.6], r: [0, 0, k * 0.45], seg: 12, gloss: 0.4 }); c.ball(0.016, { c: "#8c2328", at: [0, y - 0.035, R + 0.03], seg: 10, gloss: 0.4 });
+  }],
+};
+function lamp(film, n) {
+  const [at, drop, r, f] = LAMPS[n], c = new Clump(), hook = new THREE.Group(); c.cyl(0.038, 0.016, { c: "#4a3323", at: [0, -0.008, 0], seg: 16 }); if (n !== "living") c.cyl(0.0045, drop - r * 0.7, { c: "#2a2220", at: [0, -(drop - r * 0.7) / 2, 0], seg: 6, e: 0.0004 }); else c.cyl(0.0055, 0.09, { c: "#2a2624", at: [0, -0.045, 0], seg: 6, e: 0.0004 }); f(c, -drop);
+  const m = new THREE.Mesh(c.done(), clayMat({ glow: 3 })); m.geometry.userData.keep = true; hook.add(m); hook.position.set(...at); const o = new THREE.Object3D(); o.position.y = -drop; hook.add(o); let ax = 0, az = 0, vx = 0, vz = 0; const w = new V3(), k2 = 9.8 / drop;
+  return { hook, mark: { o, r, up: 0, hit: (p) => { o.getWorldPosition(w).sub(p); const L = Math.hypot(w.x, w.z) || 1; vz += (1.9 * w.x) / L; vx -= (1.9 * w.z) / L; } }, tick(T, dt) {
+    vx += (-k2 * ax - 0.55 * vx) * dt; vz += (-k2 * az - 0.55 * vz) * dt; ax += vx * dt; az += vz * dt; hook.rotation.set(ax + 0.010 * Math.sin(T * 0.83), 0, az + 0.012 * Math.sin(T * 0.61 + 1)); const s = EASE.back(clamp((U.uPop.value - 0.30) / 0.5)); hook.visible = s > 0.01; hook.scale.setScalar(Math.max(0.01, s)); m.material.uniforms.uTintC.value.copy(film.set[n].material.uniforms.uTintC.value);
+  } };
+}
 /** hang the pictures and start the moving things of set n; the set's own mesh carries them */
 export function furnish(film, n) {
-  const g = new THREE.Group(), tick = LIVE[n]?.(g, film), eye = new V3(), dust = DUST[n] && motes(n, eye); if (dust) g.add(dust.m); film.set[n].add(g); film.set[n].userData.marks = g.userData.marks || []; g.visible = false; if (WALLS[n]) hang(n).then((m) => g.add(m)).catch(() => {}); let was = 0;
-  return (T) => { g.visible = U.uPop.value > 1.2; if (g.visible) { tick?.(T, clamp(T - was, 0, 0.1)); if (dust) { film.camera.getWorldPosition(eye); dust.update(T); } } was = T; };
+  const g = new THREE.Group(), tick = LIVE[n]?.(g, film), eye = new V3(), dust = DUST[n] && motes(n, eye); if (dust) g.add(dust.m); film.set[n].add(g); film.set[n].userData.marks = g.userData.marks || []; g.visible = false; if (WALLS[n]) hang(n).then((m) => g.add(m)).catch(() => {}); const l = LAMPS[n] && lamp(film, n); if (l) { film.set[n].add(l.hook); film.set[n].userData.marks.push(l.mark); } let was = 0;
+  return (T) => { l?.tick(T, clamp(T - was, 0, 0.05)); g.visible = U.uPop.value > 1.2; if (g.visible) { tick?.(T, clamp(T - was, 0, 0.1)); if (dust) { film.camera.getWorldPosition(eye); dust.update(T); } } was = T; };
 }

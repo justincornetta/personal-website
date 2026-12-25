@@ -86,6 +86,8 @@ class Book {
   }
 }
 
+const AHEAD = 0.38; // the big furniture stands up while it is still dark, only the small things pop up in the light
+
 export class Film {
   constructor({ scene, renderer, camera, rig, quad }) {
     Object.assign(this, { scene, renderer, camera, rig, quad }); this.stage = new THREE.Group(); scene.add(this.stage); this.clay = {}; this.set = {}; this.lines = {}; this.defs = []; this.mode = "off"; this.T = 0; this.t = 0; this.head = new V3(0, 1.6, 0); this.shadow = new Shadow(1024); this.sky = { night: sky({ moon: [0.35, 0.42, -0.85] }), code: sky({ code: true }) }; for (const k in this.sky) { scene.add(this.sky[k]); this.sky[k].visible = false; } this.snow = {}; this.dark = 1; this.goal = 0; this.pop = 99;
@@ -106,7 +108,7 @@ export class Film {
   build(i) { this.shot?.close(); this.lk = null; this.i = i; this.shot = new Shot(this, this.defs[i]); this.t = 0; this.hi = 0; return this.shot; }
   /** book the sounds from time a until the next hold */
   book_(a) { const S = this.shot, h = S.holds[this.hi], b = h ? h.t : 1e9; Sound.hush(); if (!Sound.ctx) return; const c0 = Sound.ctx.currentTime + 0.04 - a; this.c0 = c0; for (const l of S.L) { const v = Sound.buf["v-" + l.src]; if (l.at >= a - 0.02 && l.at < b && v && !l.mute) { const who = S.cast?.[l.who]; Sound.shot(v, { at: c0 + l.at, off: l.off, dur: l.dur + 0.06, from: l.who === "narr" ? null : l.from || who, vol: l.vol ?? (l.who === "narr" ? 0.95 : 1.35), bus: Sound.voice, near: 2.2, wet: 0.35, tag: "v" }); } } for (const s of S.snd) if (s.t >= a - 0.02 && s.t < b) Sound.play(s.name, s.from, s.vol * (this.def.fxvol ?? 1), { at: c0 + s.t, rate: s.rate, wet: s.wet, near: s.near, loop: s.loop }); }
-  roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.prime(); this.pop = 0; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { vol: d.mvol ?? 0.6, fade: 0.8 }); if (this.onScene) this.onScene(i); else this.next(i + 1); }
+  roll(i) { this.mode = "play"; this.build(i); const d = this.def; this.look(d.set); this.mark(d.you); this.prime(); this.pop = AHEAD; this.dark = 1; this.goal = 0; this.fadeK = 2.4; this.begin(0); if (d.music !== undefined) Sound.tune(d.music, { vol: d.mvol ?? 0.6, fade: 0.8 }); if (this.onScene) this.onScene(i); else this.next(i + 1); }
   begin(a) { this.t = a; this.book_(a); }
   /** all that a scene will ever show goes to the graphics chip now, in the dark, so nothing stutters when it first appears */
   prime() { this.renderer.compile(this.shot.g, this.camera, this.scene); for (const p of this.shot.pics) if (p.isTexture) this.renderer.initTexture(p); }
@@ -135,7 +137,7 @@ export class Film {
     if (at(2.35)) { this.goal = 1; this.fadeK = 2.8; } if (u > 2.4 && this.dark >= 0.999) { this.roll(this.to); Sound.play("poof", null, 0.7); }
   }
   /** for testing: jump straight to a moment */
-  seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); this.set[this.lk]?.userData.live(t); }
+  seek(id, t) { const i = this.defs.findIndex((d) => d.id === id); if (this.i !== i || !this.shot) { this.build(i); this.look(this.def.set); this.mark(this.def.you); } this.mode = "qa"; this.t = t; this.T = t; U.uTime.value = t; U.uPop.value = this.def.intro === false ? 99 : t + AHEAD; this.dark = this.goal = 0; this.quad.visible = false; for (const h of this.shot.holds) void h; this.head.setFromMatrixPosition(this.camera.matrixWorld); this.shot.update(t, this.head, t); this.shot.update(t, this.head, t); this.set[this.lk]?.userData.live(t); }
   /** the shadow moves on twos as well, and slower still when the headset is short of breath */
   draw() { this.fr = (this.fr || 0) + 1; if (this.mode === "qa" || this.fr === 1 || this.fr % (2 + (this.lite || 0)) === 0) this.shadow.render(this.renderer, this.scene); this.renderer.render(this.scene, this.camera); }
 }
