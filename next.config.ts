@@ -5,14 +5,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     // Static gift pages in public/: Ashley's Secret Santa storybook, the same
     // story as a VR movie, and Gretchen's holiday card (one self-contained
-    // HTML file). Gretchen's World VR also answers at /vr, which is short
-    // enough to type in a headset.
+    // HTML file) with its VR version.
     return [
       { source: "/secretsanta", destination: "/secretsanta/index.html" },
       { source: "/secretsanta-vr", destination: "/secretsanta-vr/index.html" },
       { source: "/gretchens-world", destination: "/gretchens-world/index.html" },
       { source: "/gretchens-world-vr", destination: "/gretchens-world-vr/index.html" },
-      { source: "/vr", destination: "/gretchens-world-vr/index.html" },
     ];
   },
   async redirects() {
@@ -22,6 +20,8 @@ const nextConfig: NextConfig = {
         destination: "/projects/personal-website",
         permanent: true,
       },
+      // The first address of Gretchen's World VR. Short enough to type in a headset.
+      { source: "/vr", destination: "/gretchens-world-vr", permanent: false },
     ];
   },
 };
