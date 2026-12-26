@@ -105,7 +105,7 @@ export class Arsenal {
   get cur() { return this.guns[this.i]; }
   reset() { for (const w of this.guns) { w.ammo = w.mag || 0; } this.i = 0; this.cool = this.load = this.kick = this.swing = this.swap = 0; this.down = false; this.shots = this.hits = 0; this.paint(); }
   show(on) { this.shown = on; for (const w of this.guns) w.root.visible = on && w === this.cur; this.shield.visible = on; if (!on) this.dot.visible = this.flash.visible = false; }
-  pickGun(i) { i = (i + this.guns.length) % this.guns.length; if (i === this.i) return; this.i = i; this.load = 0; this.kick = 0; this.swap = 1; this.cool = 0.22; this.down = false; Sound.play("cock", this._o.clone()); this.show(this.shown); this.paint(); this.b.hud(); }
+  pickGun(i) { i = (i + this.guns.length) % this.guns.length; if (i === this.i || (this.b.ko && i)) return; this.i = i; this.load = 0; this.kick = 0; this.swap = 1; this.cool = 0.22; this.down = false; Sound.play("cock", this._o.clone()); this.show(this.shown); this.paint(); this.b.hud(); }
   paint() { // the little ammo counter on the back of each gun
     for (const w of this.guns) {
       if (!w.count) continue;
@@ -150,6 +150,7 @@ export class Arsenal {
       if (b.trace(from, d.normalize(), w, this._o)) hit = true;
     }
     if (hit) this.hits++;
+    if (b.struck) b.team.tell("f", this.i, b.struck.x, b.struck.y, b.struck.z);
     this.kick = Math.min(1.7, this.kick + w.recoil);
     this.flash.position.copy(this._o); this.flash.quaternion.copy(hold.q); this.flash.rotateY(Math.PI); this.flash.rotateZ(rnd(0, 6)); this.flash.scale.setScalar(w.id === "pistol" ? 0.55 : w.id === "shotgun" ? 1.35 : 0.9); this.flash.visible = true; this.flashT = 0.045;
     b.light(this._o, w.id === "pistol" ? 0.5 : 1.1, w.id === "shotgun" ? 7 : 5);

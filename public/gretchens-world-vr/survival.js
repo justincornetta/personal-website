@@ -9,15 +9,15 @@ export default class Survival extends Battle {
   constructor(kit) {
     super(kit);
     this.raise = false; // the shield, on a screen
-    $("again").addEventListener("click", () => { this.start(false); });
+    $("again").addEventListener("click", () => { this.start(false, "again"); });
     $("leave2").addEventListener("click", () => this.leave("town"));
   }
   get grabs() { return this.on && !this.over; }
-  get speed() { return this.over ? 0 : this.raise ? 1.9 : 3; }
+  get speed() { return this.over || this.ko === 1 ? 0 : this.raise ? 1.9 : 3; }
 
-  start(vr) {
+  start(vr, how) {
     this.raise = false; $("end").hidden = true; document.body.classList.add("fighting");
-    super.start(vr);
+    super.start(vr, how);
     if (!vr) this.lock();
   }
   stop() { $("end").hidden = true; document.body.classList.remove("fighting"); super.stop(); }
@@ -47,13 +47,13 @@ export default class Survival extends Battle {
   page(s) {
     if (this.vr) return;
     $("hp").style.width = `${(100 * s.hp) / s.max}%`; $("hp").style.background = s.col; $("hpn").textContent = s.hp;
-    $("left").textContent = s.left; $("bombs").textContent = s.bombs; $("gun").textContent = s.gun; $("ammo").textContent = s.ammo;
+    $("left").textContent = s.left; $("mate").textContent = s.mate; $("mates").hidden = !s.mate; $("bombs").textContent = s.bombs; $("gun").textContent = s.gun; $("ammo").textContent = s.ammo;
     [...$("slots").children].forEach((e, i) => e.classList.toggle("on", i === s.i));
   }
   done(over, stats) {
     if (this.vr) return;
     if (document.pointerLockElement) document.exitPointerLock();
-    $("endt").textContent = over === "won" ? "The town is yours." : "You died."; $("end").classList.toggle("won", over === "won");
+    $("endt").textContent = over === "won" ? "The town is yours." : this.team.company ? "They got you both." : "You died."; $("end").classList.toggle("won", over === "won");
     $("stats").replaceChildren(...stats.flatMap(([k, v]) => { const a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = k; b.textContent = v; return [a, b]; }));
     $("end").hidden = false; $("again").focus();
   }

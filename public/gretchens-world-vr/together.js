@@ -16,6 +16,7 @@ import * as THREE from "three";
 import { setNight } from "./world.js";
 import { Pieces } from "./fx.js";
 import { makeFriend } from "./friend.js";
+import { makeInvite } from "./team.js";
 
 const RATE = 1 / 15, QUIET = 1.6, GONE = 12, NEARBY = 12; // seconds: between messages, until somebody no longer counts, until you stop seeing them, and how long someone minds who poked them
 const MUTE = new Set(["blink", "ripple", "gate", "ding", "nope", "heart"]); // sounds that are only for whoever makes them
@@ -25,7 +26,9 @@ const now = () => performance.now() / 1000;
 
 export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz, Sound, finale }) {
   const $hud = document.getElementById("hud"), friends = new Map(); // id → { f: what you see, … }
-  const people = [...g.pals, ...g.glims], where = () => (!host.cur ? "town" : host.cur === host.hall ? "hall" : host.cur.id || "game");
+  const people = [...g.pals, ...g.glims], where = () => (!host.cur ? "town" : host.cur === host.hall ? "hall" : host.cur.team ? "survival" : host.cur.id || "game");
+  const team = () => (host.cur && host.cur.team) || null; // survival has its own way of sharing (team.js), and uses the same line
+  const invite = makeInvite(g, host, scene);
   const red = g.doom && g.doom.sky; // how far a red sky has come up, in versions that have one
   const HELD = { friend: true }; // in the hands of somebody else
   let net = null, lead = false, claim = 0, synced = false, due = 0, last = now(), was = "", quiet = 0, ambient = false, full = true, throws = 0, said = "", sky = -1, joined = 0;
@@ -136,7 +139,7 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
 
   /* ------------------------------------------------------------ what you see and hear */
   const party = (y) => g.party > 0 && y > 6; // everybody has fireworks of their own
-  const open = () => !quiet && !ambient && net && !alone() && where() === "town";
+  const open = () => !quiet && net && !alone() && (team() ? host.cur.acting && team().lead : !ambient && where() === "town");
   wrap(g.gate, "update", (fn) => (...a) => { const r = fn(...a); ambient = true; return r; }); // from here on the scenery moves by itself, on every side
   wrap(g.world, "update", (fn) => (...a) => { ambient = false; return fn(...a); });
   wrap(Sound, "play", (play) => (name, p) => { if (open() && !MUTE.has(name) && !(g.party > 0 && (name === "whistle" || name === "burst"))) tell("s", name, ...spot(p || g.head)); play(name, p); });
@@ -156,6 +159,7 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
   // The same sparks and sounds, from the other side. Numbers only, and not too many
   const NUM = ["vx", "vy", "vz", "s", "life", "g", "drag", "c", "speed", "up", "size"];
   const tame = (o) => { const out = {}; for (const k of NUM) if (Number.isFinite(o[k])) out[k] = o[k]; for (const k of ["glow", "floor"]) if (k in o) out[k] = !!o[k]; if (Array.isArray(o.colors)) out.colors = o.colors.filter(Number.isFinite).slice(0, 8); if (!out.colors || !out.colors.length) delete out.colors; if (out.life > 6) out.life = 6; return out; };
+  const sparks = (l) => { for (const a of (Array.isArray(l) ? l : []).slice(0, 24)) if (a && num(a.x, a.y, a.z)) g.fx.add({ x: a.x, y: a.y, z: a.z, ...tame(a) }); };
   const speakers = new Map();
 
   /* ------------------------------------------------------------ taking and giving the lead */
@@ -192,7 +196,7 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
   function me() {
     const q = camera.getWorldQuaternion(_q), out = [...spot(g.head), r3(q.x), r3(q.y), r3(q.z), r3(q.w), r3(rig.position.y), g.vr ? 1 : 0, mount() ? 1 : 0];
     for (const side of ["left", "right"]) { const h = g.vr && hands.find((k) => k.src && k.src.handedness === side); out.push(...(h ? [1, inHand(h) === true ? 1 : 0, ...spot(h.p), r3(h.gq.x), r3(h.gq.y), r3(h.gq.z), r3(h.gq.w)] : [0, 0, 0, 0, 0, 0, 0, 0, 0])); }
-    return out;
+    return team() ? team().pose(out) : out;
   }
   const flags = () => people.map((p) => (p.gone ? 1 : 0) + (p.carried ? 2 : 0) + (p.flat ? 4 : 0) + (p.away ? 8 : 0)).join("");
   const state = () => ({ n: g.nightGoal, d: !!g.done, m: !!g.menorahLit, s: !!g.snowmanUp, h: things.h.map((t) => (t.open ? 1 : 0)).join(""), u: red ? Math.round(red.value * 20) / 20 : 0, f: flags(), k: g.ducks.map((d) => (d.held ? 1 : 0)).join("") });
@@ -235,6 +239,8 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
         full = false;
       }
     }
+    if (team()) { p.b = team().say(); if (specks.length) p.a = specks; }
+    if (at === "hall" && host.hall.sel) p.go = host.hall.sel.id;
     if (events.length) p.e = events;
     events = []; specks = [];
     if (!net.send(JSON.stringify(p))) full = true; // it's behind. Leave this one out, and catch up with everything at once
@@ -350,7 +356,11 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
 
   /* ------------------------------------------------------------ the door in */
   const api = {
-    targets: [], get lead() { return lead; }, get following() { return following(); }, get friends() { return [...friends.values()].filter((q) => q.here).map((q) => q.f); },
+    targets: [], get lead() { return lead; }, get following() { return following(); }, get id() { return net ? net.id : ""; }, get owner() { return !!(net && net.owner); },
+    // Who's in the same game as you
+    mates: (secs) => (net ? [...friends.values()].filter((q) => now() - q.seen < secs && q.w === where() && q.v === net.v) : []),
+    // Could somebody join this game? 2: they're on their way in
+    near: (id) => (net ? [...friends.values()] : []).reduce((n, q) => (now() - q.seen > QUIET || q.v !== net.v ? n : Math.max(n, q.w === "hall" && q.go === id ? 2 : q.w === "town" || q.w === "hall" ? 1 : 0)), 0), get friends() { return [...friends.values()].filter((q) => q.here).map((q) => q.f); },
     // send(text) returns false if the line is too busy. v: which version of the game this is
     join({ id, owner = false, v = "", send: out }) { net = { id, owner, v, send: out }; lead = synced = false; full = true; joined = now(); last = now(); events = []; },
     leave() { for (const id of [...friends.keys()]) api.part(id); net = null; lead = synced = false; },
@@ -374,9 +384,10 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
       let m; try { m = JSON.parse(text); } catch { return; }
       if (!q || !m || !net || !Array.isArray(m.me) || m.me.length !== 28 || !num(...m.me)) return;
       const t = now(), town = m.w === "town" && where() === "town", same = m.v === net.v;
-      Object.assign(q, { seen: t, v: m.v, w: m.w, lead: !!m.l && m.w === "town", here: m.w === "town" });
+      Object.assign(q, { seen: t, v: m.v, w: m.w, go: m.go, lead: !!m.l && m.w === "town", here: m.w === "town" });
       q.f.pose(m.me); q.f.own(Array.isArray(m.m) ? m.m.filter((r) => num(...r)) : []);
       if (m.y && lead) full = true;
+      if (same && team() && m.w === where()) { hush(() => { team().hear(q, m.b); for (const e of Array.isArray(m.e) ? m.e.slice(0, 160) : []) if (Array.isArray(e) && ["s", "t", "f"].includes(e[0])) does[e[0]](q, ...e.slice(1)); sparks(m.a); }); return; }
       if (!town || !same) { if (q.carries.size) grips(q, {}); return; }
       hush(() => {
         if (q.lead && lead) elect(t, true);
@@ -387,14 +398,16 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
         if (Array.isArray(m.c)) mingle(m.c);
         for (const e of (Array.isArray(m.e) ? m.e : []).slice(0, 200)) if (Array.isArray(e) && Object.hasOwn(does, e[0])) try { does[e[0]](q, ...e.slice(1)); } catch (err) { console.warn("Together:", err); }
         grips(q, m);
-        for (const a of (Array.isArray(m.a) ? m.a : []).slice(0, 24)) if (a && num(a.x, a.y, a.z)) g.fx.add({ x: a.x, y: a.y, z: a.z, ...tame(a) });
+        sparks(m.a);
       });
     },
     // While builder mode takes a picture: names and speech are nobody's business there
     hide(on) { for (const q of friends.values()) { q.f.hidden = on; } for (const b of g.bubbles.list) b.m.material.visible = !on; for (const m of scene.children) if (m.material && m.renderOrder === 19) m.material.visible = !on; },
     // Every frame, after the town has had its turn
     update(dt) {
+      invite.update(dt, !!net && !host.busy && where() === "town" && !$hud.hidden && [...friends.values()].some((q) => q.w === "survival" && q.v === net.v && now() - q.seen < QUIET));
       api.targets = where() === "town" ? [...friends.values()].filter((q) => q.f.shown && !q.f.rides).map((q) => q.f) : [];
+      if (invite.on) api.targets.push(invite);
       if (!net) return;
       const t = now(), at = where(), here = at === "town" && !$hud.hidden;
       if (t - last > 1 && !alone()) { if (lead) give(); synced = false; joined = t; } // you were away for a moment, and the town went on without you
@@ -406,7 +419,7 @@ export function makeTogether({ g, host, scene, village, rig, camera, hands, buzz
       if (here) letGo();
       if (following() && here) { follow(dt); parcels(dt); if (sky >= 0 && g.nightGoal !== sky) { tell("n", (sky = g.nightGoal)); } } else sky = g.nightGoal;
       for (const q of friends.values()) {
-        q.f.update(dt, g.head, !$hud.hidden && t - q.seen < GONE && q.w === at && (at === "town" || at === "hall"));
+        q.f.update(dt, g.head, !$hud.hidden && t - q.seen < GONE && q.w === at && (at === "town" || at === "hall" || (team() && team().shows(q))));
         const k = 1 - Math.exp(-dt * 13);
         for (const [p, r] of q.carries) if (lead || !following()) { p.x += (r[1] - p.x) * k; p.y += (r[2] - p.y) * k; p.z += (r[3] - p.z) * k; p.a = p.ta = r[4]; p.spin = 0; p.place(); p.body.rotation.x = r[5]; p.body.rotation.z = r[6]; }
         five(q);

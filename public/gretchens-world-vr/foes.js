@@ -76,9 +76,11 @@ export class Foe {
   aimAt(x = this.b.head.x, z = this.b.head.z) { this.ta = Math.atan2(x - this.x, z - this.z); }
   sees() { const b = this.b; if (b.time > this.sawAt) { this.sawAt = b.time + 0.22; const o = this.mid().clone(); o.y = this.y + this.h * 0.75; const d = b.head.clone().sub(o), L = d.length(); this.saw = b.world.ray(o, d.divideScalar(L || 1), L) >= L - 0.1; } return this.saw; }
   slide(dx, dz) {
-    const w = this.b.world, h = this.b.head, r = Math.min(0.25, this.rad * 0.8), R = this.room, ox = this.x - h.x, oz = this.z - h.z;
+    const w = this.b.world, r = Math.min(0.25, this.rad * 0.8), R = this.room;
     let x = this.x + dx, z = this.z + dz;
-    if (!this.dead && Math.hypot(x - h.x, z - h.z) < R && ox * dx + oz * dz < 0) { // nobody runs through you: they come round the side
+    if (!this.dead) for (const h of this.b.team.heads) { // nobody runs through you: they come round the side
+      const ox = this.x - h.x, oz = this.z - h.z;
+      if (Math.hypot(x - h.x, z - h.z) >= R || ox * dx + oz * dz >= 0) continue;
       const L = Math.hypot(dx, dz), a = Math.atan2(oz, ox) + (ox * dz - oz * dx < 0 ? -L : L) / R, q = Math.min(R, Math.hypot(ox, oz) + L);
       x = h.x + Math.cos(a) * q; z = h.z + Math.sin(a) * q;
     }
@@ -112,7 +114,7 @@ export class Foe {
       t += dt; const k = Math.min(1, t / secs);
       if (!this.slide((sx * L * dt) / secs, (sz * L * dt) / secs)) wall = true;
       this.y = y0 * (1 - Math.sin(k * 3.1416) * (this.fly ? 0.62 : 0)) + Math.sin(k * 3.1416) * up; this.spin = k * spin; this.roll = k * roll; this.moving = !up;
-      if (!bit && this.dist() < reach + 0.2) { bit = true; if (b.hurt(dmg, this, true)) { this.stun = 1.1; this.push(-sx * 4, -sz * 4); } }
+      if (!bit && this.dist() < reach + 0.2) { bit = true; if (b.hurt(dmg, this, true, true)) { this.stun = 1.1; this.push(-sx * 4, -sz * 4); } }
       return k >= 1 || (wall && stop);
     };
     this.y = y0; this.spin = this.roll = 0;
@@ -153,14 +155,26 @@ export class Foe {
   cubeAt(p) { _inv.copy(this.mesh.matrixWorld).invert(); _o.copy(p).applyMatrix4(_inv); const v = this.vox, s = this.s, q = (n, m) => Math.max(0, Math.min(m - 1, Math.floor(n))); return { x: q(_o.x / s + v.w / 2, v.w), y: q(_o.y / s, v.h), z: q(_o.z / s + v.d / 2, v.d) }; }
   hit(n, p, d, o = {}) {
     if (this.out || this.gone) return;
-    const b = this.b, c = o.cube || this.cubeAt(p), r = (o.bite || 1.6) * Math.min(1.25, 0.045 / this.s);
-    if (!this.dead && this.guard && this.guard(this, o)) { // it bounced off, or very nearly
-      this.hp -= n * 0.12; this.flash = 0.4; this.sfx("clank");
+    const b = this.b, c = o.cube || this.cubeAt(p), alive = !this.dead;
+    if (alive) b.team.hit(this, n, p, d, c, o);
+    const off = this.mark(p, d, o, c);
+    if (!alive || b.team.follows) return; // (somebody else keeps count)
+    this.hitBy = o.by || "";
+    if (off) { this.hp -= n * 0.12; if (this.hp <= 0) this.die("blast", d); return; }
+    this.hp -= n;
+    this.push(d.x * (o.push || 1), d.z * (o.push || 1));
+    if (!this.tough && this.stun <= 0 && (o.melee || Math.random() < n / 55)) { this.stun = o.melee ? 0.45 : 0.22; if (!this.fly) this.calm(); }
+    if (this.hp <= 0) this.die(o.blast ? "blast" : o.head ? "head" : o.close ? "blast" : "shot", d);
+  }
+  // What a hit looks like. Returns true if it bounced off
+  mark(p, d, o, c) {
+    const b = this.b, r = (o.bite || 1.6) * Math.min(1.25, 0.045 / this.s);
+    if (!this.dead && this.guard && this.guard(this, o)) { // or very nearly
+      this.flash = 0.4; this.sfx("clank");
       for (let i = 0; i < 7; i++) b.fx.add({ x: p.x, y: p.y, z: p.z, vx: -d.x * rnd(0.5, 3) + rnd(-1.6, 1.6), vy: rnd(0.2, 2.6), vz: -d.z * rnd(0.5, 3) + rnd(-1.6, 1.6), s: 0.022, g: -7, life: rnd(0.2, 0.45), c: pick([0xffe07a, 0xffa42e, 0xffffff]), glow: true });
-      if (this.hp <= 0) this.die("blast", d);
-      return;
+      return true;
     }
-    if (this.dead) { this.fell += 0.4; } else { this.hp -= n; this.flash = 1; }
+    if (this.dead) this.fell += 0.4; else this.flash = 1;
     let off = [];
     if (this.mesh.visible) { off = bite(this.vox, c.x, c.y, c.z, r, this.gore); if (off.length) this.dirty = true; }
     const m = this.mesh.matrixWorld, N = Math.min(off.length, o.few ? 4 : 11);
@@ -170,13 +184,11 @@ export class Foe {
     }
     if (!o.few || Math.random() < 0.5) for (let i = 0; i < (o.few ? 5 : 12); i++) b.fx.add({ x: p.x, y: p.y, z: p.z, vx: d.x * rnd(0.5, 4) + rnd(-0.9, 0.9), vy: rnd(-0.2, 2.2), vz: d.z * rnd(0.5, 4) + rnd(-0.9, 0.9), s: rnd(0.02, 0.05), g: -8, life: rnd(0.35, 0.8), c: pick(this.gore) });
     if (Math.random() < 0.4) b.splats.put(p.x + d.x * rnd(0.3, 1.4), p.z + d.z * rnd(0.3, 1.4), rnd(0.1, 0.24), this.pool);
-    if (this.dead) return;
-    this.push(d.x * (o.push || 1), d.z * (o.push || 1));
-    if (!this.tough && this.stun <= 0 && (o.melee || Math.random() < n / 55)) { this.stun = o.melee ? 0.45 : 0.22; if (!this.fly) this.calm(); }
-    if (this.hp <= 0) this.die(o.blast ? "blast" : o.head ? "head" : o.close ? "blast" : "shot", d);
+    return false;
   }
   die(how, d) {
     const b = this.b;
+    b.acting = false; b.team.died(this, how, d); // everybody's own game takes it from here
     this.dead = true; this.fell = 0; this.moving = false; this.stun = 0; this.squash = this.arm = 0; this.fx0 = d.x; this.fz0 = d.z;
     b.killed(this, how);
     if (this.onDie && this.onDie(this, b, how) === false) return;
@@ -222,6 +234,10 @@ export class Foe {
 
   /* ------------------------------------------------------------ every frame */
   think(dt) {
+    this.b.acting = true; // others need to see and hear this part from us
+    try { this.act(dt); } finally { this.b.acting = false; }
+  }
+  act(dt) {
     for (let n = 0, left = dt; n < 6; n++) {
       if (this.fn) { if (!this.fn(left)) return; this.fn = null; left = 0; } else if (this.wait > 0) { this.wait -= left; left = 0; if (this.wait > 0) return; }
       if (this.dead || this.out) return;
@@ -246,9 +262,11 @@ export class Foe {
     this.place();
   }
   giveWay(dt) { // walk into somebody and they back off
-    const d = this.dist(), R = this.room; if (d >= R) return;
-    const k = Math.min(R - d, dt * 2.6), x = d > 0.01 ? (this.x - this.b.head.x) / d : -Math.sin(this.a), z = d > 0.01 ? (this.z - this.b.head.z) / d : -Math.cos(this.a);
-    this.slide(x * k, z * k);
+    for (const h of this.b.team.heads) {
+      const d = Math.hypot(h.x - this.x, h.z - this.z), R = this.room; if (d >= R) continue;
+      const k = Math.min(R - d, dt * 2.6), x = d > 0.01 ? (this.x - h.x) / d : -Math.sin(this.a), z = d > 0.01 ? (this.z - h.z) / d : -Math.cos(this.a);
+      this.slide(x * k, z * k);
+    }
   }
   gloat(dt) { // you lost, they dance
     this.spin = 0; if (this.dist() > 3 + (this.n % 5) * 0.5) this.seek(dt, 1.6); else { this.aimAt(); const k = (this.phase * 0.9 + this.n) % 3.1416; if (!this.fly) this.y = Math.sin(k) * 0.3; this.squash = 0.1 * Math.sin(k); this.roll = Math.sin(this.phase) * 0.12; }
@@ -438,7 +456,7 @@ const minds = {
       let k = 0; b.warn(f.x, f.z, 2.3, 1.5); f.sfx("kettle"); // and on to the boil
       yield (dt) => { k += dt / 1.5; f.roll = Math.sin(k * 90) * 0.06 * k; if (Math.random() < dt * (15 + 70 * k)) f.puff(0.9, 0.09); return k >= 1; };
       f.roll = 0; f.sfx("hiss"); for (let i = 0; i < 70; i++) f.puff(3.6, 0.17);
-      if (f.dist() < 2.3) b.hurt(16, f);
+      b.scald(f, 2.3, 16);
       yield 0.6; f.shut = false; f.sfx("lid"); if (Math.random() < 0.6) f.say(pick(["Still here?", "I am NOT tea.", "Is it safe?"])); yield rnd(1.7, 2.3); // now's your chance
     }
   },
@@ -487,7 +505,7 @@ export function roster(geo) {
     lines: ["No solicitors!", "Off the lawn!", "Get the snow shovel!"], rig(f) { f.axe = f.part(geo.held, 0, 0.27, 0.36, 0.08); }, tick(f) { if (f.stun > 0) f.axe.visible = true; f.axe.rotation.set(0.3 - f.arm * 2.3, 0.75, -0.12); },
   }));
   add({ id: "sticker", name: "Sticker Guy", kind: "sticker", model: evil(M.sticker, (v) => glow(v, [17, 18, 4, 19, 20, 4], [9, 18, 4, 11, 19, 4])), hp: 85, sp: 2.2, neck: 17, crown: above(17), rad: 0.42, pitch: 200, mind: minds.sticker, gore: [0x0d7f70, 0x25c7b4, 0xf7f9ff], pool: 0x129a88, lines: ["No more questions."] });
-  add({ id: "cactus", name: "Cactus", kind: "cactus", model: evil(M.cactus, (v) => angry(v, 9, 13, 18, 10, 2)), hp: 105, sp: 0.95, neck: 17, crown: above(17), rad: 0.42, pitch: 420, weight: 1.6, mind: minds.cactus, gore: [0x6fe04a, 0x3f9f2e, 0xa6f07a], pool: 0x4fae34, lines: ["Now you get a hug."], tick(f, b, dt) { f.chew -= dt; if (f.dist() < 0.85 && f.chew < 0) { f.chew = 0.9; b.hurt(6, f, true); } } });
+  add({ id: "cactus", name: "Cactus", kind: "cactus", model: evil(M.cactus, (v) => angry(v, 9, 13, 18, 10, 2)), hp: 105, sp: 0.95, neck: 17, crown: above(17), rad: 0.42, pitch: 420, weight: 1.6, mind: minds.cactus, gore: [0x6fe04a, 0x3f9f2e, 0xa6f07a], pool: 0x4fae34, lines: ["Now you get a hug."], tick(f, b, dt) { f.chew -= dt; if (f.chew < 0 && Math.hypot(b.own.x - f.x, b.own.z - f.z) < 0.85) { f.chew = 0.9; b.wound(6, f, true); } } });
   add({ id: "choccy", name: "Choccy", kind: "choccy", model: evil(M.choccy, (v) => angry(v, 5, 10, 13, 11, 3)), hp: 72, sp: 1.9, neck: 19, crown: above(18), h: 1.1, rad: 0.3, pitch: 640, mind: minds.choccy, gore: [0x5a3018, 0x7a4a28, 0x3d1f10], pool: 0x4a2614 });
   add({ id: "popper", name: "Popper", kind: "popper", model: evil(M.popper, (v) => glow(v, [6, 13, 13, 6, 14, 13], [11, 13, 13, 11, 14, 13])), hp: 48, sp: 2.75, neck: 0, crown: above(16), rad: 0.32, pitch: 760, mind: minds.popper, wet: false, gore: [0xe0313a, 0xf5c542, 0x3cb043, 0x5ad1ff, 0xff8bd0], pool: 0x444444, onDie(f, b) { f.pop({ x: 0, z: 0 }, 1.6); b.boom(f.x, 0.7, f.z, 2.5, 44, f, true); return false; } });
   add({ id: "bucket", name: "The Bucket", kind: "bucket", model: evil(M.bucket, (v) => angry(v, 7, 12, 7, 18, 3)), hp: 120, sp: 0.8, neck: 12, crown: above(14), h: 0.98, rad: 0.42, pitch: 170, weight: 1.7, mind: minds.bucket, gore: [0xf5c542, 0xffe9a8, 0xd6f0ff], pool: 0xe0b040, lines: ["Bar's closed."] });

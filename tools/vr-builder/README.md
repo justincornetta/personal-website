@@ -25,7 +25,8 @@ Two people (up to four) can be in the town at once, for example one in the heads
 - They can only come in while you're playing, because they can't wake the server.
 - They ask for changes the same way you do, but nothing they ask for goes to Claude by itself. You see their words, tap **Y** (or use the card on the screen), and choose "Send to Claude" or "Not this one". It's your Claude account, and [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) don't let others use it, so every request has to be one you chose to send.
 - With somebody else there, the world doesn't stop while you point and talk.
-- Survival and boxing are still for one player. Whoever goes in leaves the town for that long.
+- Survival is for one or for a team. When somebody goes in, a sign in town lets the other one follow, also in the middle of a fight. Whoever runs out of health is down for 20 seconds: stay next to them for 3 seconds to help them up. Otherwise they're back for the next wave. You lose when nobody's standing. It's set to be a little harder to win than alone (`TEAM` in `team.js`).
+- Boxing is still for one player. Whoever goes in leaves the town for that long.
 - Your name over your head is the first line of `name` in the data folder on the server, or "Player 1".
 
 ## How it works
