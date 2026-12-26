@@ -1,0 +1,19 @@
+:root { color-scheme: dark; --ink: #f7f0e8; --dim: #b9b0c4; --coral: #d97757; --key: #2a2536; --edge: #ffffff2b; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; }
+body { min-height: 100%; margin: 0; display: grid; place-items: center; padding: 24px; background: #0b0911; color: var(--ink); font: 500 19px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { width: min(520px, 100%); padding: 34px; background: #17141f; border: 1px solid var(--edge); border-radius: 22px; }
+h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; }
+p { margin: 0; color: var(--dim); }
+form, #ways { margin-top: 24px; }
+label { display: block; font-size: 16px; font-weight: 600; }
+input:not([type="checkbox"]) { width: 100%; margin: 8px 0 14px; padding: 14px 16px; font: inherit; color: var(--ink); background: #0b0911; border: 1px solid var(--edge); border-radius: 13px; }
+.show { font-weight: 500; color: var(--dim); }
+.show input { width: 20px; height: 20px; vertical-align: -3px; margin-right: 8px; accent-color: var(--coral); }
+button { width: 100%; margin-top: 18px; min-height: 60px; font: inherit; font-weight: 700; color: #1b0f0a; background: var(--coral); border: 0; border-radius: 13px; cursor: pointer; }
+button.quiet { margin-top: 12px; color: var(--ink); background: var(--key); border: 1px solid var(--edge); }
+button:hover:not(:disabled) { filter: brightness(1.12); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
+#more { margin-top: 18px; font-size: 15px; }
