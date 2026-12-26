@@ -10,14 +10,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f; col
 .card { position: fixed; background: var(--card); border: 1px solid var(--edge); border-radius: 18px; padding: 24px; box-shadow: 0 20px 60px #000a; }
 .card h2 { margin: 0 0 10px; font-size: 22px; line-height: 1.25; }
 .card p { margin: 0 0 14px; color: var(--dim); }
-#first { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 30px; font-size: 17px; background: #17141f; box-shadow: 0 0 0 200vmax #05070fb8, 0 20px 60px #000a; }
+#first, #guest { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 30px; font-size: 17px; background: #17141f; box-shadow: 0 0 0 200vmax #05070fb8, 0 20px 60px #000a; }
 #sheet { left: 18px; top: 18px; width: min(420px, calc(100% - 36px)); max-height: calc(100% - 36px); overflow: auto; }
+#guest label { display: block; font-weight: 600; color: var(--ink); }
+#guest input { width: 100%; margin-top: 8px; padding: 12px 14px; font: inherit; color: var(--ink); background: #0d0b13; border: 1px solid var(--edge); border-radius: 12px; }
+#wish { right: 18px; bottom: 18px; width: min(380px, calc(100% - 36px)); padding: 20px; }
+#wish h2 { font-size: 17px; color: var(--coral); }
+#wish p { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+#wish .row { margin-top: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 kbd { font: inherit; font-weight: 700; color: var(--ink); background: var(--key); border: 1px solid var(--edge); border-radius: 7px; padding: 1px 9px; }
 button { font: inherit; font-weight: 600; text-align: left; color: var(--ink); background: var(--key); border: 1px solid var(--edge); border-radius: 12px; min-height: 48px; padding: 9px 16px; cursor: pointer; }
 button:hover:not(:disabled), button.go { background: var(--coral); }
 button.go { color: #1b0f0a; }
-button:focus-visible, textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 button:disabled { opacity: .5; cursor: default; }
 button small { display: block; font-weight: 500; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button:hover:not(:disabled) small { color: var(--ink); }

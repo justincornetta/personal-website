@@ -74,6 +74,7 @@ const gretchen = {
     return `${spot}, ${g.night > 0.5 ? "at night" : "by day"}, standing at x ${n2(h.x)}, z ${n2(h.z)}, eyes ${n2(h.y)} m up, facing x ${n2(g.gaze.x)}, z ${n2(g.gaze.z)}`;
   },
   roots: ({ GW }) => [GW.host.cur, GW.g, GW.host.hall],
+  together: ({ GW }) => (GW && GW.g && GW.g.together) || null, // (versions from before there was such a thing haven't got it)
 };
 const plain = { name: "The game", ready: async () => {}, busy: () => false, save: () => null, async restore() {}, where: () => "the game", roots: () => [] };
 export const adapter = (id) => ({ "gretchens-world-vr": gretchen })[id] || plain;

@@ -78,7 +78,8 @@ async function jpeg({ cam, pixels }, marks) {
 
 /* ---------------------------------------------------------------- a stretch of pointing */
 export class Pointing {
-  constructor(roots) { Object.assign(this, { known: names(roots), marks: [], on: null, rest: 0, wait: 0 }); }
+  // blind: take no pictures
+  constructor(roots, blind = false) { Object.assign(this, { blind, known: names(roots), marks: [], on: null, rest: 0, wait: 0 }); }
   // o, d: where you point from, and which way. Returns the mark that this made, if any
   update(dt, o, d, own) {
     if ((this.wait -= dt) <= 0) {
@@ -96,7 +97,7 @@ export class Pointing {
   }
   same(m) { const t = this.on; return m.root === t.root && (!t.big || m.point.distanceTo(t.point) < 0.06 * t.hit.distance + 0.15); }
   add(sure, held) {
-    const t = this.on, m = { root: t.root, point: t.point, name: t.name, big: t.big, sure, held, facts: facts(t, head(stage.view[1])), shot: shoot(t.point) };
+    const t = this.on, m = { root: t.root, point: t.point, name: t.name, big: t.big, sure, held, facts: facts(t, head(stage.view[1])), size: t.size, lines: [...new Set(t.chain.flatMap(origin).map((s) => s.split(" ").pop()))].slice(0, 6), shot: this.blind ? null : shoot(t.point) };
     this.marks.push(m);
     if (this.marks.length > MOST) this.marks.splice(this.marks.indexOf(this.marks.slice(0, -1).reduce((a, b) => (b.held < a.held ? b : a))), 1);
     return m;
@@ -108,8 +109,14 @@ export class Pointing {
     return this.add(true, this.rest);
   }
   // Letting go straight away still means what you're pointing at
+  settle() { if (!this.marks.length && this.on) this.add(false, this.rest); }
+  // For a guest, only what the server can check: names, places and lines of code
+  plain() {
+    this.settle();
+    return this.marks.map((m) => ({ name: m.name || "", spot: m.point.toArray(), size: m.big ? null : m.size.toArray(), lines: m.lines }));
+  }
   async done() {
-    if (!this.marks.length && this.on) this.add(false, this.rest);
+    this.settle();
     const { marks } = this, shots = marks.length ? marks.map((m) => m.shot) : [shoot(null)];
     return {
       marks: marks.map((m) => ({ name: m.name || "", held: m.held, facts: m.facts })), images: await Promise.all(shots.map((s) => jpeg(s, marks))),

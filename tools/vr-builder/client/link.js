@@ -2,7 +2,9 @@
 // ask for goes out, again and again until it has arrived.
 export const link = {
   up: true, state: null, heard() {}, lost() {},
-  open(first, heard, lost) { Object.assign(this, { state: first, heard, lost }); this.listen(); },
+  // guest: you're somebody's guest, so there's nothing to ask here. What you get to know comes in with live.js
+  open(first, heard, lost, guest = false) { Object.assign(this, { state: first, heard, lost, guest }); if (!guest) this.listen(); },
+  tell(state) { this.state = state; this.heard(state); },
   listen() {
     const line = new EventSource("/events");
     line.onmessage = (e) => { this.state = JSON.parse(e.data); this.sound(true); this.heard(this.state); };
@@ -11,6 +13,7 @@ export const link = {
   },
   sound(up) { if (up === this.up) return; this.up = up; clearTimeout(this.wait); if (up) this.lost(false); else this.wait = setTimeout(() => this.lost(true), 4000); },
   async send(what, body = {}) {
+    if (this.guest) return false;
     for (let go = 0; ; go++) {
       try {
         const r = await fetch(`/api/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

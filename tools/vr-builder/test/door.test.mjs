@@ -89,6 +89,18 @@ describe("the front door", () => {
     await s.ask("keep", { lost: true }, me); assert.equal(runs(), 2); // it's the headset's connection, not the server
     await s.box.stop(); await s.ask("keep", {}, me); assert.deepEqual([runs(), s.box.key], [3, key]);
   });
+  test("a guest can play while you're there, and that's all", async () => {
+    const s = stand(); await s.ask("set", { phrase: PHRASE, code: s.setup() }); const { link } = await s.ask("invite"), token = link.split("=")[1]; s.forget();
+    assert.equal((await s.ask("invite")).status, 401); assert.equal((await s.ask("visit")).status, 401); assert.equal((await s.ask("join", { link: `${token}x` })).status, 403);
+    for (const act of ["in", "set"]) assert.equal((await s.ask(act, { link: token, code: token, phrase: "a guest's own words" })).status, 403);
+    assert.equal((await s.ask("join", { link: token })).status, 200); const me = await s.ask("state"); assert.deepEqual([me.in, me.guest], [false, true]);
+    for (const act of ["wake", "link", "invite", "second"]) assert.equal((await s.ask(act)).status, 401, act);
+    assert.deepEqual([(await s.ask("visit")).wait, s.box.status], [true, "stopped"]); // it doesn't wake the server
+    await s.box.runCommand({ env: { BUILDER_KEY: "x".repeat(40) } }); assert.equal((await s.ask("visit")).wait, true); await s.box.stop();
+    const mine = stand(); mine.box.tags = s.box.tags; await mine.ask("in", { phrase: PHRASE }); await mine.ask("wake"); await s.box.runCommand({ env: { BUILDER_KEY: mine.box.key } });
+    const u = new URL((await s.ask("visit")).go), t = u.searchParams.get("t"); assert.ok(good(s.box.key, "visit", t)); assert.ok(!good(s.box.key, "enter", t));
+    assert.ok(good(mine.box.key, "visit", new URL((await mine.ask("second")).go).searchParams.get("t")));
+  });
   test("nobody else's page can use it", async () => {
     const s = stand(); await s.ask("set", { phrase: PHRASE, code: s.setup() });
     assert.equal((await s.ask("wake", {}, { origin: "https://evil.example" })).status, 403);

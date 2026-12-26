@@ -94,13 +94,13 @@ export const pointer = {
 };
 
 /* ---------------------------------------------------------------- a caption, low in front of you */
-const card = new Board(0.92, 0.3, 1000, 40);
+const card = new Board(0.92, 0.52, 1000, 40);
 export const caption = {
   left: 0,
-  say(title, text, secs = 5, color = CORAL) {
+  say(title, text, secs = 5, color = CORAL) { // (what somebody asks for has to be readable to the end)
     this.left = secs; this.fresh = this.fresh || !card.m.visible;
     card.draw((g, w) => {
-      const lines = card.lines(text, 38, w - 100, 4), h = 74 + lines.length * 48;
+      const lines = card.lines(text, 38, w - 100, 9), h = 74 + lines.length * 48;
       card.card(0, 0, w, h, 34); card.words(title, 50, 44, 28, color, 700);
       lines.forEach((l, i) => card.words(l, 50, 92 + i * 48, 38));
     });
@@ -109,7 +109,7 @@ export const caption = {
   update(dt) {
     if (this.left <= 0) return;
     this.left -= dt;
-    const want = eyes.clone().addScaledVector(level, 1.22).addScaledVector(UP, -0.5), m = card.m;
+    const want = eyes.clone().addScaledVector(level, 1.22).addScaledVector(UP, -0.61), m = card.m;
     if (this.fresh) { m.position.copy(want); this.fresh = false; } else m.position.lerp(want, 1 - Math.exp(-dt * 3.2));
     card.at(m.position.clone());
     m.visible = this.left > 0; m.material.opacity = clamp(this.left * 3, 0, 1);
@@ -142,10 +142,10 @@ export const hand = {
 };
 
 /* ---------------------------------------------------------------- the panel */
-const desk = new Board(0.9, 0.72, 1100, 50);
+const desk = new Board(0.9, 0.78, 1100, 50);
 export const panel = {
   open: false, keys: [], tall: 0, over: null, seen: "",
-  up() { this.open = true; this.seen = ""; desk.at(eyes.clone().addScaledVector(level, 1).addScaledVector(UP, -0.12)); },
+  up() { this.open = true; this.seen = ""; desk.at(eyes.clone().addScaledVector(level, 1).addScaledVector(UP, -0.15)); },
   down() { this.open = false; this.over = null; desk.m.visible = false; },
   // what: { title, text, note, keys: [{ label, sub, run, off, wide }], list }
   fill(what) {
@@ -153,7 +153,8 @@ export const panel = {
     if (look === this.seen) return;
     this.seen = look;
     const w = desk.c.width, L = 56, wide = w - 2 * L, half = (wide - 24) / 2, tall = 104, list = (what.list || []).slice(-3).reverse();
-    let x = L, y = 268;
+    const text = desk.lines(what.text, 34, wide, what.most || 3);
+    let x = L, y = 268 + Math.max(0, text.length - 3) * 44;
     this.keys = what.keys.map((k) => {
       if (k.wide && x > L) { x = L; y += tall + 20; }
       const at = { x, y, w: k.wide ? wide : half, h: tall };
@@ -164,7 +165,7 @@ export const panel = {
     this.tall = y + (list.length ? 66 + list.length * 38 : 24);
     desk.draw((g) => {
       desk.card(0, 0, w, this.tall, 44); desk.words(what.title, L, 68, 46, INK, 700); if (what.note) desk.words(what.note, w - L, 70, 28, DIM, 500, "right");
-      desk.lines(what.text, 34, wide, 3).forEach((s, i) => desk.words(s, L, 138 + i * 44, 34, DIM));
+      text.forEach((s, i) => desk.words(s, L, 138 + i * 44, 34, DIM));
       what.keys.forEach((k, i) => {
         const b = this.keys[i], on = this.over === i && !k.off;
         desk.card(b.x, b.y, b.w, b.h, 26, on ? CORAL : KEY, on ? "#ffffff80" : EDGE);

@@ -11,6 +11,7 @@ import { Sound } from "./sound.js";
 import { GAMES, Host } from "./modes.js";
 import { Gate } from "./gate.js";
 import { Hall } from "./hall.js";
+import { makeTogether } from "./together.js";
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[(Math.random() * a.length) | 0];
@@ -50,6 +51,7 @@ g.later = (secs, fn) => timers.push({ t: secs, fn });
 function build() {
   setNight(0);
   g.world = new World(village);
+  g.fixed = [...village.children]; // ground, houses and sky: never moved by anyone
   g.fx = new Particles(scene, g.head);
   g.bubbles = new Bubbles(scene);
   g.shadows = new Shadows(village);
@@ -243,7 +245,7 @@ function stepBalls(dt) {
 /* ---------------------------------------------------------------- pointing at things */
 let targetList = null;
 function targets() {
-  if (!targetList) targetList = [...g.pals.filter((p) => !p.gone), ...g.glims, ...g.ducks.filter((d) => !d.held), g.bell, ...(g.snowmanUp ? [g.snowman] : []), g.gate];
+  if (!targetList) targetList = [...g.pals.filter((p) => !p.gone), ...g.glims, ...g.ducks.filter((d) => !d.held), g.bell, ...(g.snowmanUp ? [g.snowman] : []), g.gate, ...(g.together ? g.together.targets : [])];
   return targetList;
 }
 // Characters are treated as upright egg shapes: wide as they are, tall as they are.
@@ -517,6 +519,7 @@ function tick(dt) {
     if (g.due > 0 && (g.due -= dt) <= 0) finale();
   }
 
+  if (g.together) g.together.update(dt);
   g.fx.update(dt); g.bubbles.update(dt, g.head);
   const S = g.shadows; S.begin();
   if (game && game.shade) game.shade(S);
@@ -610,6 +613,7 @@ $("sound").addEventListener("click", () => { const on = Sound.toggle(); $("sound
   host = new Host({ scene, renderer, g, rig, camera, hands, buzz, turn, hopTo, sticks, walk, look, keys, lock, track, put, leaveTown, backToTown });
   host.hall = new Hall(host.kit, host, GAMES);
   g.gate.enter = () => host.enter();
+  g.together = makeTogether({ g, host, scene, village, rig, camera, hands, buzz, Sound, finale }); // for when there is somebody to play with
   let last = 0;
   if (!QA) renderer.setAnimationLoop((t) => { const gap = (t - last) / 1000; last = t; pace(gap); tick(Math.min(0.05, Math.max(0.001, gap))); renderer.render(scene, camera); });
   else setInterval(() => host.beat(), 0); // the tester moves the clock, but loading still needs a heartbeat

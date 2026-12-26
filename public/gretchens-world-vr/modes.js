@@ -46,7 +46,7 @@ const DUSK = 0x05070f, SEA = 0x06202c; // what you see with your eyes shut: ordi
 
 export class Host {
   constructor(kit) {
-    this.kit = Object.assign(kit, { breathe: () => new Promise((r) => this.waiting.push(r)), warm: (...q) => this.warm(...q), exit: (to) => this.exit(to), leave: (to) => this.leave(to) });
+    this.kit = Object.assign(kit, { breathe: () => new Promise((r) => this.waiting.push(r)), warm: (...q) => this.warm(...q), exit: (to) => this.exit(to), paused: () => this.paused, leave: (to) => this.leave(to) });
     Object.assign(this, { cur: null, paused: false, busy: false, waiting: [], dark: 0, tint: DUSK, veil: null, hall: null, told: new Map(), real: new Map(), menuWas: false });
     this.board = new Board(kit.scene, 900, 620, 0.0014, [{ id: "on", text: "Keep playing", x: 90, y: 230, w: 720, h: 140, col: "#3e8f3a" }, { id: "out", text: "Back to town", x: 90, y: 410, w: 720, h: 140, col: "#7f1219" }], "Paused");
   }

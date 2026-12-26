@@ -120,7 +120,7 @@ for (const i of [0, 1]) {
   ray.addEventListener("disconnected", (e) => { live[i] = null; pass(stage.now, i, "disconnected", e.data); });
   for (const [start, mid, end] of [["selectstart", "select", "selectend"], ["squeezestart", "squeeze", "squeezeend"], ["pinchstart", null, "pinchend"]]) {
     // A press that began while builder mode had your hands stays out of the game
-    ray.addEventListener(start, (e) => { stage.press(i, start); if (stage.frozen) muted.add(i + start); else pass(stage.now, i, start, e.data); });
+    ray.addEventListener(start, (e) => { stage.press(i, start); if (stage.frozen || stage.held) muted.add(i + start); else pass(stage.now, i, start, e.data); });
     if (mid) ray.addEventListener(mid, (e) => { stage.press(i, mid); if (!muted.has(i + start)) pass(stage.now, i, mid, e.data); });
     ray.addEventListener(end, (e) => { if (!muted.delete(i + start)) pass(stage.now, i, end, e.data); });
   }
@@ -143,7 +143,8 @@ let inFrame = false, drew = false, screen = null, lost = 0, before = 0, frames =
 export const stage = {
   // now: the version on stage. frozen: it stands still. dark: it runs, but you
   // don't see it yet. ui: builder mode's own things, drawn on top of everything
-  real, canvas, now: null, frozen: false, dark: false, ui: new T.Group(),
+  // held: builder mode has your hands, but the game goes on, for whoever else is in it
+  real, canvas, now: null, frozen: false, held: false, dark: false, ui: new T.Group(),
   each() {}, press() {}, session() {}, crashed() {},
   get vr() { return real.xr.isPresenting; },
   get xr() { return real.xr.getSession(); },
@@ -152,6 +153,12 @@ export const stage = {
   // Resolves after n more frames have been drawn
   settle: (n) => new Promise((ok, no) => waiting.push({ at: frames + n, ok, no })),
   freeze(on) { stage.frozen = on; if (stage.now) stage.now.hush(on); },
+  hold(on) {
+    if (on === stage.held) return;
+    stage.held = on;
+    const v = stage.now;
+    if (v) { if (on) v.win.dispatchEvent(new v.win.Event("blur")); v.mute(on); } // (blur: it lets go of any keys that were down)
+  },
   source: (hand) => live.find((s) => s && s.handedness === hand) || null,
   hand: (i) => (live[i] ? live[i].handedness : null),
   // What the game hangs things on that are in your hands
@@ -193,7 +200,8 @@ function frame(t, xr) {
 function show(v, scene, camera) {
   // Builder mode's own things are only in the scene while it's being drawn
   scene.children.push(stage.ui); stage.ui.parent = scene;
-  try { as(v, () => draw(scene, camera)); } finally { scene.children.splice(scene.children.indexOf(stage.ui), 1); stage.ui.parent = null; }
+  const back = v && stage.held ? v.tidy(false) : null;
+  try { as(v, () => draw(scene, camera)); } finally { if (back) back(); scene.children.splice(scene.children.indexOf(stage.ui), 1); stage.ui.parent = null; }
   drew = true;
 }
 function render(v, scene, camera) {
@@ -211,7 +219,8 @@ function aside(target, scene, camera) {
 // A picture of the scene through any camera, as pixels, bottom row first
 export async function photograph(scene, camera) {
   const px = new Uint8Array(film.width * film.height * 4);
-  as(stage.now, () => aside(film, scene, camera));
+  const back = stage.now ? stage.now.tidy(true) : null;
+  try { as(stage.now, () => aside(film, scene, camera)); } finally { if (back) back(); }
   await real.readRenderTargetPixelsAsync(film, 0, 0, film.width, film.height, px);
   return px;
 }
@@ -238,7 +247,8 @@ export class Version {
     for (const k of ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array"]) if (window[k]) win[k] = window[k]; // three.js only knows its own page's kinds
     try { Object.defineProperty(win.navigator, "xr", { value: navigator.xr, configurable: true }); } catch { /* it has the real one already */ }
     const AC = win.AudioContext, sounds = this.sounds;
-    if (AC) win.AudioContext = class extends AC { constructor(...a) { super(...a); sounds.push(this); } };
+    // (everything it plays goes through one knob, so that it can be turned down while it runs on)
+    if (AC) win.AudioContext = class extends AC { constructor(...a) { super(...a); this.knob = super.createGain(); this.knob.connect(super.destination); sounds.push(this); } get destination() { return this.knob || super.destination; } };
     const oops = (e) => { if (!this.gone) this.on.error(this, e); };
     win.addEventListener("error", (e) => { if (e.error || e.message) oops(e.error || new Error(`${e.message} (${e.filename}:${e.lineno})`)); });
     win.addEventListener("unhandledrejection", (e) => oops(e.reason instanceof win.Error || e.reason instanceof Error ? e.reason : new Error(String(e.reason))));
@@ -277,6 +287,14 @@ export class Version {
     for (const a of this.quiet) if (a.state !== "closed") (on ? a.suspend() : a.resume()).catch(() => {});
     if (!on) this.quiet = null;
     if (this.adapter.hush) this.adapter.hush(this.win, on);
+  }
+  mute(on) { for (const a of this.sounds) if (a.knob) a.knob.gain.setTargetAtTime(on ? 0 : 1, a.currentTime, 0.03); }
+  // Put away what shouldn't be seen for one drawing: the game's own pointers,
+  // and in a picture for Claude also names and speech. Returns how to undo it
+  tidy(picture) {
+    const { adapter, win } = this, pointers = stage.held && adapter.hush, t = picture && adapter.together && adapter.together(win);
+    if (pointers) adapter.hush(win, true); if (t) t.hide(true);
+    return () => { if (t) t.hide(false); if (pointers) adapter.hush(win, false); };
   }
   remove() {
     if (this.gone) return;

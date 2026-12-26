@@ -6,6 +6,7 @@ import { cue, wake } from "./cue.js";
 import { flat } from "./flat.js";
 import { adapter } from "./games.js";
 import { link } from "./link.js";
+import { live } from "./live.js";
 import { mic } from "./mic.js";
 import { Pointing } from "./point.js";
 import { stage, Version } from "./stage.js";
@@ -14,6 +15,7 @@ import { caption, hand, look, panel, pointer, veil } from "./ui.js";
 
 const boot = JSON.parse(document.getElementById("boot").textContent), game = adapter(boot.game);
 const TAP = 0.28; // let go sooner than this and you wanted the panel, not to talk
+const GUEST = !!boot.guest; // somebody's guest: you can play and ask, but they decide what goes to Claude
 let mode = "play"; // or talk (the button is down), panel, or swap (a new version is coming in)
 
 /* ---------------------------------------------------------------- telling you things */
@@ -25,9 +27,10 @@ function status() {
   if (mode === "swap" || mode === "panel") return [""];
   if (lost) return ["No connection, trying again", "work"];
   if (sending) return ["Sending", "work"];
+  if (stage.vr && live.wishes.length) return [`Tap Y: ${live.wishes[0].name} would like something`, "plain"];
   if (s.phase === "hearing" || s.phase === "working") { const secs = Math.round((performance.now() - began) / 1000); return [`${s.text}${secs > 4 ? `, ${secs} s` : ""}${s.waiting ? ` (${s.waiting} more waiting)` : ""}`, "work"]; }
   if (waits) return [`Ready after this. ${stage.vr ? "Tap Y" : "Press N"} to load it now`, "plain"];
-  return hint > 0 || !stage.vr ? [`Hold ${button} to change something${stage.vr ? "" : ", N for more"}`, "plain"] : [""];
+  return hint > 0 || !stage.vr ? [`Hold ${button} to ${GUEST ? "ask for a change" : "change something"}${stage.vr ? "" : ", N for more"}`, "plain"] : [""];
 }
 function heard(s) {
   const busy = s.phase === "hearing" || s.phase === "working";
@@ -123,13 +126,13 @@ function fail(v, e) {
 const o = new Vector3(), d = new Vector3(), q = new Quaternion();
 let since = 0, closes = false, pointing = null, which = "right", pressed = false, poll = 0;
 const held = () => (performance.now() - since) / 1000, ray = () => (stage.vr ? stage.aim(which, o, d, q) : flat.ray(o, d));
-const point = (dt) => { pointing ||= new Pointing(game.roots(stage.now.win)); return ray() ? pointing.update(dt, o, d, stage.vr ? stage.hands : []) : null; };
+const point = (dt) => { pointing ||= new Pointing(game.roots(stage.now.win), GUEST); return ray() ? pointing.update(dt, o, d, stage.vr ? stage.hands : []) : null; };
 
 function down() {
   if (!stage.now || mode === "swap" || mode === "talk") return;
   closes = mode === "panel"; if (closes) shut(); // a tap while it's open closes it
   mode = "talk"; since = performance.now(); pointing = null; hint = 0;
-  stage.freeze(true); caption.hush(); flat.hush(); flat.catch(!stage.vr);
+  pause(true); caption.hush(); flat.hush(); flat.catch(!stage.vr);
   if (mic.on) mic.begin();
 }
 function up() {
@@ -139,9 +142,13 @@ function up() {
   if (closes) play(); else open();
 }
 function shut() { panel.down(); flat.down(); pointer.hide(); flat.catch(false); }
-function play() { shut(); pointing = null; mode = "play"; stage.freeze(false); steer(); }
+function play() { shut(); pointing = null; wish = null; mode = "play"; pause(false); steer(); }
+// By yourself, the world stands still while you point and talk. With somebody
+// else in it, it goes on, and only your hands are out of the game.
+function pause(on) { if (!on) { stage.freeze(false); stage.hold(false); } else if (live.company) stage.hold(true); else if (!stage.held) stage.freeze(true); }
 function open() {
-  shut(); mode = "panel"; stage.freeze(true); cue("open");
+  shut(); mode = "panel"; pause(true); cue("open");
+  wish = (stage.vr && live.wishes[0]) || null; // one that's waiting comes first
   attempt(() => point(0)); // what you were pointing at, in case you want to type about it
   if (stage.vr) panel.up(); else flat.up();
 }
@@ -158,6 +165,7 @@ document.getElementById("catch").addEventListener("pointerdown", () => { if (mod
 
 // Off it goes: what you said or typed, with what you pointed at
 async function ask(text = "") {
+  if (GUEST) return hope(text);
   const p = pointing || new Pointing([]), where = attempt(() => game.where(stage.now.win), ""), what = p.done(); // (the pictures are taken now, while everything stands still)
   sending = true; play();
   try {
@@ -168,29 +176,56 @@ async function ask(text = "") {
     if (!(await link.send("ask", { id: crypto.randomUUID(), text, audio, where, marks, images, names, errors: errors.splice(0).join("\n") }))) say("That didn't arrive", "I can't reach the server. Try again in a moment.", 7);
   } catch (e) { console.warn(e); say("That didn't work", "Something went wrong here. Try once more.", 6); } finally { sending = false; }
 }
+// The same for a guest. It goes to whoever invited you, who sends it on or doesn't
+async function hope(text) {
+  const marks = pointing ? attempt(() => pointing.plain(), []) : [];
+  sending = true; play();
+  try {
+    const audio = text ? "" : await mic.end();
+    if (!text && !audio) { cue("sorry"); say("I didn't hear anything", "Hold the button while you talk.", 5); return; }
+    cue("send");
+    if (!live.say({ do: "wish", id: crypto.randomUUID(), text, audio, marks })) say("That didn't arrive", "I can't reach the server. Try again in a moment.", 7);
+  } catch (e) { console.warn(e); say("That didn't work", "Something went wrong here. Try once more.", 6); } finally { sending = false; }
+}
+function answered({ what, text }) {
+  const who = live.host, quote = `“${text}”`;
+  const [title, words] = { waiting: [`${who} has to say yes first`, quote], sent: [`${who} sent it to Claude`, quote], skipped: [`${who} left this one out`, quote], full: ["One moment", `${who} still has a few to look at. Ask again after that.`], long: ["That's a bit long", "Say it in a sentence or two."], unheard: ["I didn't catch that", "Hold the button while you talk."] }[what] || [];
+  if (title) { cue(what === "sent" ? "ready" : what === "waiting" ? "mark" : "sorry"); say(title, words, 7); }
+}
+
+/* ---------------------------------------------------------------- what your guest would like */
+let wish = null; // the one on the panel
+const about = (w) => { const on = w.marks.map((m) => m.name || "a spot in the world"); return `“${w.text}”${on.length ? ` (pointing at ${on.join(", ")})` : ""}`; };
+const settle = (w, yes) => { link.send(yes ? "grant" : "dismiss", { id: w.id }); live.wishes = live.wishes.filter((q) => q.id !== w.id); flat.wish(live.wishes[0], about, settle); if (mode === "panel") play(); };
+function wished(fresh) {
+  flat.wish(live.wishes[0], about, settle);
+  if (wish && !live.wishes.some((q) => q.id === wish.id) && mode === "panel") play(); // it was dealt with on another screen
+  if (fresh.length) { cue("open"); if (stage.vr) say(`${fresh[0].name} would like this. Tap Y to answer`, about(fresh[0]), 12); }
+}
 async function type() { const text = await flat.type(); if (mode === "panel" && text) ask(text); }
 flat.send = () => { const text = flat.take(); if (text) ask(text); }; flat.shut = play;
 
 /* ---------------------------------------------------------------- the panel */
 function menu() {
-  const s = link.state, on = pointing && pointing.on, about = on && on.name ? `About: ${on.name}` : "", act = (what) => () => { link.send(what); play(); }, quote = (t) => (t ? `“${t}”` : ""), xr = stage.xr;
-  const keys = [
+  if (wish) return { title: `${wish.name} would like this`, text: about(wish), most: 9, list: [], keys: [{ label: "Send to Claude", go: true, run: () => settle(wish, true) }, { label: "Not this one", run: () => settle(wish, false) }, { label: "Decide later", wide: true, run: () => { wish = null; } }] };
+  const s = link.state, on = pointing && pointing.on, thing = on && on.name ? `About: ${on.name}` : "", act = (what) => () => { link.send(what); play(); }, quote = (t) => (t ? `“${t}”` : ""), xr = stage.xr;
+  const keys = GUEST ? [] : [
     { label: "Undo", sub: s.before ? quote(s.now.say) : "Nothing to undo", off: !s.before || s.busy, run: act("undo") },
     { label: "Redo", sub: s.after ? quote(s.after.say) : "Nothing to redo", off: !s.after || s.busy, run: act("redo") },
   ];
-  if (!stage.vr) keys.unshift({ label: "Send", sub: about, wide: true, go: true, run: flat.send });
-  else if (xr && xr.isSystemKeyboardSupported) keys.push({ label: "Type it", sub: about || "With the keyboard", after: true, run: type }); // (a keyboard only comes up once you've let go of the trigger)
-  if (s.busy) keys.push({ label: "Stop", sub: quote(s.heard), run: act("stop") });
-  else if (waits) keys.push({ label: "Load it now", sub: quote(s.now.say), run: () => { hurry = true; play(); } });
-  else if (s.retry) keys.push({ label: "Try again", sub: quote(s.heard), run: act("retry") });
+  if (!stage.vr) keys.unshift({ label: "Send", sub: thing, wide: true, go: true, run: flat.send });
+  else if (xr && xr.isSystemKeyboardSupported) keys.push({ label: "Type it", sub: thing || "With the keyboard", after: true, run: type }); // (a keyboard only comes up once you've let go of the trigger)
+  if (GUEST) { /* what's going on there isn't yours to stop */ } else if (s.busy) keys.push({ label: "Stop", sub: quote(s.heard), run: act("stop") });
+  if (waits && (GUEST || !s.busy)) keys.push({ label: "Load it now", sub: quote(s.now.say), run: () => { hurry = true; play(); } });
+  else if (s.retry && !s.busy) keys.push({ label: "Try again", sub: quote(s.heard), run: act("retry") });
   keys.push({ label: "Back to the game", wide: true, run: play });
-  const login = signIn(stage.vr), text = login ? login.join(". ") : s.busy ? `${s.text}: ${quote(s.heard)}` : s.phase === "failed" || s.phase === "said" ? s.text : s.now.reply || `Hold ${stage.vr ? "Y" : "B"}, point at something and say what you'd like to change.`;
+  const login = signIn(stage.vr), text = GUEST ? `Hold ${stage.vr ? "Y" : "B"}, point at something and say what you'd like to change. ${live.host || "The other player"} sees it first and sends it to Claude.` : login ? login.join(". ") : s.busy ? `${s.text}: ${quote(s.heard)}` : s.phase === "failed" || s.phase === "said" ? s.text : s.now.reply || `Hold ${stage.vr ? "Y" : "B"}, point at something and say what you'd like to change.`;
   return { title: "Builder mode", note: s.waiting ? `${s.waiting} more waiting` : "", text, keys, list: s.recent };
 }
 
 /* ---------------------------------------------------------------- every frame */
 stage.each = (dt) => {
-  look();
+  look(); live.update();
   const left = stage.source("left"), y = !!(left && left.gamepad && left.gamepad.buttons[5] && left.gamepad.buttons[5].pressed);
   if (y !== pressed) { pressed = y; if (y) down(); else up(); }
   if (mode === "talk" && held() > 0.12) {
@@ -219,9 +254,12 @@ stage.session = (vr) => {
 
 /* ---------------------------------------------------------------- off we go */
 stay.open(boot);
-link.open(boot.state, heard, (gone) => { lost = gone; });
+link.open(boot.state, heard, (gone) => { lost = gone; }, GUEST);
+live.open(game, GUEST ? { view: (v) => link.tell(v), answer: answered, lost: (gone) => { lost = gone; } } : { news: wished });
 if (boot.door && navigator.serviceWorker) navigator.serviceWorker.register("/sw.js").catch(() => {});
 steer();
-mic.allowed().then((yes) => (yes ? mic.start().catch(() => flat.first(() => mic.start())) : flat.first(() => mic.start())));
+const first = () => flat.first(() => mic.start());
+if (GUEST) flat.guest((name) => { live.name = name; live.say({ do: "name", name }); }).then(first);
+else mic.allowed().then((yes) => (yes ? mic.start().catch(first) : first()));
 addEventListener("pointerdown", on.touch, true);
-window.builder = { stage, link, mic, open, next: () => next, hurry() { hurry = true; steer(); }, peek: () => ({ mode, on: pointing && pointing.on && pointing.on.name, marks: pointing && pointing.marks.map((m) => [m.name, m.sure, +m.held.toFixed(2)]), over: panel.over, id: stage.now && stage.now.id.slice(0, 7), waits, sending }) };
+window.builder = { stage, link, live, mic, open, next: () => next, hurry() { hurry = true; steer(); }, peek: () => ({ mode, on: pointing && pointing.on && pointing.on.name, marks: pointing && pointing.marks.map((m) => [m.name, m.sure, +m.held.toFixed(2)]), over: panel.over, id: stage.now && stage.now.id.slice(0, 7), waits, sending }) };
