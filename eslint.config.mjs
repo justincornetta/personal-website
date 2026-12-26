@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored, minified three.js
+    "public/gretchens-world-vr/vendor/**",
+    "public/secretsanta-vr/vendor/**",
   ]),
 ]);
 
