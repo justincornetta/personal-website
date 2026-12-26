@@ -8,6 +8,7 @@ import * as M from "./models.js";
 import { Particles, Pieces, Bubbles, Shadows, Sign, canvasPlane } from "./fx.js";
 import { makePals, Ducks, CAST } from "./pals.js";
 import { Sound } from "./sound.js";
+import { addCommander } from "./commander.js";
 import { GAMES, Host } from "./modes.js";
 import { Gate } from "./gate.js";
 import { Hall } from "./hall.js";
@@ -54,6 +55,7 @@ function build() {
   g.bubbles = new Bubbles(scene);
   g.shadows = new Shadows(village);
   makePals(g);
+  addCommander(g);
   g.ducks = null;
   const ducks = new Ducks(g);
   g.duckRow = ducks; g.ducks = ducks.list;

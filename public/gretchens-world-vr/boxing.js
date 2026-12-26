@@ -180,7 +180,7 @@ export default class Boxing {
   seating() {
     const s = this.cage.seats, take = (side, t, i) => { const l = s.filter((q) => q.side === side && q.t === t && !q.by); return l[Math.min(l.length - 1, i)]; };
     this.regular = {}; const book = [[4, 0, 0], [4, 0, 1], [4, 0, 2], [4, 0, 3], [4, 0, 2], [3, 0, 0], [3, 0, 1], [3, 0, 2], [4, 1, 1], [4, 1, 3], [0, 0, 1], [2, 0, 1], [0, 0, 2], [2, 0, 2], [0, 1, 2], [2, 1, 2], [1, 0, 2], [1, 0, 3], [4, 1, 2]]; let n = 0;
-    const GROUND = { yeti: [4.9, 0.3], otis: [-4.95, 1.55] };
+    const GROUND = { yeti: [4.9, 0.3], otis: [-4.95, 1.55], commander: [4.75, 1.75] };
     for (const p of [...this.g.pals, ...this.g.glims]) { if (p.id === "cornbot") continue; if (GROUND[p.id]) { const [x, z] = GROUND[p.id]; this.regular[p.id] = { x, y: 0, z }; continue; } const b = book[n++ % book.length], q = take(...b) || s.find((o) => !o.by); if (!q) continue; q.by = p.id; this.regular[p.id] = q; }
     this.cage.crowd(s.filter((q) => !q.by && Math.random() < 0.8));
   }

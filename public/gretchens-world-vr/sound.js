@@ -110,6 +110,12 @@ const LIB = {
   lid() { [[1240, 0.3, 0.16], [1980, 0.22, 0.1], [2870, 0.15, 0.06]].forEach(([f, dur, vol]) => { tone({ f, dur, vol, a: 0.001 }); tone({ f: f * 0.99, t: 0.07, dur: dur * 0.7, vol: vol * 0.5, a: 0.001 }); }); noise({ dur: 0.03, f: 2400, q: 1, vol: 0.4, a: 0.001 }); },
   hiss() { noise({ dur: 1.2, filter: "highpass", f: 2500, vol: 0.3, a: 0.01 }); noise({ dur: 0.8, f: 700, f2: 2400, q: 0.7, vol: 0.36, a: 0.01 }); },
   kettle() { for (let i = 0; i < 10; i++) noise({ t: i * 0.1, dur: 0.09, f: R(300, 700), q: 3, vol: 0.12 + i * 0.02 }); noise({ dur: 1.9, filter: "highpass", f: 3000, vol: 0.12, a: 0.7 }); tone({ f: 900, f2: 2350, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.13, a: 0.4, vib: 21, vibDepth: 0.02 }); tone({ f: 1350, f2: 3520, glide: 1.1, t: 0.35, dur: 1.45, vol: 0.05, a: 0.5, vib: 23, vibDepth: 0.02 }); },
+  /* Commander */
+  bark() { [0, 0.2].forEach((t, i) => { tone({ f: 250 - i * 20, f2: 118, t, dur: 0.15, type: "sawtooth", vol: 0.55, a: 0.008, lp: 1100, vib: 38, vibDepth: 0.08 }); tone({ f: 520, f2: 260, t, dur: 0.1, type: "triangle", vol: 0.25, a: 0.006 }); noise({ t, dur: 0.12, f: 760, f2: 420, q: 1.3, vol: 0.5, a: 0.006 }); }); },
+  boof() { tone({ f: 165, f2: 92, dur: 0.15, type: "sawtooth", vol: 0.42, a: 0.012, lp: 620 }); noise({ dur: 0.13, f: 420, f2: 260, q: 1.2, vol: 0.35, a: 0.012 }); },
+  howl() { tone({ f: 215, f2: 415, glide: 0.55, dur: 2.1, type: "triangle", vol: 0.4, a: 0.18, vib: 5, vibDepth: 0.018, lp: 1200 }); tone({ f: 430, f2: 830, glide: 0.55, dur: 1.9, vol: 0.12, a: 0.25, vib: 5, vibDepth: 0.018 }); noise({ dur: 1.7, f: 800, q: 2, vol: 0.05, a: 0.3 }); },
+  sniff() { [0, 0.17, 0.32, 0.62, 0.78].forEach((t) => noise({ t, dur: 0.1, f: 1500, f2: 2500, q: 1.1, vol: 0.32, a: 0.03 })); },
+  chomp() { noise({ dur: 0.05, filter: "lowpass", f: 1500, vol: 0.7, a: 0.001 }); tone({ f: 260, f2: 110, dur: 0.07, type: "triangle", vol: 0.4, a: 0.001 }); noise({ t: 0.09, dur: 0.08, f: 2400, q: 1, vol: 0.25 }); },
   /* the gate */
   ripple() { [523, 659, 784, 1047].forEach((f, i) => tone({ f: f * R(0.99, 1.01), f2: f * 1.03, t: i * 0.05, dur: 1.1 - i * 0.12, vol: 0.1, a: 0.03, vib: 5, vibDepth: 0.012 })); noise({ dur: 0.7, f: 1800, f2: 600, q: 1.2, vol: 0.12, a: 0.08 }); },
   gate() { noise({ dur: 1.5, f: 320, f2: 2600, q: 1, vol: 0.5, a: 0.5 }); [50, 57, 62, 66, 69].forEach((m, i) => tone({ f: hz(m), f2: hz(m + 0.1), t: i * 0.07, dur: 2.2, type: "triangle", vol: 0.13, a: 0.4, lp: 1800 })); shimmer(0.5, [74, 78, 81, 86, 90, 93], 0.09, 0.08); },
