@@ -1,0 +1,5 @@
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 500; src: url(/secretsanta-vr/fonts/fraunces.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 500; src: url(/secretsanta-vr/fonts/fraunces-italic.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 600 900; src: url(/secretsanta-vr/fonts/fraunces-bold.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Fredoka"; font-style: normal; font-weight: 300 800; src: url(/secretsanta-vr/fonts/fredoka.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Patrick Hand"; font-style: normal; font-weight: 400; src: url(/secretsanta-vr/fonts/patrick-hand.woff2) format("woff2"); font-display: swap; }
