@@ -35,7 +35,7 @@ function subscribePhone(onChange: () => void) {
 /**
  * A looping video for case-study covers and bodies. It always starts muted. Visitors can turn the sound on,
  * and only one video plays sound at a time.
- * Autoplay only starts when the visitor hasn't asked for reduced motion,
+ * Autoplay only starts when the visitor hasn't asked for reduced motion, and only while the video is on screen,
  * and looping clips always have a pause button and a progress bar to move back and forth in.
  *
  * With `srcMobile`, phones get their own 4:5 video and poster. Only one video element is ever mounted
@@ -57,6 +57,8 @@ export function CaseVideo({
   const ref = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  /** Whether the video should play when it's on screen. The visitor's last press of play or pause decides. */
+  const wantsPlay = useRef<boolean | null>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const responsive = Boolean(srcMobile && posterMobile);
@@ -71,20 +73,38 @@ export function CaseVideo({
   const activeSrc = useMobile ? srcMobile! : src;
   const activePoster = useMobile ? posterMobile : poster;
 
+  // Play only while the video is on screen, so a page with several clips doesn't download and run them all at once.
   useEffect(() => {
     const video = ref.current;
-    if (!video || !autoPlay) return;
+    if (!video) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
     const sync = () => {
-      if (reduce.matches) {
-        video.pause();
-      } else {
+      if (visible && wantsPlay.current) {
         video.play().catch(() => setPlaying(false));
+      } else {
+        video.pause();
       }
     };
-    sync();
-    reduce.addEventListener("change", sync);
-    return () => reduce.removeEventListener("change", sync);
+    const onMotion = () => {
+      wantsPlay.current = autoPlay && !reduce.matches;
+      sync();
+    };
+    // Null means the visitor hasn't pressed play or pause yet.
+    wantsPlay.current ??= autoPlay && !reduce.matches;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        sync();
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(video);
+    reduce.addEventListener("change", onMotion);
+    return () => {
+      observer.disconnect();
+      reduce.removeEventListener("change", onMotion);
+    };
   }, [autoPlay, activeSrc, mounted]);
 
   useEffect(() => {
@@ -136,6 +156,7 @@ export function CaseVideo({
     setMuted(!muted);
     if (muted) {
       window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: video }));
+      wantsPlay.current = true;
       video.play().catch(() => setPlaying(false));
     }
   };
@@ -143,6 +164,7 @@ export function CaseVideo({
   const toggle = () => {
     const video = ref.current;
     if (!video) return;
+    wantsPlay.current = video.paused;
     if (video.paused) {
       video.play().catch(() => setPlaying(false));
     } else {
