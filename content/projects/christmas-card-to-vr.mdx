@@ -1,0 +1,158 @@
+---
+title: "From a Christmas Card to a VR World"
+slug: "christmas-card-to-vr"
+subtitle: "How I turned two Christmas gifts into web apps, then into VR games I can keep building while I'm playing them."
+summary: "How I turned two Christmas gifts into web apps, then into VR games I can keep building while I'm playing them."
+category: "AI & Tech"
+contentType: "Project"
+role: "Creator"
+date: "2026-12-26"
+published: "Dec 2026"
+skills: ["AI Product Development", "AI Agent Orchestration", "Context Engineering", "Rapid Prototyping"]
+tools: ["Claude Code", "Composio", "Vercel", "WebXR", "Blender", "Meta Quest"]
+featured: false
+order: 5
+cover: "/images/projects/christmas-card-to-vr/cover.webp"
+coverVideo: "/videos/christmas-card-to-vr/cover.mp4"
+coverVideoCaption: "All three versions being played. Recorded in a browser and in Meta's headset emulator. Unmute for the games' own music and sounds."
+coverPoster: "/images/projects/christmas-card-to-vr/cover.webp"
+coverVideoMobile: "/videos/christmas-card-to-vr/cover-mobile.mp4"
+coverPosterMobile: "/images/projects/christmas-card-to-vr/cover-mobile.webp"
+gallery: [{"src": "/images/projects/christmas-card-to-vr/gallery/01.webp", "caption": "The Secret Santa storybook, a web app. These are the first two pages."}, {"src": "/images/projects/christmas-card-to-vr/gallery/04.webp", "caption": "The first VR version of Gretchen's World, from Christmas Eve."}, {"src": "/images/projects/christmas-card-to-vr/gallery/06.webp", "caption": "The prompt I sent in Claude Projects before bed on Christmas Eve, to turn the storybook into a VR movie overnight."}, {"src": "/images/projects/christmas-card-to-vr/gallery/02.webp", "caption": "The storybook's first scene, in the VR movie I woke up to. The viewer stands in the room while the story plays around them."}, {"src": "/images/projects/christmas-card-to-vr/gallery/03.webp", "caption": "Soup night, from the same VR movie."}, {"src": "/images/projects/christmas-card-to-vr/gallery/05.webp", "caption": "Boxing mode, added on Christmas morning. The whole town watches."}, {"src": "/images/projects/christmas-card-to-vr/gallery/07.webp", "video": "/videos/christmas-card-to-vr/real-life.mp4", "caption": "What it looks like in real life. My sister's fiancé asks for a change out loud, and it shows up in the game about 40 seconds later."}]
+status: "published"
+---
+
+## Overview
+
+This Christmas, I had the random idea to turn my Christmas gifts into a story. One for my sister's Secret Santa gift, a tea kettle and a Dutch oven; and another for my friend, a custom screensaver for her Roku TV with personalized gags and characters.
+
+The initial build was a web app, hosted on my personal website, and then I became more ambitious with what else I could do with this. Using my sister's fiancé's Meta Quest VR headset, I wondered if I could use the existing web app assets and turn it into a VR game. Spoiler, I could.
+
+And not only could I turn it into a VR game, but I built a developer mode of the game so I could build new features using Claude Code as I am playing, by simply pointing at an object and speaking into the headset's mic.
+
+Below are some details on how I did this and what I learned from it.
+
+## 1. Web apps
+
+### Ashley's Secret Santa story
+
+I wanted to play the reveal like a story, live from my website, while I handed over the gift. It's a 15-page rhyming storybook with narration and music. At the end, you tap the presents five times to unwrap them.
+
+<Video src="/videos/christmas-card-to-vr/secret-santa-web.mp4" poster="/images/projects/christmas-card-to-vr/secret-santa-web.webp" caption="The Secret Santa storybook, from the cover to the reveal." />
+
+**How I built it:**
+
+1. **Start with the story:** I told Claude Code the whole plot in one message, and we agreed on a storyboard before it built anything.
+
+<Screenshot src="/images/projects/christmas-card-to-vr/art-styles.webp" srcMobile="/images/projects/christmas-card-to-vr/art-styles-mobile.webp" width="2540" height="811" widthMobile="1034" heightMobile="1992" alt="The same sad kitchen scene drawn in 10 styles: stylized 3D film, claymation, hand-drawn 2D, 2D with painted light, picture-book watercolor, comic and 3D hybrid, 1950s ad gouache, big-head caricature, clean-line comic, and colored pencil. Claymation is outlined in red." caption="The 10 styles Claude Code sent me, all of the same scene. I picked number 2, claymation. Tap to see it full size." />
+
+2. **Pick the look:** I didn't like the first drawings, so I asked for 10 different styles to choose from and went with claymation.
+3. **Use the best model for the job:** I created the images with OpenAI's image models instead of Claude because they're considered the best. I connected my OpenAI API key through [Composio](https://composio.dev/), a third-party tool that lets me add connectors all my agents can use, for both personal and nonprofit work.
+4. **Split up the work:** one Claude Code chat built the book while a second one worked on the narration at the same time.
+5. **Test the voice before committing:** the narrator is an OpenAI text-to-speech voice, which you can direct in plain words. It took a few rounds to get it right, and all of it cost about $1.50:
+   - **Compare options:** I had OpenAI and ElevenLabs voices read the same page, so I could hear the difference.
+   - **Describe what you hear in your head:** I wanted something like a storyteller whispering, so I got six whispered versions to listen to.
+   - **Ask for more of what works:** I liked how soft and expressive one voice was, called Ballad, so I asked for more like it. I got 10 options and picked a playful Ballad, directed to sound "like a favorite aunt doing the voices at bedtime."
+   - **Check every page:** the voice sometimes skipped the last line of a page. Claude Code compared the audio to the text and redid any page that came up short.
+6. **Keep giving feedback:** the characters didn't look like my family at first, so I sent better reference photos. I also asked for the unwrapping to take a few taps, so Ashley could open her real gift along with it.
+
+The first version was live a little over four hours after I had the idea.
+
+### Gretchen's World
+
+I saw a clip on X of a screensaver somebody had made with Claude Code, and it gave me the idea for my friend's gift. She likes Minecraft, so I made it a small pixel world, and the characters are based on trinkets she collects. It comes as both a Christmas card on the web and a screensaver for her TV.
+
+<Video src="/videos/christmas-card-to-vr/gretchens-world-web.mp4" poster="/images/projects/christmas-card-to-vr/gretchens-world-web.webp" caption="The Gretchen's World card. A shark, fifteen ducklings, and a menorah, as one does." />
+
+**How I built it:**
+
+1. **Check that it's possible:** I asked if a custom Roku screensaver could be done at all. A first version was running 42 minutes later.
+2. **Test without the device:** I don't have a Roku, so I asked for a way to try it on my computer. Claude Code found a Roku simulator.
+
+<Screenshot src="/images/projects/christmas-card-to-vr/gretchen-styles.webp" srcMobile="/images/projects/christmas-card-to-vr/gretchen-styles-mobile.webp" width="2540" height="600" widthMobile="1034" heightMobile="1797" alt="A snowy cabin scene with a rubber duck in a Santa hat and a menorah, shown in five styles: pixel art, flat vector, 3D toy, watercolor, and papercraft. Pixel art is outlined in red." caption="The five styles Claude Code showed me. I picked number 1, pixel art. Tap to see it full size." />
+
+3. **Compare, then commit:** I looked at five art styles and ended up picking pixel art.
+4. **Review the details:** I had Claude Code put every quote and gag into a doc. I edited them there, then asked it to add my changes to the game. I also sent back anything that looked off, like characters walking through objects or teleporting through doors.
+
+The card was live by that afternoon.
+
+## 2. VR on Meta Quest
+
+I moved this part to a Claude Project, which runs Claude Code in the cloud. It didn't rely on my computer being on, so it could work overnight without disruption.
+
+**Start with a small test:** On Christmas Eve, I asked for a simple VR version of Gretchen's World to see if it would work. The first version was online 37 minutes later, and it ran smoothly on the headset. There is no app to install because it's a web page that opens in the headset's browser.
+
+<Video src="/videos/christmas-card-to-vr/gretchens-world-vr.mp4" poster="/images/projects/christmas-card-to-vr/gretchens-world-vr.webp" caption="Gretchen's World in VR: the first version, then boxing mode. Recorded in Meta's headset emulator." />
+
+**Let it work overnight:** I was impressed, so right before bed I asked for the Secret Santa story too. This is the prompt I sent at 10:34 PM on Christmas Eve:
+
+<Screenshot src="/images/projects/christmas-card-to-vr/overnight-prompt.webp" srcMobile="/images/projects/christmas-card-to-vr/overnight-prompt-mobile.webp" width="800" height="622" alt="My message to Claude, asking for an immersive VR movie of the Secret Santa story. It says to be as creative as possible, as if making a Hollywood grade film, that I'm going to bed, and to make decisions on its own. Claude replies that it will build it overnight and aim to have it ready by 7 AM." caption="The actual prompt from my Claude Project. Tap to see it full size." />
+
+While I slept, Claude Code planned the scenes, made the characters and sets in [Blender](https://www.blender.org/) (free software for making 3D models and animation), added voices and music, and tested it all in a simulated headset. I woke up to an 11-minute animated movie with 15 scenes, where you stand inside the story while it plays around you.
+
+<Video src="/videos/christmas-card-to-vr/secret-santa-vr.mp4" poster="/images/projects/christmas-card-to-vr/secret-santa-vr.webp" caption="The same Secret Santa story, now all around you. Recorded in Meta's headset emulator." />
+
+I was impressed by the quality of the first pass. I attribute this to:
+
+1. **The assets already existed.** The story, characters, and pictures from the web app told Claude Code what to build.
+2. **I let it run overnight.** I told it to make its own decisions, required a version by the beginning of the morning, and ran it on the highest effort level. It could work all night because I ran the project in the cloud, so it didn't rely on my computer being on.
+
+## 3. Building from inside the game
+
+Claude Code has a browser panel where you can point at something on a page and ask for a change. I wanted the same thing in VR, so I could make edits based on what I was seeing while playing.
+
+I described that idea on Christmas morning, and Claude Code set up a small cloud computer on Vercel (so that it did not rely on my computer being on) that holds the game and makes the changes. It was ready about two hours later.
+
+Here's how developer mode works:
+
+1. **Point and talk:** I hold a button, point at something, and say what I want. My character's hand shows that it's recording.
+2. **Keep playing:** Claude Code makes the change in the cloud while a timer runs on my hand.
+3. **See it:** The new version loads around me, without taking the headset off. If I don't like it, I can undo it.
+
+<Video src="/videos/christmas-card-to-vr/live-edit.mp4" poster="/images/projects/christmas-card-to-vr/live-edit.webp" caption="Asking for a Ferris wheel, then for brighter lights and a star. Recorded in Meta's headset emulator on a separate copy of the game, with preset requests and the waits sped up." />
+
+I made more than 25 edits that first afternoon. Small changes took 12 to 33 seconds, and bigger additions took a little over three minutes.
+
+Here's another video of it live in real life, where we make Cornbot, a character in the world, clink bottles with us as we drink in the game.
+
+<Video src="/videos/christmas-card-to-vr/real-life.mp4" poster="/images/projects/christmas-card-to-vr/gallery/07.webp" caption="My sister's fiancé playing on the headset, with his view on the phone. The waits are cut out, and you can unmute it to hear the room." />
+
+## The tools behind it
+
+My job was the ideas, the feedback, and pointing Claude Code to the right tools:
+
+- **[Claude Code](https://claude.com/product/claude-code):** wrote the code, tested it, and ran the other tools for me.
+- **[Composio](https://composio.dev/):** connected Claude Code to outside services, like OpenAI's image models.
+- **[Vercel](https://vercel.com/):** puts each version online, and runs the cloud computer behind developer mode.
+- **[WebXR](https://immersiveweb.dev/):** the standard that lets a web page run in a VR headset.
+- **[Blender](https://www.blender.org/):** where the movie's characters and sets were made. Claude Code ran it for me with scripts.
+- **[Meta Quest](https://www.meta.com/quest/):** the headset I played on. Meta also has a simulated one, which is how Claude Code tested its own work while I was asleep.
+
+## Why this matters
+
+The improvements in what these models can do are truly incredible, even compared to a few months ago. I can't imagine what they'll be able to do 1-3 years from now.
+
+I believe this validates my idea that building a product or service is not enough anymore. What matters is how you distribute it, and whether you build a brand people trust and stick with.
+
+Having taste, creativity, and being likeable is what matters to build a business in the era of artificial general intelligence (AGI).
+
+## What I learned
+
+- **Be more ambitious.** The models' capabilities are improving rapidly, so think more aggressively about the ideas you have. If you're holding back because an idea seems like too much, ask for it anyway. The models are likely capable of doing it.
+- **Know what tools exist.** I didn't need to know how to use Blender or WebXR, only that Claude Code could. Being in the weeds with AI, seeing how others use it, and watching tutorials can inspire use cases you would have never thought of otherwise. For example, seeing others use Blender for 3D animations is how I knew to use it here. If you're not sure which tools to call on, the models are also good at finding what's available online.
+- **Start with a static storyboard.** This one is key when you're building something complex, like a video or a VR game.
+  - **Look for inspiration first:** if you're not sure what to build, find something you like and reuse the idea, so you're working from a foundation instead of nothing. One clip on X turned into a Christmas card, a screensaver, and a VR game.
+  - **Ask for multiple designs:** having a selection helps you land on the right one, and then you can keep iterating on it. I didn't like the first drawings for the Secret Santa story, so I asked for 10 styles, and that's how I ended up with claymation characters.
+  - **Get the foundation right:** a storyboard is quick to change, so work out the idea there before spending time on the complex build. That's how you get high quality with minimal rework later.
+  - **Give your agent something to work from:** it can turn an existing asset into something more complex. My VR movie started as a 15-page storybook with the story, characters, and pictures already worked out.
+
+## Try them yourself
+
+All four open in a web browser on your computer, no headset needed. Turn your sound on.
+
+- **[Ashley's Secret Santa story](https://justincornetta.com/secretsanta):** the 15-page storybook, with narration and music. Turn the pages, then tap the presents at the end to unwrap them.
+- **[Gretchen's World](https://justincornetta.com/gretchens-world):** the pixel art Christmas card. Sit back and watch the characters go about their day.
+- **[Gretchen's World in VR](https://justincornetta.com/gretchens-world-vr):** walk around the town and meet the characters. The gate by the cabin takes you to the boxing and survival games. On a computer, drag to look around and use the W, A, S, and D keys to walk.
+- **[Secret Santa, the VR movie](https://justincornetta.com/secretsanta-vr):** the same story as an 11-minute animated movie that plays all around you. On a computer, drag to look around.
+
+If you have a Meta Quest, open the last two in the headset's browser to step inside.

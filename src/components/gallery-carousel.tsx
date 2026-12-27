@@ -109,16 +109,22 @@ export function GalleryCarousel({
       } : undefined}>
         {items.map((item, i) => (
           <figure className="gallery__slide" key={item.src}>
-            <button
-              type="button"
-              className="gallery__frame gallery__open"
-              aria-label={`Open screenshot ${i + 1} in a larger view${item.caption ? `: ${item.caption}` : ""}`}
-              onClick={(event) => openLightbox(i, event.currentTarget)}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.src} alt="" loading="lazy" style={{ objectPosition: item.previewPosition ?? "top left" }} />
-              <span className="gallery__hint" aria-hidden="true">View full screenshot</span>
-            </button>
+            {item.video ? (
+              <div className="gallery__frame gallery__clip">
+                <video src={item.video} poster={item.src} controls playsInline preload="none" muted aria-label={item.caption} />
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="gallery__frame gallery__open"
+                aria-label={`Open screenshot ${i + 1} in a larger view${item.caption ? `: ${item.caption}` : ""}`}
+                onClick={(event) => openLightbox(i, event.currentTarget)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.src} alt="" loading="lazy" style={{ objectPosition: item.previewPosition ?? "top left" }} />
+                <span className="gallery__hint" aria-hidden="true">View full screenshot</span>
+              </button>
+            )}
             {item.caption ? <figcaption className="gallery__cap">{item.caption}</figcaption> : null}
           </figure>
         ))}
@@ -152,8 +158,12 @@ export function GalleryCarousel({
 
             <figure className="lightbox__figure">
               <div className="lightbox__image">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={items[activeIndex].src} alt="" />
+                {items[activeIndex].video ? (
+                  <video key={items[activeIndex].video} src={items[activeIndex].video} poster={items[activeIndex].src} controls playsInline muted preload="metadata" aria-label={items[activeIndex].caption} />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={items[activeIndex].src} alt="" />
+                )}
               </div>
               {items[activeIndex].caption ? (
                 <figcaption className="lightbox__caption">{items[activeIndex].caption}</figcaption>
