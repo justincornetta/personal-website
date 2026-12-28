@@ -5,6 +5,15 @@ import styles from "./investment-research-team.module.css";
 
 type CopyState = "copied" | "error" | "manual" | null;
 
+// Public Grok Bot template for each bot, opened in a new tab from its detail panel.
+const GROK_BOT_TEMPLATES: Record<string, string> = {
+  "jmj-capital": "https://x.ai/bot/AZpEHrZ6DPr9Qqti9jBdQ",
+  "eos-mafia": "https://x.ai/bot/gi5Jar0ELi6hA42Y6cSsh",
+  "neoclouds": "https://x.ai/bot/4qcBWKvzEPlqD_H2fMozx",
+  "neuronetics": "https://x.ai/bot/e_Ngb9EvoijJU8L6njhZ9",
+  "noah": "https://x.ai/bot/GwxXa_RCIuWTlKE8sa2wS",
+};
+
 function legacyCopy(text: string, container: HTMLElement | null): boolean {
   if (!container) return false;
   const previous = document.activeElement as HTMLElement | null;
@@ -30,6 +39,7 @@ function legacyCopy(text: string, container: HTMLElement | null): boolean {
 
 export function InvestmentBotTemplates({ slug, botName, inert = false }: { slug: string; botName?: string; inert?: boolean }) {
   const overall = slug === "overall-system-setup";
+  const grokBotUrl = overall ? undefined : GROK_BOT_TEMPLATES[slug];
   const name = overall ? "Overall System Setup" : "Bot prompt";
   const accessibleName = overall ? "Overall System Setup" : botName + " bot prompt";
   const download = overall ? "overall-system-setup.md" : slug + "-bot-prompt.md";
@@ -126,6 +136,22 @@ export function InvestmentBotTemplates({ slug, botName, inert = false }: { slug:
       >
         Download (.md)
       </a>
+      {grokBotUrl ? (
+        <a
+          className={styles.templateButton + " " + styles.useInGrokButton}
+          href={grokBotUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={"Use " + botName + " in Grok Bot (opens in a new tab)"}
+        >
+          Use in Grok Bot
+          <svg className={styles.externalIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            <path d="M6.5 3.5H3.5v9h9v-3" />
+            <path d="M9.5 2.5h4v4" />
+            <path d="M13.5 2.5 7.5 8.5" />
+          </svg>
+        </a>
+      ) : null}
     </div>
   );
 
@@ -151,6 +177,20 @@ export function InvestmentBotTemplates({ slug, botName, inert = false }: { slug:
         <div className={styles.templateInfo}>
           <h3 id={headingId} className={styles.overallTitle}>Overall System Setup</h3>
           <p className={styles.overallDescription}>Build the full system, then open any bot above for its prompt.</p>
+        </div>
+        <div className={styles.setupGuide}>
+          <h4 className={styles.setupGuideTitle}>How to set this up for yourself</h4>
+          <ol className={styles.setupSteps}>
+            <li>
+              <strong>Build the shared workspace:</strong> Copy or download the Overall System Setup prompt below and paste it into your AI assistant to draft your thesis pages and Notion databases.
+            </li>
+            <li>
+              <strong>Add your bots:</strong> Click any bot in the diagram above to <strong>Use in Grok Bot</strong> (one-click import with built-in onboarding) or <strong>Copy / Download (.md)</strong> to run it in Claude, ChatGPT, Codex, or another tool.
+            </li>
+            <li>
+              <strong>Test before scheduling:</strong> Run one manual scan and verify the output before turning on weekday schedules.
+            </li>
+          </ol>
         </div>
         {actions}
         {manualArea}

@@ -710,11 +710,37 @@
 }
 .overallDescription { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #33407f; }
 .overallSetup .copyError { flex-basis: 100%; margin: 0; }
+/* Stack the Overall System Setup card so the 3-step guide sits above its Copy and Download buttons. */
+.overallSetup { flex-direction: column; align-items: flex-start; }
+.overallSetup .templateInfo { flex: none; }
+.overallSetup .templateActions { align-self: flex-start; }
+.setupGuide { width: 100%; }
+.setupGuideTitle {
+  margin: 0 0 6px;
+  font-family: var(--read);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-blue-text);
+}
+.setupSteps {
+  margin: 0;
+  padding-left: 22px;
+  list-style: decimal;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #33407f;
+}
+.setupSteps li { margin: 0 0 6px; padding-left: 2px; text-wrap: pretty; }
+.setupSteps li:last-child { margin-bottom: 0; }
+.setupSteps li::marker { color: var(--ink-blue); font-weight: 700; }
+.setupSteps strong { color: var(--ink-blue); font-weight: 700; }
 
 .templateInfo { display: flex; flex-direction: column; flex: 1 1 170px; min-width: 0; }
 .templateName { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink-blue); }
 .templateDescription { text-wrap: pretty; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #33407f; }
-.templateActions { display: flex; flex: none; gap: 8px; }
+.templateActions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
 .templateButton {
   display: inline-flex;
   align-items: center;
@@ -741,6 +767,10 @@
 .copyButton { background: var(--highlight); }
 .copyButton:hover, .copyButton[data-copied] { background: #b9d5f7; }
 .templateButton:focus-visible { outline: 2px solid var(--accent, #3b38e0); outline-offset: 3px; }
+/* "Use in Grok Bot": the filled ink button, so it reads as the main action next to Copy and Download. */
+.useInGrokButton { gap: 6px; background: var(--ink-blue); color: var(--paper-cream); }
+.useInGrokButton:hover { background: #1f3196; }
+.externalIcon { flex: none; width: 14px; height: 14px; }
 .copyLabels { display: inline-grid; place-items: center; }
 .copyLabels > span { grid-area: 1 / 1; }
 .copyLabels > .hiddenLabel { visibility: hidden; }
@@ -781,6 +811,8 @@
   .templateInfo, .overallSetup .templateInfo { flex-basis: 100%; }
   .templateActions { width: 100%; }
   .templateActions .templateButton { flex: 1 1 0; }
+  /* Three buttons do not fit on one line at phone widths, so the Grok Bot link takes its own row. */
+  .templateActions .useInGrokButton { flex-basis: 100%; }
 
 }
 
