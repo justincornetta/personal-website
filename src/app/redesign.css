@@ -457,6 +457,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  /* globals.css turns animations off here, so revealed content must be visible without one. */
+  .motion-stagger .reveal, .production-page--enhanced.motion-stagger .reveal { opacity: 1; transform: none; }
 }
 
 /* Shared portfolio structure: initiatives and published research. */
