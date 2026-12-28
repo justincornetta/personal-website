@@ -461,6 +461,8 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
     <section className={"portfolio-section " + styles.section} id="ai-investment-research-team" aria-labelledby={titleId}>
       {sheet}
 
+      <InvestmentBotTemplates slug="overall-system-setup" inert={Boolean(open)} />
+
       {open ? (
         <div
           className={styles.overlay}

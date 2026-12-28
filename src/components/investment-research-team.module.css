@@ -666,24 +666,54 @@
 .curator .label { margin-top: 6px; white-space: nowrap; }
 .curatorMobileNote { display: none; }
 
-/* Bot templates inside the detail card. */
+/* Bot template inside the detail card. */
 .templates { position: relative; margin-top: 20px; padding-top: 4px; border-top: 1px solid #e0d5b8; }
-.card .templateList { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
-.card .templateRow {
+.templateRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin: 0;
+  margin: 10px 0 0;
   padding: 12px;
   border: 1.5px solid rgba(93, 112, 214, 0.45);
   border-radius: 10px 12px 10px 12px;
   background: #fffdf8;
 }
+
+/* Overall setup, directly below the interactive diagram. */
+.overallSetup {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 16px;
+  padding: 16px clamp(16px, 2.5vw, 24px);
+  border: 1px solid #e0d5b8;
+  border-radius: 10px 14px 12px 16px;
+  background-color: var(--paper-cream);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, rgba(93, 112, 214, 0.12) 31px 32px);
+  color: var(--ink-blue);
+  font-family: var(--read);
+}
+.overallSetup .templateInfo { flex: 1 1 320px; }
+.overallTitle {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-blue);
+  text-wrap: balance;
+}
+.overallDescription { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #33407f; }
+.overallSetup .copyError { flex-basis: 100%; margin: 0; }
+
 .templateInfo { display: flex; flex-direction: column; flex: 1 1 170px; min-width: 0; }
 .templateName { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink-blue); }
-.templateDescription { margin-top: 2px; font-size: 13px; line-height: 1.4; color: #33407f; }
+.templateDescription { text-wrap: pretty; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #33407f; }
 .templateActions { display: flex; flex: none; gap: 8px; }
 .templateButton {
   display: inline-flex;
@@ -748,7 +778,7 @@
   .curatorText { align-items: flex-start; }
   .curator .label { margin-top: 0; }
   .curatorMobileNote { display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--pen-black); }
-  .templateInfo { flex-basis: 100%; }
+  .templateInfo, .overallSetup .templateInfo { flex-basis: 100%; }
   .templateActions { width: 100%; }
   .templateActions .templateButton { flex: 1 1 0; }
 
