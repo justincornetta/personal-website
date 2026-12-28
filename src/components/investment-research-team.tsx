@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
+  curatorBot,
   diagramHint,
   diagramLede,
   diagramTitle,
@@ -15,6 +16,7 @@ import {
   toolNotes,
 } from "@/data/ai-investment-research-team";
 import type { DetailCopy, ResearchBot, ResearchStep, StepIcon } from "@/data/ai-investment-research-team";
+import { InvestmentBotTemplates } from "./investment-bot-templates";
 import styles from "./investment-research-team.module.css";
 
 // Interactive workflow for the "Building My AI Investment Research Team" case study (Designer's approved
@@ -23,7 +25,7 @@ import styles from "./investment-research-team.module.css";
 // and the review loop runs along the bottom. Clicking a bot, a step, or the loop opens its detail card.
 // variant="card" renders a compact, non-interactive version for a project card or cover thumbnail.
 
-const focusableSelector = "a[href], button:not([disabled])";
+const focusableSelector = "a[href], button:not([disabled]), textarea:not([tabindex=\"-1\"])";
 
 // Hand-drawn step icons, in the pen style of Designer's static cover draft.
 function StepArt({ icon }: { icon: StepIcon }) {
@@ -195,6 +197,19 @@ function measureDesktop(board: HTMLElement): Lines {
     paths.push({ d: "M" + f(step4Label.cx) + " " + f(step4End.b + (card ? 4 : 6)) + " L" + f(step4Label.cx) + " " + f(y - radius) + " Q" + f(step4Label.cx) + " " + f(y) + " " + f(step4Label.cx - radius) + " " + f(y) + " L" + f(chip.r + gap) + " " + f(y) });
     paths.push({ d: "M" + f(chip.l - gap) + " " + f(y) + " L" + f(step1Label.cx + radius) + " " + f(y) + " Q" + f(step1Label.cx) + " " + f(y) + " " + f(step1Label.cx) + " " + f(y - radius) + " L" + f(step1Label.cx) + " " + f(step1End.b + (card ? 6 : 9)), arrow: true });
   }
+  // Noah audits the Notion thesis pages and tracking databases.
+  const curator = box("[data-curator-end]");
+  const thesis = box('[data-step="thesis"] [data-art]');
+  const database = box('[data-step="database"] [data-art]');
+  if (curator && thesis && database) {
+    const start = curator.b + 4;
+    const split = start + 16;
+    const end1 = thesis.t - 9;
+    const end2 = database.t - 9;
+    paths.push({ d: "M" + f(curator.cx) + " " + f(start) + " L" + f(curator.cx) + " " + f(split) });
+    paths.push({ d: "M" + f(curator.cx) + " " + f(split) + " L" + f(thesis.cx + 10) + " " + f(split) + " Q" + f(thesis.cx) + " " + f(split) + " " + f(thesis.cx) + " " + f(split + 10) + " L" + f(thesis.cx) + " " + f(end1), arrow: true });
+    paths.push({ d: "M" + f(curator.cx) + " " + f(split) + " L" + f(database.cx - 10) + " " + f(split) + " Q" + f(database.cx) + " " + f(split) + " " + f(database.cx) + " " + f(split + 10) + " L" + f(database.cx) + " " + f(end2), arrow: true });
+  }
   return { w: o.width / k, h: o.height / k, paths };
 }
 
@@ -206,8 +221,10 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
   const boardRef = useRef<HTMLDivElement>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const isCard = variant === "card";
-  const all: DetailCopy[] = [...steps, leadBot, ...scanBots, reviewLoop];
+  const bots: ResearchBot[] = [leadBot, ...scanBots, curatorBot];
+  const all: DetailCopy[] = [...steps, ...bots, reviewLoop];
   const open = all.find((d) => d.id === openId) ?? null;
+  const openBot = bots.find((b) => b.id === openId) ?? null;
   const titleId = uid + "-title";
   const cardTitleId = uid + "-card-title";
   const lines = useConnectorLines(boardRef, measureDesktop, isCard);
@@ -321,7 +338,7 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
         </div>
       ) : (
         <button type="button" className={styles.node} onClick={(event) => openFrom(event, s.id)} {...buttonProps(s.id)}>
-          <span className={styles.art}>
+          <span className={styles.art} data-art="">
             <StepArt icon={s.icon ?? "thesis"} />
             <span className={styles.badge} aria-hidden="true">{s.step}</span>
           </span>
@@ -370,6 +387,25 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
               />
             ))}
           </svg>
+
+          {/* Noah, above the thesis page and tracking databases he audits. */}
+          {!isCard ? (
+            <div className={styles.curatorSlot}>
+              <button type="button" className={styles.lead + " " + styles.curator} onClick={(event) => openFrom(event, curatorBot.id)} {...buttonProps(curatorBot.id)}>
+                <span className={styles.leadAvatar}>
+                  <BotAvatar bot={curatorBot} uid={uid + "-curator"} />
+                </span>
+                <span className={styles.curatorText}>
+                  <span className={styles.label}>{curatorBot.label}</span>
+                  {" "}
+                  <span className={styles.leadSub} data-curator-end="">{curatorBot.subLabel}</span>
+                  <span className={styles.curatorMobileNote}>Audits thesis pages, change logs, and databases each weekday</span>
+                </span>
+                {" "}
+                {tip(curatorBot.oneLiner)}
+              </button>
+            </div>
+          ) : null}
 
           {/* JMJ Capital, centred above step 3. */}
           <div className={styles.leadSlot} data-lead="">
@@ -446,6 +482,7 @@ export function InvestmentResearchTeam({ variant = "full" }: { variant?: "full" 
             <ul>
               {open.details.map((d) => <li key={d}>{d}</li>)}
             </ul>
+            {openBot ? <InvestmentBotTemplates key={openBot.id} slug={openBot.id} botName={openBot.id === "neuronetics" ? "Neuronetics · STIM" : openBot.label} /> : null}
           </div>
           <span className={styles.scrollCue} aria-hidden="true" />
           </div>

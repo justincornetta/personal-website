@@ -1,4 +1,4 @@
-// "Building My AI Investment Research Team": the Option B workflow diagram (4 steps, the 4 investment bots,
+// "Building My AI Investment Research Team": the Option B workflow diagram (4 steps, the 4 investment bots, Noah,
 // and the review loop).
 //
 // Every word shown in the diagram lives in this file, so final copy from JMJ Capital can be dropped in
@@ -177,6 +177,22 @@ export const scanBots: ResearchBot[] = [
     avatar: AVATARS + "/neuronetics.webp",
   },
 ];
+
+export const curatorBot: ResearchBot = {
+  id: "noah",
+  label: "Noah · Notion",
+  subLabel: "Audits Notion each weekday",
+  title: "Noah · Notion: workspace curator",
+  oneLiner: "Owns the Notion workspace structure across all of my bots and audits the investment databases each weekday.",
+  details: [
+    "Role: He manages database schemas, views, templates, and shared skills so the records stay clean and consistent.",
+    "Schedule: Each weekday, between the morning scans and JMJ Capital's review, he audits records created or updated since his last completed audit.",
+    "Inputs: He checks thesis pages and their change logs, the investment databases, and shared skills for missing links, duplicates, and inconsistent records.",
+    "Outputs: He sends each research bot one digest of issues in its own rows, and sends me a short summary only if there are issues or decisions.",
+    "Limits: He does not rewrite another bot's research unless I ask, and he changes the workspace structure only after I approve the change.",
+  ],
+  avatar: AVATARS + "/noah.webp",
+};
 
 export const reviewLoop: ResearchLoop = {
   id: "review-loop",
