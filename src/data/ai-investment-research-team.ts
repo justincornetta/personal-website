@@ -104,8 +104,8 @@ export const steps: ResearchStep[] = [
     details: [
       "Monday's scan covers the weekend, and each scan picks up where the last one ended. JMJ Capital subscribes to each company's Investor Relations alerts and routes new SEC filings and press releases to the right ticker bot.",
       "Each bot reads a curated, locked source list: SEC filings (EDGAR), company press releases, industry trade press, regulatory and grid-operator sites, YouTube channels, podcasts, Substack, X accounts, group chats, and bookmarks.",
-      "Each item is tested against my materiality rule and tagged to the thesis points it touches. Every item is labeled by source type (established fact, company claim, third-party view, or inference), and items that cut against the thesis go through a thesis-challenger skill.",
-      "I get the top 3 to 5 material items as Include/Dismiss decision cards with a suggested pick, reason, thesis tags, and primary link. New Catalysts, Watch List items, or peer deals come on separate Add/Skip cards. On quiet days, the bot sends a short note instead of padding with weak items.",
+      "Each item is tested against my materiality rule and tagged to the thesis points it touches. Every item is labeled by source type (established fact, company claim, third-party view, or inference).",
+      "I get the top 3 to 5 material items as Include/Dismiss decision cards sent in Grok Bot with a suggested pick, reason, thesis tags, and primary link. New Catalysts, Watch List items, or peer deals come on separate Add/Skip cards. On quiet days, the bot sends a short note instead of padding with weak items.",
     ],
   },
   {
@@ -170,7 +170,7 @@ export const scanBots: ResearchBot[] = [
     label: "Neuronetics",
     tickers: "STIM",
     title: "STIM: Neuronetics (STIM)",
-    oneLiner: "Covers Neuronetics (STIM), a medical device and behavioral health company that owns Greenbrook TMS.",
+    oneLiner: "Covers Neuronetics (STIM), a medical device and interventional psychiatry company that owns Greenbrook TMS.",
     details: [
       "It runs the weekday scan on filings, reimbursement policy, clinical competitors, and clinic operations against the STIM thesis.",
     ],
